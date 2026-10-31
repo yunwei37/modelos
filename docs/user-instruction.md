@@ -53,6 +53,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 33. > 就是有点类似 live mig 或者 record / replay / cr 之类的思路
 34. > 去做, 两种方案都试试
 
+
+## 2026-10-31 — trim-lane publication and submission handoff
+35. > 去做, 包括先 boot linux 再kexec 的也试试
+
 ## Standing directions derived only from the quotes above
 
 - Model-specialized, not a general OS-construction framework (9).
@@ -90,3 +94,5 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   ModelOS (record/replay, like live migration or checkpoint/restore); both
   levels are tried: L1 at the RM API (keep RM, drop libcuda) and L2 at the
   GSP message and MMIO level (drop most of RM) (32-34).
+- Also try booting Linux with the full NVIDIA stack first and then
+  kexec into ModelOS (35).
