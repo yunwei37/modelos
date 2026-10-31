@@ -43,6 +43,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 23. > 顺便另一个本机 codex 远程操作 workspace, 去尝试在虚拟机里面裁剪内核? 看看调研一下怎么裁剪和启动?
 24. > 我觉得服务核上稳态运行时一条 Linux 指令都不执行实际上不重要, 重要的是我们的服务是跑在 ring 0 并且没有任何传统意义的进程和虚拟内存什么的相关的抽象?
 25. > 为啥不能删掉? 应该要继续裁剪吧? 你要继续往下做? 该测试的要继续测试? 应该要把这些都拆掉? 是不是忠实的从替换到新的内核为止就没有任何用户态程序在跑了? 是不是要先把一个最小的 llm serve 场景跑通?
+26. > 改内核源码没问题, 不需要原样复用 cuda driver, 加载完 gpu kernel 就我们自己给驱动提交任务, 可以改驱动. 不需要 libcuda. 记住. 我说的指令是不是按照 skills 都会记录到一个文件里面? 用户态相关的代码可以直接删掉, 不需要加 panic
 
 ## Standing directions derived only from the quotes above
 
@@ -59,6 +60,12 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   the literature already answers the question (22).
 - Keep trimming: remove the syscall, exec and user address-space code that
   still links into the kernel-only image, and keep testing each step (25).
-- From the switch to the ModelOS kernel on, no user-space program runs, and
-  this must be shown, not assumed (25).
+- From the switch to the ModelOS kernel on, no user-space program runs:
+  user-mode code is deleted from the source outright, not fenced with
+  panics or tripwires (25, 26).
 - Get a minimal LLM serving scenario working end to end first (25).
+- Kernel and NVIDIA driver source may be changed freely; the driver is not
+  reused unchanged (26).
+- No libcuda and no CUDA user space: GPU kernels are compiled and loaded at
+  load time, and ModelOS submits work to the (modified) driver itself (26).
+- Every operator instruction is recorded verbatim in this file (26).
