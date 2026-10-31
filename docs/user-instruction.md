@@ -46,6 +46,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 26. > 改内核源码没问题, 不需要原样复用 cuda driver, 加载完 gpu kernel 就我们自己给驱动提交任务, 可以改驱动. 不需要 libcuda. 记住. 我说的指令是不是按照 skills 都会记录到一个文件里面? 用户态相关的代码可以直接删掉, 不需要加 panic
 27. > 在 g485 上面测试先
 28. > 你要先创建一个能 kvm 直通的 coder workspace template
+29. > 去做, 确保继续推进项目, 新的模板要求用 kvm 并且 gpu 和 雷电都能直通
+30. > 内核和驱动的改动放私有仓库还是公开 fork 公开
+31. > 每两小时督促一次, 让 codex 去干活
 
 ## Standing directions derived only from the quotes above
 
@@ -73,3 +76,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Every operator instruction is recorded verbatim in this file (26).
 - GPU tests run on g485 first (27), in a QEMU/KVM guest with the GPU passed
   through, from a Coder Workspace template built for passthrough (28).
+- The passthrough Workspace template uses KVM and passes through both the
+  GPU and the Thunderbolt controller (29).
+- Kernel and driver changes live in public forks: `yunwei37/linux`
+  (branch `modelos/v6.18.57`) and `yunwei37/open-gpu-kernel-modules`
+  (branch `modelos/615.78.08`) (30).
+- Local Codex lanes do the work; a supervisor checks them every 2 hours and
+  resumes any that stopped (31).
