@@ -49,6 +49,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 29. > 去做, 确保继续推进项目, 新的模板要求用 kvm 并且 gpu 和 雷电都能直通
 30. > 内核和驱动的改动放私有仓库还是公开 fork 公开
 31. > 每两小时督促一次, 让 codex 去干活
+32. > 你觉得是都预先编译好方便, 还是说用 linunx boot 之后 kexec 方便? 如果是都预先 record 下来所有 libcuda 的操作, 到时候自己直接加载呢? 会不会更简单?
+33. > 就是有点类似 live mig 或者 record / replay / cr 之类的思路
+34. > 去做, 两种方案都试试
 
 ## Standing directions derived only from the quotes above
 
@@ -83,3 +86,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   (branch `modelos/615.78.08`) (30).
 - Local Codex lanes do the work; a supervisor checks them every 2 hours and
   resumes any that stopped (31).
+- GPU bring-up is recorded once on the full NVIDIA stack and replayed by
+  ModelOS (record/replay, like live migration or checkpoint/restore); both
+  levels are tried: L1 at the RM API (keep RM, drop libcuda) and L2 at the
+  GSP message and MMIO level (drop most of RM) (32-34).
