@@ -42,6 +42,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
     > 你这些数字能不能不需要自己测试? 我觉得一些数字查询一下就好? 先去开 repo 和 workspace, 然后让本机 codex 去查询搜索更多信息?
 23. > 顺便另一个本机 codex 远程操作 workspace, 去尝试在虚拟机里面裁剪内核? 看看调研一下怎么裁剪和启动?
 24. > 我觉得服务核上稳态运行时一条 Linux 指令都不执行实际上不重要, 重要的是我们的服务是跑在 ring 0 并且没有任何传统意义的进程和虚拟内存什么的相关的抽象?
+25. > 为啥不能删掉? 应该要继续裁剪吧? 你要继续往下做? 该测试的要继续测试? 应该要把这些都拆掉? 是不是忠实的从替换到新的内核为止就没有任何用户态程序在跑了? 是不是要先把一个最小的 llm serve 场景跑通?
 
 ## Standing directions derived only from the quotes above
 
@@ -56,3 +57,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - The megakernel backend is a mature existing project, not GPUOS (21).
 - Prefer looked-up numbers from the literature over own measurements where
   the literature already answers the question (22).
+- Keep trimming: remove the syscall, exec and user address-space code that
+  still links into the kernel-only image, and keep testing each step (25).
+- From the switch to the ModelOS kernel on, no user-space program runs, and
+  this must be shown, not assumed (25).
+- Get a minimal LLM serving scenario working end to end first (25).
