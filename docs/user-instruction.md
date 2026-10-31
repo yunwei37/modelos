@@ -96,3 +96,45 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   GSP message and MMIO level (drop most of RM) (32-34).
 - Also try booting Linux with the full NVIDIA stack first and then
   kexec into ModelOS (35).
+
+## 2026-10-31 â€” GPU L1 serve-lane handoff
+
+36. > I stopped your turn on purpose; your nohup reference job in modelos-vfio keeps
+   > running, check its log first. New operator direction (quotes 32-34 in
+   > `docs/user-instruction.md`, design section 8 "GPU bring-up by record and
+   > replay"): record the GPU bring-up once on the full NVIDIA stack and replay it
+   > in ModelOS, like live migration or checkpoint/restore; try both levels. You
+   > take **L1 (RM API level)**. A forked lane takes L2 (GSP RPC + MMIO level).
+   >
+   > Your steps, testing and committing each:
+   >
+   > 1. Finish the reference guest (stock Linux, driver 615.78.08 from source):
+   >    the 5090 initializes and `smoke.cubin` runs with a checked result.
+   > 2. Recorder in that guest: capture libcuda's ioctls on `/dev/nvidia*` and
+   >    `nvidia-uvm` (request code, input and output parameter buffers, order,
+   >    return values) and its mmaps, plus the bytes it writes to the pushbuffer,
+   >    GPFIFO, USERD and QMD for: context creation, cubin load, one launch of a
+   >    persistent kernel, synchronization. eBPF or an LD_PRELOAD shim are both
+   >    fine; say which and why.
+   > 3. Normalize the trace: handles, GPU virtual addresses, channel IDs and values
+   >    RM returns become symbols that later calls reference; drop calls that do
+   >    not affect the result and show by test that they are not needed. Keep raw
+   >    traces in `/workspaces/traces/l1/`; commit the normalized trace and the
+   >    tools under `serve/gpu-l1/` and the report in `docs/gpu-serve/l1.md`.
+   > 4. Replay inside the ModelOS kernel-only image in a fresh guest: call the
+   >    built-in RM directly (no ioctl layer, no libcuda; reuse the trim lane's
+   >    direct RM adapter from `yunwei37/open-gpu-kernel-modules` branch
+   >    `modelos/615.78.08`), load the cubin, launch, check the result. Then make
+   >    the launched kernel a persistent one that serves a request queue, and move
+   >    the Qwen3-0.6B decode step onto it, comparing tokens with the CPU reference.
+   >
+   > GPU sharing: there is one RTX 5090. Run every guest that uses it under
+   > `flock /workspaces/gpu.lock <command>` so you and the L2 lane never use it at
+   > the same time, and release it between experiments. Keep guests at or below
+   > 32 GiB. If the host reads `0xffff` from the GPU's vendor file after a guest
+   > exits, stop GPU work and report it.
+   >
+   > The helper is `C:/Users/10678/modelos-control/ws.sh`
+   > (`WS=yunwei356/modelos-vfio` for this Workspace). Same rules: do the work
+   > yourself, no other agents, stage only your paths, `git pull --rebase`, never
+   > force-push, record new operator words. End with a Chinese summary.
