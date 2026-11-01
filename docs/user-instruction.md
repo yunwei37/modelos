@@ -60,6 +60,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 36. > 我们的设计文档有写好了吗? 设计的目标啥的? 测试方案也写了测试了吗? 都去看看, 没做多开几个并行做, 也要整理一下对应的 repo
 37. > 我的原话和设计文档只允许你来改.
 38. > 你需要每两小时监控
+39. > 接下来每小时监控一次对吧?
 
 ## Standing directions derived only from the quotes above
 
@@ -105,4 +106,5 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   done by additional parallel lanes (36).
 - Only Claude edits this file and the design documents; lanes propose
   changes in their reports or `docs/proposals/` (37).
-- Claude itself monitors the project every 2 hours (38).
+- Claude itself monitors the project every hour (38, 39; hourly replaced
+  the initial 2-hour interval).
