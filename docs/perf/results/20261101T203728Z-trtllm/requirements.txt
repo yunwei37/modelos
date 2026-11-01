@@ -182,7 +182,7 @@ torchprofile==0.1.0
 torchvision==0.24.1+cu130
 tornado==6.6
 tqdm==4.70.1
-transformers==4.57.3
+transformers==5.10.1
 triton==3.5.1
 truststore==0.10.5
 typing-extensions==4.16.0
