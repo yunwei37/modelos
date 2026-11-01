@@ -65,6 +65,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 41. > 我要性能最好, 并且有显著优势, 隔离我觉得不需要考虑隔离目前. 重点是性能优化, 让 codex 去调研, 你来做最终判断.
 42. > 要对于社区是一个易用的开源项目, 也是能发 OSDI 论文的.
 43. > 按照 OSDI 论文方式去推进, 并且同时派出去 lane 检查软件工程实现情况, 整理 repo, 汇报不符合设计的内容, 要修.
+44. > 设计文档和我的原话的部分只允许你来定点修改对吧, 不是重写? 这句话也要记录下来
 
 ## Standing directions derived only from the quotes above
 
@@ -108,8 +109,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - The design document states goals, requirements and status; a written test
   plan is actually run; the repository is kept organized; missing work is
   done by additional parallel lanes (36).
-- Only Claude edits this file and the design documents; lanes propose
-  changes in their reports or `docs/proposals/` (37).
+- Only Claude edits this file and the design documents, and only by
+  targeted edits: a quote is never reworded or deleted once recorded, and
+  a design change edits the affected sentences with its evidence and
+  reversal condition, never a wholesale rewrite (37, 44).
 - Claude itself monitors the project every hour (38, 39; hourly replaced
   the initial 2-hour interval).
 - Design-level questions are Claude's to decide from the evidence, record in the
