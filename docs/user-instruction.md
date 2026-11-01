@@ -62,6 +62,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 38. > 你需要每两小时监控
 39. > 接下来每小时监控一次对吧?
 40. > 你来判断, 记录, 这种事情应该是你来读取信息并且判断, 然后持续推进.
+41. > 我要性能最好, 并且有显著优势, 隔离我觉得不需要考虑隔离目前. 重点是性能优化, 让 codex 去调研, 你来做最终判断.
 
 ## Standing directions derived only from the quotes above
 
@@ -111,3 +112,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   the initial 2-hour interval).
 - Design-level questions are Claude's to decide from the evidence, record in the
   design, and act on; they are not put to the operator (40).
+- The goal is best-in-class performance with a significant advantage over
+  existing systems; isolation is not a current requirement (41).
+- Performance is the focus: Codex lanes research it and propose; Claude makes
+  the final technical decision and acts on it (41).
