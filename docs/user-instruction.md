@@ -67,6 +67,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 43. > 按照 OSDI 论文方式去推进, 并且同时派出去 lane 检查软件工程实现情况, 整理 repo, 汇报不符合设计的内容, 要修.
 44. > 设计文档和我的原话的部分只允许你来定点修改对吧, 不是重写? 这句话也要记录下来
 45. > cuda graph 和常见的性能优化方案都能正常跑吗? 要想办法启动. 以及, 是不是常驻的 persistant kernel + cuda graph 更好?
+46. > 我觉得是不是也要考虑包括 memory copy 的开销, 启动和调度的开销, 包括 tcp 协议栈的开销等等? 要达到 1.3×, 必须让 GPU 真正干的活少 18.8%, 也就是融合（fusion）+ 更快的 kernel, 光改启动方式不够 这个情况是不是等于性能有时来源于 gpu kernel 优化而不是 os 优化? 我们是不是要构造一下好的场景再试试? 比如 64 输入 1 输出之类的?
 
 ## Standing directions derived only from the quotes above
 
@@ -131,3 +132,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - CUDA Graph and the common GPU performance techniques must run under
   ModelOS, not only hand-written kernels; compare persistent kernel,
   CUDA Graph and their combination by measurement (45).
+- The performance account must include memory copies, launch and scheduling
+  overhead and the TCP stack, not only GPU kernel time (46).
+- Separate the part of a win that comes from better kernel code from the part
+  that comes from OS-level structure; report both (46).
+- Look for workloads shaped so that OS-level structure can matter, for example
+  a large prompt with very few output tokens (46).
