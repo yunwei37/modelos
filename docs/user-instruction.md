@@ -66,6 +66,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 42. > 要对于社区是一个易用的开源项目, 也是能发 OSDI 论文的.
 43. > 按照 OSDI 论文方式去推进, 并且同时派出去 lane 检查软件工程实现情况, 整理 repo, 汇报不符合设计的内容, 要修.
 44. > 设计文档和我的原话的部分只允许你来定点修改对吧, 不是重写? 这句话也要记录下来
+45. > cuda graph 和常见的性能优化方案都能正常跑吗? 要想办法启动. 以及, 是不是常驻的 persistant kernel + cuda graph 更好?
 
 ## Standing directions derived only from the quotes above
 
@@ -127,3 +128,6 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   reproducible artifacts); engineering audits check the implementation against
   the design, the repository stays organized, and deviations are reported and
   fixed (43).
+- CUDA Graph and the common GPU performance techniques must run under
+  ModelOS, not only hand-written kernels; compare persistent kernel,
+  CUDA Graph and their combination by measurement (45).
