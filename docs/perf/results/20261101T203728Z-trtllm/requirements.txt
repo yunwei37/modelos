@@ -112,7 +112,7 @@ nvidia-nvtx==13.0.39
 nvidia-nvtx-cu12==12.8.90
 nvtx==0.2.16
 omegaconf==2.4.0
-onnx==1.19.1
+onnx==1.22.0
 onnx-graphsurgeon==0.6.1
 openai==3.42.0
 openai-harmony==0.0.4
