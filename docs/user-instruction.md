@@ -68,6 +68,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 44. > 设计文档和我的原话的部分只允许你来定点修改对吧, 不是重写? 这句话也要记录下来
 45. > cuda graph 和常见的性能优化方案都能正常跑吗? 要想办法启动. 以及, 是不是常驻的 persistant kernel + cuda graph 更好?
 46. > 我觉得是不是也要考虑包括 memory copy 的开销, 启动和调度的开销, 包括 tcp 协议栈的开销等等? 要达到 1.3×, 必须让 GPU 真正干的活少 18.8%, 也就是融合（fusion）+ 更快的 kernel, 光改启动方式不够 这个情况是不是等于性能有时来源于 gpu kernel 优化而不是 os 优化? 我们是不是要构造一下好的场景再试试? 比如 64 输入 1 输出之类的?
+47. > 包括你也可以考虑 cpu offload 的场景? 你想想?
 
 ## Standing directions derived only from the quotes above
 
@@ -138,3 +139,6 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   that comes from OS-level structure; report both (46).
 - Look for workloads shaped so that OS-level structure can matter, for example
   a large prompt with very few output tokens (46).
+- Consider CPU-offload workloads (weights or work placed in host memory and
+  moved or computed by the CPU) as a scene where OS-level structure can decide
+  performance (47).
