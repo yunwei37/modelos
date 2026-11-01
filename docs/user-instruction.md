@@ -63,6 +63,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 39. > 接下来每小时监控一次对吧?
 40. > 你来判断, 记录, 这种事情应该是你来读取信息并且判断, 然后持续推进.
 41. > 我要性能最好, 并且有显著优势, 隔离我觉得不需要考虑隔离目前. 重点是性能优化, 让 codex 去调研, 你来做最终判断.
+42. > 要对于社区是一个易用的开源项目, 也是能发 OSDI 论文的.
+43. > 按照 OSDI 论文方式去推进, 并且同时派出去 lane 检查软件工程实现情况, 整理 repo, 汇报不符合设计的内容, 要修.
 
 ## Standing directions derived only from the quotes above
 
@@ -116,3 +118,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   existing systems; isolation is not a current requirement (41).
 - Performance is the focus: Codex lanes research it and propose; Claude makes
   the final technical decision and acts on it (41).
+- The artifact must be an easy-to-use open-source project and must also be
+  publishable as an OSDI paper (42).
+- Work proceeds in OSDI-paper form (claims, contributions, evidence,
+  reproducible artifacts); engineering audits check the implementation against
+  the design, the repository stays organized, and deviations are reported and
+  fixed (43).
