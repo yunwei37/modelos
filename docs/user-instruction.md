@@ -71,6 +71,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 47. > 包括你也可以考虑 cpu offload 的场景? 你想想?
 48. > 这说明当前 kernel 还是功能验证版, 性能账要先把 kernel 本身做快 我觉得应该先用一个 mega kernel 的 framework? 成熟的 mega kernel?
 49. > mega 线找到了一个全对的 megakernel：Qwen DPS（DPS_ARCH=120a），320/320 token 全对，128/128 B1 是 511 tok/s（SGLang 757，约为它的 67%）。或者你也可以自己试着在这个基础上优化一下
+50. > prefill only workload 目前多快? 性能有对比吗?
+51. > 另外是不是 qwen 3.8 27b nvfp4 也可以试试? qwen3 0.6b nvfp4 是不是也可以试试?
 
 ## Standing directions derived only from the quotes above
 
@@ -149,3 +151,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   hand-written kernels (48).
 - Qwen DPS is the qualified reference engine; optimize on top of it (quote 49),
   rather than starting from hand-written kernels.
+- Report prefill-only throughput (for example 512/1) and its comparison, not
+  only decode-heavy shapes (50).
+- Test NVFP4, including the existing Qwen3.8 27B NVFP4 checkpoint, as a
+  precision candidate where the backend supports it (51).
