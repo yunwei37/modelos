@@ -161,5 +161,5 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
   precision candidate where the backend supports it (51).
 - Evaluate a low-precision Qwen3.8-Flash-Next with disk offload inside 32 GB host RAM + 32 GB GPU, using an existing engine (52).
 - In the offload scene, the disk tier holds the rarely used weights (for example N-gram embeddings or the cold part of the vocabulary table), while experts stay in RAM and VRAM; 2-3 bit quantization is also acceptable (53).
-- Reuse the production engines' own kernels (SGLang's Triton attention and GEMMs, vLLM's kernels, FlashInfer) rather than writing ours: copy them into ModelOS, run them through the replayed bring-up, and keep the license headers and attribution (54).
+- Extract what SGLang actually executes and reuse those kernels unmodified as far as possible instead of writing our own, keeping license notices and attribution (54). The operator asked this as a question; the engine list Claude first wrote here (vLLM's kernels, FlashInfer, Triton GEMMs) was not in the quote.
 - Claude decides and acts on project direction without asking; the operator is told what was decided, not consulted (55). This supersedes asking about scope, priority, capacity, or which lane does what.
