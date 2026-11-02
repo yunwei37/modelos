@@ -76,6 +76,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 52. > 低精度的 qwen 3.8 flash next 结合磁盘 offload 怎样? 32g 内存 + 32g gpu 里面跑起来? 你看看, codex 搜索一下, 肯定可以, 有现成的引擎的
 53. > MoE 感知的 offload（Flash-Next 总量 360B，NVFP4 约 135 GB，专家放 NVMe、注意力和 KV 放 GPU，27B 级别的活跃集是能塞进 32G 的）。不对吧? 应该是 ngram 放在磁盘, 专家放在内存和 gpu 里面? 或者 3-2 bit 量化也行?
 54. > 你看看 sglang 是怎么做的? kernel 怎么写的? 是不是尽可能把他们的代码复制一下拿出来复用?
+55. > 去做啊, 自己决定, 不要问我, 记住
 
 ## Standing directions derived only from the quotes above
 
@@ -161,3 +162,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Evaluate a low-precision Qwen3.8-Flash-Next with disk offload inside 32 GB host RAM + 32 GB GPU, using an existing engine (52).
 - In the offload scene, the disk tier holds the rarely used weights (for example N-gram embeddings or the cold part of the vocabulary table), while experts stay in RAM and VRAM; 2-3 bit quantization is also acceptable (53).
 - Reuse the production engines' own kernels (SGLang's Triton attention and GEMMs, vLLM's kernels, FlashInfer) rather than writing ours: copy them into ModelOS, run them through the replayed bring-up, and keep the license headers and attribution (54).
+- Claude decides and acts on project direction without asking; the operator is told what was decided, not consulted (55). This supersedes asking about scope, priority, capacity, or which lane does what.
