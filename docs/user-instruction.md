@@ -69,6 +69,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 45. > cuda graph 和常见的性能优化方案都能正常跑吗? 要想办法启动. 以及, 是不是常驻的 persistant kernel + cuda graph 更好?
 46. > 我觉得是不是也要考虑包括 memory copy 的开销, 启动和调度的开销, 包括 tcp 协议栈的开销等等? 要达到 1.3×, 必须让 GPU 真正干的活少 18.8%, 也就是融合（fusion）+ 更快的 kernel, 光改启动方式不够 这个情况是不是等于性能有时来源于 gpu kernel 优化而不是 os 优化? 我们是不是要构造一下好的场景再试试? 比如 64 输入 1 输出之类的?
 47. > 包括你也可以考虑 cpu offload 的场景? 你想想?
+48. > 这说明当前 kernel 还是功能验证版, 性能账要先把 kernel 本身做快 我觉得应该先用一个 mega kernel 的 framework? 成熟的 mega kernel?
 
 ## Standing directions derived only from the quotes above
 
@@ -142,3 +143,6 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Consider CPU-offload workloads (weights or work placed in host memory and
   moved or computed by the CPU) as a scene where OS-level structure can decide
   performance (47).
+- The current kernel is a functional prototype; performance work starts by
+  making the kernel itself fast, preferring a mature megakernel framework over
+  hand-written kernels (48).
