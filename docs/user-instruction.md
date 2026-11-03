@@ -82,6 +82,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 58. > 优先跑通现有的生产代码. 减少核对和 test, 减少无意义的通信. 你给一个现在的优先级表格
 59. > 我们的 os 优势是不是重点想一想, linux 因为不方便修改内核不太好做的? 我们的 baseline 是什么?
 60. > 我们没用 cuda graph? 这些各种各样的优化都要有吧
+61. > 怎么样能让原本普通的 os 上面跑的 kernel 最 seamless 的迁移过来, 而不是自己手写全部呢? 你得思考
 
 ## Standing directions derived only from the quotes above
 
@@ -173,3 +174,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Getting the existing production code running comes first; reduce verification, tests and communication that carries no decision or result (58).
 - The OS advantage should centre on what Linux cannot conveniently do because it would need kernel changes (59).
 - Every optimization the production stack uses, including CUDA Graph, must exist in the ModelOS service (60).
+- Kernels running on an ordinary OS should migrate as seamlessly as possible, not by hand-writing everything (61).
