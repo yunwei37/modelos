@@ -77,6 +77,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 53. > MoE 感知的 offload（Flash-Next 总量 360B，NVFP4 约 135 GB，专家放 NVMe、注意力和 KV 放 GPU，27B 级别的活跃集是能塞进 32G 的）。不对吧? 应该是 ngram 放在磁盘, 专家放在内存和 gpu 里面? 或者 3-2 bit 量化也行?
 54. > 你看看 sglang 是怎么做的? kernel 怎么写的? 是不是尽可能把他们的代码复制一下拿出来复用?
 55. > 去做啊, 自己决定, 不要问我, 记住
+56. > 我们要比 sglang 快 2 倍以上
 
 ## Standing directions derived only from the quotes above
 
@@ -163,3 +164,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - In the offload scene, the disk tier holds the rarely used weights (for example N-gram embeddings or the cold part of the vocabulary table), while experts stay in RAM and VRAM; 2-3 bit quantization is also acceptable (53).
 - Extract what SGLang actually executes and reuse those kernels unmodified as far as possible instead of writing our own, keeping license notices and attribution (54). The operator asked this as a question; the engine list Claude first wrote here (vLLM's kernels, FlashInfer, Triton GEMMs) was not in the quote.
 - Claude decides and acts on project direction without asking; the operator is told what was decided, not consulted (55). This supersedes asking about scope, priority, capacity, or which lane does what.
+- The performance target is at least 2x SGLang on the same hardware and workload (56). Claude reads this as throughput at each matched shape.
