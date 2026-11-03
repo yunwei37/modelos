@@ -86,6 +86,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 62. > 继续记住检查, serve 接上 TCP 也得去作
 63. > 我们现在到底是用什么 kernel serve 什么模型? 怎么又是 modelos 又是 mega 调优版? 是不是指选一个?
 64. > 还有大的 moe 是不是也得做? 显存内存磁盘三级 offload 的那种
+65. > 基线是 Linux 用户态最好的引擎 strate 可以跑吗
 
 ## Standing directions derived only from the quotes above
 
@@ -180,3 +181,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Kernels running on an ordinary OS should migrate as seamlessly as possible, not by hand-writing everything (61).
 - Keep the hourly checks going, and the serving path must get onto TCP (62). There is one selected serving configuration, not several (63).
 - A large MoE with VRAM, RAM and disk tiers must also be done (64).
+- The large-MoE baseline is the best Linux user-space engine; Strata is the candidate (65).
