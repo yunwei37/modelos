@@ -78,6 +78,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 54. > 你看看 sglang 是怎么做的? kernel 怎么写的? 是不是尽可能把他们的代码复制一下拿出来复用?
 55. > 去做啊, 自己决定, 不要问我, 记住
 56. > 我们要比 sglang 快 2 倍以上
+57. > 不要整天核对, 重点是优化和符合 OSDI 的抽象层次? 优化是不是应该选一个足够好的基线? 不是手写? 你也看看有没有空转浪费 token
 
 ## Standing directions derived only from the quotes above
 
@@ -165,3 +166,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Extract what SGLang actually executes and reuse those kernels unmodified as far as possible instead of writing our own, keeping license notices and attribution (54). The operator asked this as a question; the engine list Claude first wrote here (vLLM's kernels, FlashInfer, Triton GEMMs) was not in the quote.
 - Claude decides and acts on project direction without asking; the operator is told what was decided, not consulted (55). This supersedes asking about scope, priority, capacity, or which lane does what.
 - The performance target is at least 2x SGLang on the same hardware and workload (56). Claude reads this as throughput at each matched shape.
+- Work goes to optimization and to OSDI-level abstractions, not to repeated verification; optimization starts from a good existing baseline rather than hand-written kernels; idle or low-value lanes stop (57). The reference-engine part of (49) is superseded by this.
