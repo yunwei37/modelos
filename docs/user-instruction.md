@@ -83,6 +83,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 59. > 我们的 os 优势是不是重点想一想, linux 因为不方便修改内核不太好做的? 我们的 baseline 是什么?
 60. > 我们没用 cuda graph? 这些各种各样的优化都要有吧
 61. > 怎么样能让原本普通的 os 上面跑的 kernel 最 seamless 的迁移过来, 而不是自己手写全部呢? 你得思考
+62. > 继续记住检查, serve 接上 TCP 也得去作
+63. > 我们现在到底是用什么 kernel serve 什么模型? 怎么又是 modelos 又是 mega 调优版? 是不是指选一个?
 
 ## Standing directions derived only from the quotes above
 
@@ -175,3 +177,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - The OS advantage should centre on what Linux cannot conveniently do because it would need kernel changes (59).
 - Every optimization the production stack uses, including CUDA Graph, must exist in the ModelOS service (60).
 - Kernels running on an ordinary OS should migrate as seamlessly as possible, not by hand-writing everything (61).
+- Keep the hourly checks going, and the serving path must get onto TCP (62). There is one selected serving configuration, not several (63).
