@@ -80,6 +80,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 56. > 我们要比 sglang 快 2 倍以上
 57. > 不要整天核对, 重点是优化和符合 OSDI 的抽象层次? 优化是不是应该选一个足够好的基线? 不是手写? 你也看看有没有空转浪费 token
 58. > 优先跑通现有的生产代码. 减少核对和 test, 减少无意义的通信. 你给一个现在的优先级表格
+59. > 我们的 os 优势是不是重点想一想, linux 因为不方便修改内核不太好做的? 我们的 baseline 是什么?
 
 ## Standing directions derived only from the quotes above
 
@@ -169,3 +170,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - The performance target is at least 2x SGLang on the same hardware and workload (56). Claude reads this as throughput at each matched shape.
 - Work goes to optimization and to OSDI-level abstractions, not to repeated verification; optimization starts from a good existing baseline rather than hand-written kernels; idle or low-value lanes stop (57). The reference-engine part of (49) is superseded by this.
 - Getting the existing production code running comes first; reduce verification, tests and communication that carries no decision or result (58).
+- The OS advantage should centre on what Linux cannot conveniently do because it would need kernel changes (59).
