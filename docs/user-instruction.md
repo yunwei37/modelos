@@ -90,6 +90,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 66. > 而 ModelOS 没有用户态? 你不也可以用 cpu 吗
 67. > 可以用 workspace 里面的 codex 干活
 68. > 磁盘能不能清理一下?
+69. > 我们是不是也要把 tcp 啥的都考虑进去?
 
 ## Standing directions derived only from the quotes above
 
@@ -187,3 +188,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - The large-MoE baseline is the best Linux user-space engine; Strata is the candidate (65).
 - Having no user mode does not remove the CPU: ModelOS can compute on it in ring 0 (66).
 - Lanes can run on the Workspace's own Codex instead of this laptop (67).
+- Comparisons with SGLang count TCP and the other host costs on both sides (69).
