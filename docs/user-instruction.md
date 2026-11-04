@@ -95,6 +95,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 71. > 我们是不是操作系统的许多优化也在网络/文件系统上面? 小模型算是一个, offload 算是一个 usecase, 能不能有多个模型并存的 usecase? 和别的 os 比起来呢?
 72. > 新开本地的 codex 干活
 73. > 应该要更快? expert 不应该 offload 到磁盘吧?
+74. > 没问题, 就这样. 你这个要进一步优化操作系统.
 
 ## Standing directions derived only from the quotes above
 
@@ -197,3 +198,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Several models sharing one GPU is a third scene, alongside the small model and offload, and ModelOS is compared with other OSes (71).
 - The multi-model scene starts now on a new local Codex lane, without waiting for serve (72).
 - In the offload scene routed experts stay in VRAM and RAM, and disk serves cold n-gram rows (53, 73).
+- ModelOS being slower than Linux on launch is to be fixed by further optimizing the OS (74).
