@@ -97,6 +97,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 73. > 应该要更快? expert 不应该 offload 到磁盘吧?
 74. > 没问题, 就这样. 你这个要进一步优化操作系统.
 75. > 你也得看看, 是不是有一些driver或者 libcuda 的问题, 我们是不是很多内存/硬盘带宽或者 latency 没有运用上, 都去看看.
+76. > 别的有价值的数据? 你看看所有的? 接下来高优先级的, 能直接对论文有影响的是啥?
 
 ## Standing directions derived only from the quotes above
 
