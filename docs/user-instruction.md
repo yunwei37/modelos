@@ -93,6 +93,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 69. > 我们是不是也要把 tcp 啥的都考虑进去?
 70. > offload 的呢?
 71. > 我们是不是操作系统的许多优化也在网络/文件系统上面? 小模型算是一个, offload 算是一个 usecase, 能不能有多个模型并存的 usecase? 和别的 os 比起来呢?
+72. > 新开本地的 codex 干活
 
 ## Standing directions derived only from the quotes above
 
@@ -193,3 +194,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Comparisons with SGLang count TCP and the other host costs on both sides (69).
 - The offload scene follows the same boundary as the serving scene, TCP included (69-70).
 - Several models sharing one GPU is a third scene, alongside the small model and offload, and ModelOS is compared with other OSes (71).
+- The multi-model scene starts now on a new local Codex lane, without waiting for serve (72).
