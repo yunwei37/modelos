@@ -88,6 +88,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 64. > 还有大的 moe 是不是也得做? 显存内存磁盘三级 offload 的那种
 65. > 基线是 Linux 用户态最好的引擎 strate 可以跑吗
 66. > 而 ModelOS 没有用户态? 你不也可以用 cpu 吗
+67. > 可以用 workspace 里面的 codex 干活
+68. > 磁盘能不能清理一下?
 
 ## Standing directions derived only from the quotes above
 
@@ -184,3 +186,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - A large MoE with VRAM, RAM and disk tiers must also be done (64).
 - The large-MoE baseline is the best Linux user-space engine; Strata is the candidate (65).
 - Having no user mode does not remove the CPU: ModelOS can compute on it in ring 0 (66).
+- Lanes can run on the Workspace's own Codex instead of this laptop (67).
