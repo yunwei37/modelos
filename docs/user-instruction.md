@@ -118,6 +118,12 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 94. > 现在设计实现了啥? 代码库能不能按照开源项目和良好的工程习惯清理一下? 文档也要整理? 试验记录也要整理? 去做, 做好了在和我汇报. 自己去按计划继续做
 95. > 我们现在的 os 和 serve framewprk 是怎么设计的? 仔细想想? 按照设计有啥可能会比较好?
 96. > 今天的系统其实是"Linux 去掉用户态，加捕获重放，加一个 Rust 对象核心"。设计文档写的新 OS 设计大部分还没建成，所以之前测出的平手还没有检验到这个设计本身。调度器、softirq、TCP、slab、RM 和 GSP 都还在。 这些干嘛不去去掉? 应该要去掉吧? 我们的 OS 设计是什么样的? 文件和内存页面和进程的抽象是不是还留着? 其中多少归 Rust、多少归 OS 还没分开这个也不需要分开吧? 重写了也算是我们的 system,
+97. > 今天的系统其实是"Linux 去掉用户态，加捕获重放，加一个 Rust 对象核心"。设计文档写的新 OS 设计大部分还没建成，所以之前测出的平手还没有检验到这个设计本身。调度器、softirq、TCP、slab、RM 和 GSP 都还在。 这些干嘛不去去掉? 应该要去掉吧? 我们的 OS 设计是什么样的? 文件和内存页面和进程的抽象是不是还留着? 其中多少归 Rust、多少归 OS 还没分开这个也不需要分开吧? 重写了也算是我们的 system 贡献?
+98. > * OS 对热解码的影响： 页大小、pitch、压缩、QMD 位、时钟都试过，没有收益。
+    > * Resident 模型切换： 和 Linux 打平。
+    > * RAM 激活： 对 vLLM L1（45/23 ms）最好也就打平。我觉得重点是说我们的系统设计能不能先做到, 然后再去找场景? 而且这也不是一个单纯的 GPU OS, 而是 CPU 以及别的也参与推理?
+99. > 我们设计的操作系统到底是啥样的? 优先推进, 先确保符合设计? 你看看?
+100. > 我的原话要优先记录下来, 每一句原话都必须完整详细的回答我
 
 ## Standing directions derived only from the quotes above
 
@@ -248,3 +254,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Question from the operator: how the OS and serve framework are designed now, and what the design should make better, thought through carefully (95).
 - The scheduler, softirq, TCP, slab, RM and GSP that remain should be removed; they ask whether file, memory-page and process abstractions still remain (96).
 - There is no need to separate what belongs to Rust from what belongs to the OS: a rewrite also counts as our system (96).
+- A rewrite counts as our system contribution (97).
+- First make the system design real, then look for scenes. This is not only a GPU OS: the CPU and other devices also take part in inference (98).
+- What the designed OS is must be stated, and pushing it forward comes first, making sure the system conforms to the design (99).
+- Record the operator words first, and answer every sentence completely and in detail (100).
