@@ -109,6 +109,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 85. > GPUReplay 已经把它用到了 GPU 栈上。这个和 OS 完全不一样吧
 86. > 所以整个栈可以只运行一次，当编译器用，部署时不再需要它。这个不重要吧? 我觉得根本不是我们的重点? 我们现在为啥慢? 还有多少空间应该可以做到没做到? 是不是现在因为数字改叙事太早? 你的优化方向对吗?
 87. > 我的原话和我的思考也要记录下来
+88. > 而 CPU、TCP、软件栈加起来只有 1–6%。你确定? 没有啥 sglang 调度开销之类的? 对比的 baseline 是什么?  我们到底优化啥算是贡献? 仔细思考?
+89. > gpu driver /libcuda 这一侧的开销呢?
 
 ## Standing directions derived only from the quotes above
 
@@ -232,3 +234,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - GPUReplay is not the same thing as an OS (85).
 - Running the stack once as a compiler is not the focus. Ask why it is slow now, how much achievable headroom remains, whether changing the story because of numbers is premature, and whether the optimization direction is right (86).
 - Driver and libcuda problems, and unused memory and disk bandwidth and latency, are to be examined (75), and the OS further optimized (74).
+- Question from the operator: what baseline is being compared, what counts as a contribution, and what do the SGLang scheduler and the driver and libcuda side really cost (88, 89).
