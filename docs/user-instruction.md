@@ -116,6 +116,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 92. > 我们实验环境 setup 和 baseline 是不是你先确定一下, 不要随便改来改去? 无意义的比较的 baseline 不要花时间? 去分析, 去把论文整理好, 然后再做?
 93. > 都设计和做好之后, 完整的实验 setup 你要和我重新完整说, 所有都说. 说之前你要自己思考有没有不合适的, 改的对劲了再说
 94. > 现在设计实现了啥? 代码库能不能按照开源项目和良好的工程习惯清理一下? 文档也要整理? 试验记录也要整理? 去做, 做好了在和我汇报. 自己去按计划继续做
+95. > 我们现在的 os 和 serve framewprk 是怎么设计的? 仔细想想? 按照设计有啥可能会比较好?
 
 ## Standing directions derived only from the quotes above
 
@@ -243,3 +244,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Comparisons are of complete requests. The operator questions running the Rust server on Linux as the comparison, since it was designed for ModelOS (90).
 - Settle the experimental setup and baselines first and stop changing them; no time on meaningless baselines; analyze and organize the paper, then do the work (92).
 - Tell the operator the complete experimental setup once it is designed and self-reviewed (93). Clean the code, documents and experiment records to open-source standard, continue by the plan, and report when done (94).
+- Question from the operator: how the OS and serve framework are designed now, and what the design should make better, thought through carefully (95).
