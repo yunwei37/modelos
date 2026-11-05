@@ -111,6 +111,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 87. > 我的原话和我的思考也要记录下来
 88. > 而 CPU、TCP、软件栈加起来只有 1–6%。你确定? 没有啥 sglang 调度开销之类的? 对比的 baseline 是什么?  我们到底优化啥算是贡献? 仔细思考?
 89. > gpu driver /libcuda 这一侧的开销呢?
+90. > 我们对比的就是要完整请求对吧? 我们自己的 rust server 为啥要在 linux 底下跑来做对比? 不是专门给 modelos 设计的吗
 
 ## Standing directions derived only from the quotes above
 
@@ -235,3 +236,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Running the stack once as a compiler is not the focus. Ask why it is slow now, how much achievable headroom remains, whether changing the story because of numbers is premature, and whether the optimization direction is right (86).
 - Driver and libcuda problems, and unused memory and disk bandwidth and latency, are to be examined (75), and the OS further optimized (74).
 - Question from the operator: what baseline is being compared, what counts as a contribution, and what do the SGLang scheduler and the driver and libcuda side really cost (88, 89).
+- Comparisons are of complete requests. The operator questions running the Rust server on Linux as the comparison, since it was designed for ModelOS (90).
