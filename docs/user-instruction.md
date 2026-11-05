@@ -107,6 +107,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 83. > 我们核心大的 insight 是不是就在于很多传统操作系统和软件堆栈的的抽象是不必要的, 会带来负面影响, 与其一个爹一个不如直接拆掉找新的抽象?
 84. > 是不是要改我们的 OS 设计? 你对比的话包含 tcp 堆栈和软件堆栈啥的吗? 是不是要证明不改操作系统, 只是在上面加抽象很难做? 你要这样思考?
 85. > GPUReplay 已经把它用到了 GPU 栈上。这个和 OS 完全不一样吧
+86. > 所以整个栈可以只运行一次，当编译器用，部署时不再需要它。这个不重要吧? 我觉得根本不是我们的重点? 我们现在为啥慢? 还有多少空间应该可以做到没做到? 是不是现在因为数字改叙事太早? 你的优化方向对吗?
 
 ## Standing directions derived only from the quotes above
 
@@ -214,3 +215,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Multi-model switching stays in the work; the stop was premature (77).
 - Check whether ModelOS's OS design and abstractions are actually new (80).
 - The claim to show: adding abstractions on top of an unchanged OS is hard; GPUReplay is a mechanism, not an OS (84, 85).
+- Optimize before narrating: find why decode is slow and how much headroom remains; do not change the story because of early numbers (86).
