@@ -130,6 +130,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 104. > 现在设计的部分实现的咋样了
 105. > 必须确保合并成一个, 禁止多个继续开发, 优先停下所有的, 做合并
 106. > 测试的代码和框架也需要合并, 确保良好的工程习惯
+107. > 看看情况, 讲解这个 OS 的完整设计, 是我们 osdi想要的形态吗
+108. > * Linux： 只负责把机器启动起来，然后就地裁掉。这个好像也不需要启动的时候用 linux 吧? 我们不是说直接启动 modelos 吗?
+109. > GPU 程序随负载变，实际只是在捕获过的形状里选： 生成新程序做不到。审稿人会觉得这和"随负载改"有张力，需要明说边界。我觉得不要太在意捕获, 捕获的方式是帮我理解行为, 但实际上我们要做的事情最好是能自己知道如何控制底层的? 这样别人要写新的程序也行.
+110. > 合并能不能几个并行加速
 
 ## Standing directions derived only from the quotes above
 
@@ -267,3 +271,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The statement that a model is a fixed step graph known before it runs is wrong, and nothing here is immutable. The insight is that the units of abstraction for how a model runs, in training or inference, differ from processes and pages. They can change with load, but not in process form. Finish the design and the removal first (101).
 - There must be one merged system. Separate lines of development are forbidden. Stop everything first, then merge (105).
 - Test code and test frameworks are merged too, with good engineering practice (106).
+- ModelOS boots directly; Linux is not needed to start the machine (108).
+- Capture is for understanding behaviour, not the thing to centre on. The aim is to know how to control the hardware ourselves, so that others can write new programs too (109).
