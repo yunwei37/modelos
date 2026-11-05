@@ -117,6 +117,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 93. > 都设计和做好之后, 完整的实验 setup 你要和我重新完整说, 所有都说. 说之前你要自己思考有没有不合适的, 改的对劲了再说
 94. > 现在设计实现了啥? 代码库能不能按照开源项目和良好的工程习惯清理一下? 文档也要整理? 试验记录也要整理? 去做, 做好了在和我汇报. 自己去按计划继续做
 95. > 我们现在的 os 和 serve framewprk 是怎么设计的? 仔细想想? 按照设计有啥可能会比较好?
+96. > 今天的系统其实是"Linux 去掉用户态，加捕获重放，加一个 Rust 对象核心"。设计文档写的新 OS 设计大部分还没建成，所以之前测出的平手还没有检验到这个设计本身。调度器、softirq、TCP、slab、RM 和 GSP 都还在。 这些干嘛不去去掉? 应该要去掉吧? 我们的 OS 设计是什么样的? 文件和内存页面和进程的抽象是不是还留着? 其中多少归 Rust、多少归 OS 还没分开这个也不需要分开吧? 重写了也算是我们的 system,
 
 ## Standing directions derived only from the quotes above
 
@@ -245,3 +246,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Settle the experimental setup and baselines first and stop changing them; no time on meaningless baselines; analyze and organize the paper, then do the work (92).
 - Tell the operator the complete experimental setup once it is designed and self-reviewed (93). Clean the code, documents and experiment records to open-source standard, continue by the plan, and report when done (94).
 - Question from the operator: how the OS and serve framework are designed now, and what the design should make better, thought through carefully (95).
+- The scheduler, softirq, TCP, slab, RM and GSP that remain should be removed; they ask whether file, memory-page and process abstractions still remain (96).
+- There is no need to separate what belongs to Rust from what belongs to the OS: a rewrite also counts as our system (96).
