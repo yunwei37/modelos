@@ -108,6 +108,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 84. > 是不是要改我们的 OS 设计? 你对比的话包含 tcp 堆栈和软件堆栈啥的吗? 是不是要证明不改操作系统, 只是在上面加抽象很难做? 你要这样思考?
 85. > GPUReplay 已经把它用到了 GPU 栈上。这个和 OS 完全不一样吧
 86. > 所以整个栈可以只运行一次，当编译器用，部署时不再需要它。这个不重要吧? 我觉得根本不是我们的重点? 我们现在为啥慢? 还有多少空间应该可以做到没做到? 是不是现在因为数字改叙事太早? 你的优化方向对吗?
+87. > 我的原话和我的思考也要记录下来
 
 ## Standing directions derived only from the quotes above
 
@@ -216,3 +217,18 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Check whether ModelOS's OS design and abstractions are actually new (80).
 - The claim to show: adding abstractions on top of an unchanged OS is hard; GPUReplay is a mechanism, not an OS (84, 85).
 - Optimize before narrating: find why decode is slow and how much headroom remains; do not change the story because of early numbers (86).
+
+## The operator's thinking on the paper, in their terms
+
+These are the operator's own lines of thought from quotes 53 to 87, not the coordinator's conclusions. Questions stay questions; the quote numbers hold the exact words.
+
+- A serving advantage is what the end-to-end path shows, TCP and the software stack included, and offload follows the same rule (69, 70, 84).
+- In offload, routed experts belong in memory and VRAM, not on disk; n-gram tables can go to disk, and 3-bit or 2-bit quantization is acceptable (53, 73). It should be faster (73).
+- OS work should centre on what Linux cannot conveniently do without kernel changes (59). Many OS optimizations live in network and storage, and scenes beyond the small model and offload should be sought, such as several models coexisting, compared against other OSes (71).
+- Multi-model switching was not to be dropped (77).
+- Their question: is OSDI's novelty a new OS design and new abstractions, with the rest in support, and have those been checked (80)? Significant gains or new insight are needed, and they believe these exist (81).
+- "OS necessity" needs an answer and more thought (82). Their framing is to show that adding abstractions on top of an unchanged OS is hard, and they ask whether the OS design itself should change (84).
+- Their candidate core insight: many traditional OS and software-stack abstractions are unnecessary and harmful, so rather than stacking one on another, tear them down and find new abstractions (83).
+- GPUReplay is not the same thing as an OS (85).
+- Running the stack once as a compiler is not the focus. Ask why it is slow now, how much achievable headroom remains, whether changing the story because of numbers is premature, and whether the optimization direction is right (86).
+- Driver and libcuda problems, and unused memory and disk bandwidth and latency, are to be examined (75), and the OS further optimized (74).
