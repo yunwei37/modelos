@@ -124,6 +124,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
     > * RAM 激活： 对 vLLM L1（45/23 ms）最好也就打平。我觉得重点是说我们的系统设计能不能先做到, 然后再去找场景? 而且这也不是一个单纯的 GPU OS, 而是 CPU 以及别的也参与推理?
 99. > 我们设计的操作系统到底是啥样的? 优先推进, 先确保符合设计? 你看看?
 100. > 我的原话要优先记录下来, 每一句原话都必须完整详细的回答我
+101. > 模型要做什么，运行前就知道，是一张固定的步骤图 这句话不对. 不是不可变的. insight 是说模型怎么运行(训练/推理)的抽象单位和进程和页面是不一样的? 不是不可变, 是可以根据负载改, 但不是进程形态 你先把设计和去掉的部分都去做好
 
 ## Standing directions derived only from the quotes above
 
@@ -258,3 +259,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - First make the system design real, then look for scenes. This is not only a GPU OS: the CPU and other devices also take part in inference (98).
 - What the designed OS is must be stated, and pushing it forward comes first, making sure the system conforms to the design (99).
 - Record the operator words first, and answer every sentence completely and in detail (100).
+- The statement that a model is a fixed step graph known before it runs is wrong, and nothing here is immutable. The insight is that the units of abstraction for how a model runs, in training or inference, differ from processes and pages. They can change with load, but not in process form. Finish the design and the removal first (101).
