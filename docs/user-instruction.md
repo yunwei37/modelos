@@ -102,6 +102,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 78. > 有没有一个 codex 专门去调研, 别人有没有类似的工作或者能 motivation 我们的数字? 不仅仅是论文, issue, 项目啥的都可以看, 论文里面的评估细节也可以看
 79. > 除了上述场景还有啥场景比较有用? 你想想?
 80. > OSDI 的 novelty 是新的操作系统设计和抽象是吗? 其他都是附带的? 新的操作系统设计和抽象你查过了吗
+81. > 我们也确实要有显著的性能收益或新洞见? 你想想? 肯定是有的. 还有啥继续优化的在做? 各个场景现在咋样了
+82. > “OS necessity remains unproven” 这个怎么 prove? 要继续思考吧
 
 ## Standing directions derived only from the quotes above
 
