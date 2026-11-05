@@ -130,6 +130,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 104. > 现在设计的部分实现的咋样了
 105. > 必须确保合并成一个, 禁止多个继续开发, 优先停下所有的, 做合并
 106. > 测试的代码和框架也需要合并, 确保良好的工程习惯
+107. > 看看情况, 讲解这个 OS 的完整设计, 是我们 osdi想要的形态吗
 
 ## Standing directions derived only from the quotes above
 
