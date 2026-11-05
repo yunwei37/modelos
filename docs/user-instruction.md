@@ -101,6 +101,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 77. > 多模型切换 干嘛不投入?
 78. > 有没有一个 codex 专门去调研, 别人有没有类似的工作或者能 motivation 我们的数字? 不仅仅是论文, issue, 项目啥的都可以看, 论文里面的评估细节也可以看
 79. > 除了上述场景还有啥场景比较有用? 你想想?
+80. > OSDI 的 novelty 是新的操作系统设计和抽象是吗? 其他都是附带的? 新的操作系统设计和抽象你查过了吗
 
 ## Standing directions derived only from the quotes above
 
@@ -206,3 +207,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - ModelOS being slower than Linux on launch is to be fixed by further optimizing the OS (74).
 - Audit driver and libcuda settings and unused memory and disk bandwidth and latency (75).
 - Multi-model switching stays in the work; the stop was premature (77).
+- Check whether ModelOS's OS design and abstractions are actually new (80).
