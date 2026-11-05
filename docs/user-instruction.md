@@ -112,6 +112,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 88. > 而 CPU、TCP、软件栈加起来只有 1–6%。你确定? 没有啥 sglang 调度开销之类的? 对比的 baseline 是什么?  我们到底优化啥算是贡献? 仔细思考?
 89. > gpu driver /libcuda 这一侧的开销呢?
 90. > 我们对比的就是要完整请求对吧? 我们自己的 rust server 为啥要在 linux 底下跑来做对比? 不是专门给 modelos 设计的吗
+91. > 短请求快 5× 单独不算 主要是 Python 换 Rust，除非能讲出设计上的原因???? 仔细想想? Offload 还谈不上 ModelOS 现在比 Linux 低 98% 这个为啥这么慢? 是不是你没搞好
+92. > 我们实验环境 setup 和 baseline 是不是你先确定一下, 不要随便改来改去? 无意义的比较的 baseline 不要花时间? 去分析, 去把论文整理好, 然后再做?
 
 ## Standing directions derived only from the quotes above
 
@@ -237,3 +239,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Driver and libcuda problems, and unused memory and disk bandwidth and latency, are to be examined (75), and the OS further optimized (74).
 - Question from the operator: what baseline is being compared, what counts as a contribution, and what do the SGLang scheduler and the driver and libcuda side really cost (88, 89).
 - Comparisons are of complete requests. The operator questions running the Rust server on Linux as the comparison, since it was designed for ModelOS (90).
+- Settle the experimental setup and baselines first and stop changing them; no time on meaningless baselines; analyze and organize the paper, then do the work (92).
