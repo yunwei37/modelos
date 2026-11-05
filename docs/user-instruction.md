@@ -105,6 +105,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 81. > 我们也确实要有显著的性能收益或新洞见? 你想想? 肯定是有的. 还有啥继续优化的在做? 各个场景现在咋样了
 82. > “OS necessity remains unproven” 这个怎么 prove? 要继续思考吧
 83. > 我们核心大的 insight 是不是就在于很多传统操作系统和软件堆栈的的抽象是不必要的, 会带来负面影响, 与其一个爹一个不如直接拆掉找新的抽象?
+84. > 是不是要改我们的 OS 设计? 你对比的话包含 tcp 堆栈和软件堆栈啥的吗? 是不是要证明不改操作系统, 只是在上面加抽象很难做? 你要这样思考?
+85. > GPUReplay 已经把它用到了 GPU 栈上。这个和 OS 完全不一样吧
 
 ## Standing directions derived only from the quotes above
 
@@ -211,3 +213,4 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Audit driver and libcuda settings and unused memory and disk bandwidth and latency (75).
 - Multi-model switching stays in the work; the stop was premature (77).
 - Check whether ModelOS's OS design and abstractions are actually new (80).
+- The claim to show: adding abstractions on top of an unchanged OS is hard; GPUReplay is a mechanism, not an OS (84, 85).
