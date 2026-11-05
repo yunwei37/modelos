@@ -129,6 +129,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 103. > 继续保证定时监控
 104. > 现在设计的部分实现的咋样了
 105. > 必须确保合并成一个, 禁止多个继续开发, 优先停下所有的, 做合并
+106. > 测试的代码和框架也需要合并, 确保良好的工程习惯
 
 ## Standing directions derived only from the quotes above
 
@@ -265,3 +266,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Record the operator words first, and answer every sentence completely and in detail (100).
 - The statement that a model is a fixed step graph known before it runs is wrong, and nothing here is immutable. The insight is that the units of abstraction for how a model runs, in training or inference, differ from processes and pages. They can change with load, but not in process form. Finish the design and the removal first (101).
 - There must be one merged system. Separate lines of development are forbidden. Stop everything first, then merge (105).
+- Test code and test frameworks are merged too, with good engineering practice (106).
