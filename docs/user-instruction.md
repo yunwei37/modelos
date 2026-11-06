@@ -151,6 +151,11 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 125. > 这个 workspace 模板是啥? 要不要单独变成一种模板?
 126. > modelos-vfio 在 g485 上跑，但它 768 GB 的卷放在 um760 上，读写都要跨网络。而 um760 是只有 12 核、13.5 GB 内存的 K3s 服务端???
 127. > 去换到本地. 去做
+128. > 别的功能? 完整的故事? 我们的 OS 设计? 为啥在 kvm 里面测试需要重启 g485
+129. > 我觉得不需要真网卡, 就在 kvm 里面继续做
+130. > 弄懂启动过程本身，而不只是重放	排在 M6 之后 你让一个 codex 按顺序先把这些功能都实现, 然后继续考虑优化
+    (Written after pasting the coordinator's two tables of design parts and unfinished features, 2026-11-06.)
+131. > 给它设计一个 goal. 确保只有一个代码库
 
 ## Standing directions derived only from the quotes above
 
@@ -301,3 +306,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Speed up with more parallel work; do not sit waiting on results (122).
 - Design items not yet implemented proceed in parallel too (123).
 - Move the Workspace volume onto g485 local storage (126, 127).
+- No real NIC or bare-metal runs; all work and evaluation continue in KVM guests (129).
+- One Codex implements every listed unfinished feature in order, then moves on to optimization (130).
+- Give that Codex a designed goal, and make sure there is only one codebase (131).
