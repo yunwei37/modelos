@@ -157,6 +157,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
     (Written after pasting the coordinator's two tables of design parts and unfinished features, 2026-11-06.)
 131. > 给它设计一个 goal. 确保只有一个代码库
 132. > 开发的功能咋样了
+133. > 能并行的就让本地的 codex 去并行
 
 ## Standing directions derived only from the quotes above
 
@@ -310,3 +311,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - No real NIC or bare-metal runs; all work and evaluation continue in KVM guests (129).
 - One Codex implements every listed unfinished feature in order, then moves on to optimization (130).
 - Give that Codex a designed goal, and make sure there is only one codebase (131).
+- Items of the feature list that can run in parallel go to local Codex lanes, still in the one codebase (133).
