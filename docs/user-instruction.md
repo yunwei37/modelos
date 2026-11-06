@@ -147,6 +147,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 121. > 做了多少了? 别的能不能进行? goal 应该是顺着清单一次性都做完吧?
 122. > 能不能继续加速并行? 干嘛在等? 或者让一个直接做, 不要等?
 123. > 别的还没实现的设计能不能继续做?
+124. > model os 在哪里干活?
 
 ## Standing directions derived only from the quotes above
 
