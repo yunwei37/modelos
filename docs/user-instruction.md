@@ -136,6 +136,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 110. > 合并能不能几个并行加速
 111. > ?
 112. > 代码也要分析. 看看情况
+113. > 派一些出去 review, 看到觉得合理的要修就立刻修
+114. > 需要有一个 agent 每天去审核对应的性能, 碰到问题直接修
+115. > osdi 是不是实验场景 setup 需要看起来更真实的数据回放? 这个你也去拍一个准备一下. 不一定只是比, 也要思考优化
 
 ## Standing directions derived only from the quotes above
 
@@ -276,3 +279,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - ModelOS boots directly; Linux is not needed to start the machine (108).
 - Capture is for understanding behaviour, not the thing to centre on. The aim is to know how to control the hardware ourselves, so that others can write new programs too (109).
 - Analyse the code too, not only measurements (112).
+- Send reviewers out; fix what they find that is reasonable, at once (113).
+- One agent audits performance every day and fixes what it finds directly (114).
+- Experiments should replay realistic workload data; send one agent to prepare it, and use it to think about optimization, not only to compare (115).
