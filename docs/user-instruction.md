@@ -151,6 +151,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 125. > 这个 workspace 模板是啥? 要不要单独变成一种模板?
 126. > modelos-vfio 在 g485 上跑，但它 768 GB 的卷放在 um760 上，读写都要跨网络。而 um760 是只有 12 核、13.5 GB 内存的 K3s 服务端???
 127. > 去换到本地. 去做
+128. > 别的功能? 完整的故事? 我们的 OS 设计? 为啥在 kvm 里面测试需要重启 g485
 
 ## Standing directions derived only from the quotes above
 
