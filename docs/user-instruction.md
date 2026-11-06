@@ -158,6 +158,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 131. > 给它设计一个 goal. 确保只有一个代码库
 132. > 开发的功能咋样了
 133. > 能并行的就让本地的 codex 去并行
+134. > 用本地的 codex, 不是 workspace 里面的, 除了一个 lane 在 workspace 里面跑
+
+     (Said in reply to the coordinator's note that the Workspace Codex account had hit a usage limit at 17:34 UTC on 2026-11-06.)
 
 ## Standing directions derived only from the quotes above
 
@@ -312,3 +315,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - One Codex implements every listed unfinished feature in order, then moves on to optimization (130).
 - Give that Codex a designed goal, and make sure there is only one codebase (131).
 - Items of the feature list that can run in parallel go to local Codex lanes, still in the one codebase (133).
+- Parallel lanes run on the local Codex, not the Workspace Codex; only one lane runs in the Workspace (134, after 118).
