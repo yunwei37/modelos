@@ -148,6 +148,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 122. > 能不能继续加速并行? 干嘛在等? 或者让一个直接做, 不要等?
 123. > 别的还没实现的设计能不能继续做?
 124. > model os 在哪里干活?
+125. > 这个 workspace 模板是啥? 要不要单独变成一种模板?
 
 ## Standing directions derived only from the quotes above
 
