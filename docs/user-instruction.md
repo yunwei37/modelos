@@ -134,7 +134,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 108. > * Linux： 只负责把机器启动起来，然后就地裁掉。这个好像也不需要启动的时候用 linux 吧? 我们不是说直接启动 modelos 吗?
 109. > GPU 程序随负载变，实际只是在捕获过的形状里选： 生成新程序做不到。审稿人会觉得这和"随负载改"有张力，需要明说边界。我觉得不要太在意捕获, 捕获的方式是帮我理解行为, 但实际上我们要做的事情最好是能自己知道如何控制底层的? 这样别人要写新的程序也行.
 110. > 合并能不能几个并行加速
-110. > 合并能不能几个并行加速
+111. > ?
+112. > 代码也要分析. 看看情况
 
 ## Standing directions derived only from the quotes above
 
@@ -274,3 +275,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Test code and test frameworks are merged too, with good engineering practice (106).
 - ModelOS boots directly; Linux is not needed to start the machine (108).
 - Capture is for understanding behaviour, not the thing to centre on. The aim is to know how to control the hardware ourselves, so that others can write new programs too (109).
+- Analyse the code too, not only measurements (112).
