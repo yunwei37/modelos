@@ -141,6 +141,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 115. > osdi 是不是实验场景 setup 需要看起来更真实的数据回放? 这个你也去拍一个准备一下. 不一定只是比, 也要思考优化
 116. > ??
 117. > 接下来推进的计划是?
+118. > 需要有至少一个 lane 在 workspace 里面跑, 持续推进. 剩下的本地跑
+119. > 不需要写目标日期, 就继续往下做
+120. > 一个个做, 做好自己测试, 给里面的 codex 开一个 goal 让它持续推进
 
 ## Standing directions derived only from the quotes above
 
@@ -284,3 +287,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Send reviewers out; fix what they find that is reasonable, at once (113).
 - One agent audits performance every day and fixes what it finds directly (114).
 - Experiments should replay realistic workload data; send one agent to prepare it, and use it to think about optimization, not only to compare (115).
+- At least one lane runs in the Workspace and keeps pushing forward continuously; the rest run locally (118).
+- No target dates in the plan; keep going (119).
+- Work one item at a time and test it well yourself; give the Codex in the Workspace a goal so it keeps pushing on its own (120).
