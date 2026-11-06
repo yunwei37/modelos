@@ -147,6 +147,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 121. > 做了多少了? 别的能不能进行? goal 应该是顺着清单一次性都做完吧?
 122. > 能不能继续加速并行? 干嘛在等? 或者让一个直接做, 不要等?
 123. > 别的还没实现的设计能不能继续做?
+124. > model os 在哪里干活?
+125. > 这个 workspace 模板是啥? 要不要单独变成一种模板?
+126. > modelos-vfio 在 g485 上跑，但它 768 GB 的卷放在 um760 上，读写都要跨网络。而 um760 是只有 12 核、13.5 GB 内存的 K3s 服务端???
+127. > 去换到本地. 去做
 
 ## Standing directions derived only from the quotes above
 
@@ -296,3 +300,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The goal should carry the whole list through to the end in one go; other work proceeds where it can (121).
 - Speed up with more parallel work; do not sit waiting on results (122).
 - Design items not yet implemented proceed in parallel too (123).
+- Move the Workspace volume onto g485 local storage (126, 127).
