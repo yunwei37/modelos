@@ -144,6 +144,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 118. > 需要有至少一个 lane 在 workspace 里面跑, 持续推进. 剩下的本地跑
 119. > 不需要写目标日期, 就继续往下做
 120. > 一个个做, 做好自己测试, 给里面的 codex 开一个 goal 让它持续推进
+121. > 做了多少了? 别的能不能进行? goal 应该是顺着清单一次性都做完吧?
 
 ## Standing directions derived only from the quotes above
 
@@ -290,3 +291,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - At least one lane runs in the Workspace and keeps pushing forward continuously; the rest run locally (118).
 - No target dates in the plan; keep going (119).
 - Work one item at a time and test it well yourself; give the Codex in the Workspace a goal so it keeps pushing on its own (120).
+- The goal should carry the whole list through to the end in one go; other work proceeds where it can (121).
