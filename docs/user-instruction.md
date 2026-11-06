@@ -153,6 +153,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 127. > 去换到本地. 去做
 128. > 别的功能? 完整的故事? 我们的 OS 设计? 为啥在 kvm 里面测试需要重启 g485
 129. > 我觉得不需要真网卡, 就在 kvm 里面继续做
+130. > 弄懂启动过程本身，而不只是重放	排在 M6 之后 你让一个 codex 按顺序先把这些功能都实现, 然后继续考虑优化
+    (Written after pasting the coordinator's two tables of design parts and unfinished features, 2026-11-06.)
 
 ## Standing directions derived only from the quotes above
 
@@ -304,3 +306,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Design items not yet implemented proceed in parallel too (123).
 - Move the Workspace volume onto g485 local storage (126, 127).
 - No real NIC or bare-metal runs; all work and evaluation continue in KVM guests (129).
+- One Codex implements every listed unfinished feature in order, then moves on to optimization (130).
