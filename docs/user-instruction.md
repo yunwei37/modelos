@@ -146,6 +146,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 120. > 一个个做, 做好自己测试, 给里面的 codex 开一个 goal 让它持续推进
 121. > 做了多少了? 别的能不能进行? goal 应该是顺着清单一次性都做完吧?
 122. > 能不能继续加速并行? 干嘛在等? 或者让一个直接做, 不要等?
+123. > 别的还没实现的设计能不能继续做?
 
 ## Standing directions derived only from the quotes above
 
@@ -294,3 +295,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Work one item at a time and test it well yourself; give the Codex in the Workspace a goal so it keeps pushing on its own (120).
 - The goal should carry the whole list through to the end in one go; other work proceeds where it can (121).
 - Speed up with more parallel work; do not sit waiting on results (122).
+- Design items not yet implemented proceed in parallel too (123).
