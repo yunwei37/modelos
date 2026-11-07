@@ -189,6 +189,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (Said about the coordinator's line "但这两组不是同一时段交替测的，按计划规则还不能算正式结果", which the operator quoted before these words; it was about the short-request comparison.)
 149. > 进度? 计划?
 150. > SmolLM2-135M???? 干嘛不是 qwen 3.8 flash? 能不能不要找莫名其妙的模型
+151. > qwen 3.8 27b 也可以
 
 ## Standing directions derived only from the quotes above
 
@@ -354,3 +355,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - All paper priorities run now, beside the remaining design items: the many-model scene, the native Step within 10%, the on-top comparison, Q1 under load and short requests, offload, training beside serving, and items 6, 9 and 11 (146, which lifts the scenes-after-design order of 138).
 - Results from different sessions on the frozen setup count; systems need not be interleaved, and existing measurements are not rerun just for that (148).
 - No odd models. The many-model scene uses Qwen3-0.6B and Qwen3.8-Flash-Next; SmolLM2-135M and stand-ins such as a Base variant are dropped (150).
+- Qwen3.8-27B is also an allowed model (151).
