@@ -176,6 +176,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 141. > 都要确保做一步 commit push 一步
 142. > 不需要推送前检查
 143. > 为啥三条线? 只允许一个 workspace, 禁止多个 worktree
+144. > 你现在在做啥? 你觉得对论文来说高优先级的是啥
 
 ## Standing directions derived only from the quotes above
 
