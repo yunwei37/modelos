@@ -187,6 +187,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 148. > 不是同一时段交替测试也没问题啊, 不需要重新测试.
 
      (Said about the coordinator's line "但这两组不是同一时段交替测的，按计划规则还不能算正式结果", which the operator quoted before these words; it was about the short-request comparison.)
+149. > 进度? 计划?
 
 ## Standing directions derived only from the quotes above
 
