@@ -402,3 +402,56 @@ Default OVMF/NVMe, same exact gates. Timings exclude optional diagnostics; compo
 | `perfaudit-20261107-vram-r1-native-profile-B64.move_bytes` | 1213403136.000000000 | `/workspaces/modelos/jobs/perfaudit-component-vram-perf-20261107-r1/done.json` | true |
 | `perfaudit-20261107-vram-r1-native-profile-B64.valid_gpu_samples` | 127.000000000 | `/workspaces/modelos/jobs/perfaudit-component-vram-perf-20261107-r1/done.json` | true |
 | `perfaudit-20261107-vram-r1-native-profile-B64.invalid_gpu_samples` | 0.000000000 | `/workspaces/modelos/jobs/perfaudit-component-vram-perf-20261107-r1/done.json` | true |
+
+### Same-channel dependency wait and refreshed control
+
+Five uninstrumented repetitions, same gates. Native component counters are from separate requests and retain their nested/overlapping timing boundaries.
+
+| Metric | Value | Raw data | Qualified |
+|---|---:|---|---|
+| `perfaudit-20261107-wait-r3-captured-B1.latency_median_ms` | 169.965893001 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-captured-B1.latency_min_ms` | 169.766858016 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-captured-B1.latency_max_ms` | 218.669250986 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-captured-B64.latency_median_ms` | 351.588099991 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-captured-B64.latency_min_ms` | 351.331065991 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-captured-B64.latency_max_ms` | 360.105065978 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-B1.latency_median_ms` | 5054.067448014 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-B1.latency_min_ms` | 5050.226880994 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-B1.latency_max_ms` | 6417.028071999 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.post_to_observed_ns_per_step` | 38634269.779527560 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.metadata_cpu_ns_per_step` | 1652.472440945 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.compose_cpu_ns_per_step` | 310799.322834646 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.emit_cpu_ns_per_step` | 271734.929133858 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.post_cpu_ns_per_step` | 3484.165354331 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.poll_cpu_ns_per_step` | 3419433.913385827 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.kernels_per_step` | 342.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.dma_bytes_per_step` | 2060.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.acquires_per_step` | 344.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.gpu_interval_ns_per_step` | 38633513.826771654 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.move_elapsed_ns` | 1040413843.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.move_bytes` | 1213403136.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.valid_gpu_samples` | 127.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B1.invalid_gpu_samples` | 0.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-B64.latency_median_ms` | 1988.726045005 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-B64.latency_min_ms` | 1979.495601001 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-B64.latency_max_ms` | 3558.515691024 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.post_to_observed_ns_per_step` | 14658675.669291338 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.metadata_cpu_ns_per_step` | 9018.204724409 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.compose_cpu_ns_per_step` | 383097.732283465 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.emit_cpu_ns_per_step` | 329800.196850394 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.post_cpu_ns_per_step` | 3288.811023622 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.poll_cpu_ns_per_step` | 862133.968503937 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.kernels_per_step` | 398.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.dma_bytes_per_step` | 131080.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.acquires_per_step` | 462.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.gpu_interval_ns_per_step` | 14656335.370078741 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.move_elapsed_ns` | 1037176583.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.move_bytes` | 1213403136.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.valid_gpu_samples` | 127.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-wait-r3-native-profile-B64.invalid_gpu_samples` | 0.000000000 | `/workspaces/modelos/jobs/perfaudit-component-wait-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-fresh-control-control-B1.latency_median_ms` | 171.024537995 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-fresh-control-control-B1.latency_min_ms` | 170.568336995 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-fresh-control-control-B1.latency_max_ms` | 176.988408988 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-fresh-control-control-B64.latency_median_ms` | 359.612731001 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-fresh-control-control-B64.latency_min_ms` | 355.668279983 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
+| `perfaudit-20261107-fresh-control-control-B64.latency_max_ms` | 361.461299995 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
