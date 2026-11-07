@@ -29,7 +29,7 @@ static struct {
     struct mos_native_windows windows;
     struct mos_native_channel channel;
     u64 lease,next_va,ticket;
-    struct source_object weights,kv,scratch,frames,metadata,image,local,move_guard,staging;
+    struct source_object weights,kv,scratch,frames,frame_input,metadata,image,local,move_guard,staging;
     u64 move_va,move_ticket,move_bytes,move_started;
     u32 move_stage,move_index,move_tier,wanted_tier;
     struct mos_native_local local_storage;
@@ -90,10 +90,10 @@ static int source_alloc(struct source_object *o,u32 tier,u32 kind,u64 bytes) {
     if(!tier)memset(role_va(o->physical),0,o->bytes);
     return 0;
 }
-static u8 *source_frame(unsigned index) {return role_va(source_model.frames.physical+(u64)index*SOURCE_FRAME_BYTES);}
+static u8 *source_frame(unsigned index) {return role_va(source_model.frame_input.physical+(u64)index*SOURCE_FRAME_BYTES);}
 static u32 *source_commands(void) {return (void *)source_frame(SOURCE_FRAMES);}
-static u64 source_signal_va(void) {return source_model.frames.va+(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES+SOURCE_COMMAND_BYTES;}
-static u32 *source_signal(void) {return role_va(source_model.frames.physical+(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES+SOURCE_COMMAND_BYTES);}
+static u64 source_signal_va(void) {return source_model.frame_input.va+(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES+SOURCE_COMMAND_BYTES;}
+static u32 *source_signal(void) {return role_va(source_model.frame_input.physical+(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES+SOURCE_COMMAND_BYTES);}
 static int source_reset_stream(void) {
     if(source_model.pending)return -EBUSY;
     source_model.frames_used=source_model.words=source_model.ops=source_model.release=0;return 0;
@@ -160,6 +160,31 @@ static int source_emit(void *unused,const struct mos_native_model_op *op) {
     }
     return rc;
 }
+/* CPU builds each round in coherent RAM. GPU QMD/constant reads use cached
+ * VID instead of hundreds of fine-grained uncached SYS reads. One leading
+ * copy and acquire orders all new frames before any launch in the same post.
+ * MAX is outside the bounded per-round release sequence and differs from the
+ * zero that channel.post writes before publication. It cannot be a stale match. */
+static int source_upload_frames(void) {
+    if(!source_model.frames_used)return 0;
+    u64 bytes=(u64)source_model.frames_used*SOURCE_FRAME_BYTES;
+    if(source_model.pending || source_model.frames_used>SOURCE_FRAMES ||
+       !source_model.frames.mapped || !source_model.frame_input.mapped ||
+       bytes>source_model.frames.bytes || bytes>source_model.frame_input.bytes ||
+       !source_model.ops || source_model.release==~0U ||
+       source_model.words>SOURCE_COMMAND_BYTES/4-23)return -EINVAL;
+    u32 prefix[23];
+    struct mos_native_dma copy={source_model.frame_input.va,source_model.frames.va,
+        source_signal_va(),bytes,~0U};
+    int rc=mos_native_dma_pushbuffer(&copy,prefix);if(rc)return rc;
+    rc=mos_native_acquire_pushbuffer(source_signal_va(),~0U,prefix+17);if(rc)return rc;
+    u32 *push=source_commands();
+    memmove(push+23,push,source_model.words*4);
+    memcpy(push,prefix,sizeof(prefix));
+    source_model.words+=23;source_model.ops++;
+    if(source_model.profile_step){source_model.times[11]+=bytes;source_model.times[12]++;}
+    return 0;
+}
 static int source_post(void) {
     if(!source_model.ops || source_model.pending)return -EINVAL;
     u64 begin=source_model.profile_step?role_now_ns():0;
@@ -169,7 +194,7 @@ static int source_post(void) {
         source_model.gpu_start=mos_gpu_clock();
     }
     wmb();
-    int rc=mos_native_post(&source_model.channel,source_model.frames.va+(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES,
+    int rc=mos_native_post(&source_model.channel,source_model.frame_input.va+(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES,
         source_model.words,source_signal(),source_model.release,&source_model.ticket);
     if(begin)source_model.times[6]+=role_now_ns()-begin;
     if(!rc)source_model.pending=true;return rc;
@@ -288,7 +313,8 @@ static int source_load(void) {
     if(source_model.placement.va_bytes<12ULL<<30 || source_model.placement.va_bytes&((2ULL<<20)-1))return -EINVAL;
     source_model.move_va=source_model.placement.va+source_model.placement.va_bytes-(2ULL<<30);
     rc=source_take_channel();if(rc)return rc;
-    rc=source_alloc(&source_model.frames,0,4,(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES+SOURCE_COMMAND_BYTES+4096);if(rc)return rc;
+    rc=source_alloc(&source_model.frame_input,0,4,(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES+SOURCE_COMMAND_BYTES+4096);if(rc)return rc;
+    rc=source_alloc(&source_model.frames,1,4,(u64)SOURCE_FRAMES*SOURCE_FRAME_BYTES);if(rc)return rc;
     size_t staging_bytes=0;
     for(unsigned i=0;i<ARRAY_SIZE(native_program_sources);i++) {
         const struct mos_native_program_source *input=&native_program_sources[i];size_t bytes;
@@ -559,6 +585,7 @@ static int source_unload(void) {
     for(unsigned i=0;i<ARRAY_SIZE(objects);i++){rc=source_retire_object(objects[i]);if(rc)return rc;}
     for(unsigned i=SOURCE_KERNELS+1;i;i--){rc=source_retire_object(&source_model.program[i-1].object);if(rc)return rc;}
     rc=source_retire_object(&source_model.frames);if(rc)return rc;
+    rc=source_retire_object(&source_model.frame_input);if(rc)return rc;
     if(source_model.image_held){rc=role_gpu_image_put();if(rc)return rc;}
     memset(&source_model,0,sizeof(source_model));return 0;
 }

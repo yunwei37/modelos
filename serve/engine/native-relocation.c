@@ -23,8 +23,9 @@ static int source_compute_post(void) {
            ((push[source_model.words-1]>>3)&3)!=1)return -EINVAL;
         push[source_model.words-1]=(push[source_model.words-1]&~(3U<<3))|(2U<<3);
         source_model.profile_timestamp=true;
-        source_model.times[4]+=role_now_ns()-begin;
     }
+    rc=source_upload_frames();if(rc){source_model.ops=0;return rc;}
+    if(begin)source_model.times[4]+=role_now_ns()-begin;
     rc=source_post();
     if(!rc)pr_info("M6_NATIVE_STEP_POST phase=%u rows=%u requests=%u kernels=%u ops=%u words=%u release=%u\n",
         source_model.forward.phase,source_model.forward.rows,source_model.count,
