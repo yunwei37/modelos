@@ -455,3 +455,34 @@ Five uninstrumented repetitions, same gates. Native component counters are from 
 | `perfaudit-20261107-fresh-control-control-B64.latency_median_ms` | 359.612731001 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
 | `perfaudit-20261107-fresh-control-control-B64.latency_min_ms` | 355.668279983 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
 | `perfaudit-20261107-fresh-control-control-B64.latency_max_ms` | 361.461299995 | `/workspaces/modelos/jobs/perfaudit-vram-control-perf-20261107-r3/done.json` | true |
+
+### QMD/constant frame VRAM pair
+
+Adjacent before/after commits on the same rebased base, five uninstrumented requests and the same exact gates. Input/result identity is its fixed path and producing commit.
+
+| Metric | Value (ms) | Raw data | Qualified |
+|---|---:|---|---|
+| `perfaudit-20261107-frame-before-captured-B1.latency_median_ms` | 170.007428009 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-captured-B1.latency_min_ms` | 169.773932023 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-captured-B1.latency_max_ms` | 171.696247999 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-captured-B64.latency_median_ms` | 353.422979999 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-captured-B64.latency_min_ms` | 351.461754006 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-captured-B64.latency_max_ms` | 355.774630007 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-native-B1.latency_median_ms` | 4921.161459992 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-native-B1.latency_min_ms` | 4917.055212019 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-native-B1.latency_max_ms` | 5061.713358009 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-native-B64.latency_median_ms` | 1947.938144993 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-native-B64.latency_min_ms` | 1943.990892993 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-before-native-B64.latency_max_ms` | 2090.509898000 | `/workspaces/modelos/jobs/perfaudit-component-frame-before-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-captured-B1.latency_median_ms` | 170.208998985 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-captured-B1.latency_min_ms` | 169.945817994 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-captured-B1.latency_max_ms` | 174.715459027 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-captured-B64.latency_median_ms` | 352.702183998 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-captured-B64.latency_min_ms` | 351.624648989 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-captured-B64.latency_max_ms` | 355.897126981 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-native-B1.latency_median_ms` | 4767.981918005 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-native-B1.latency_min_ms` | 4765.073670977 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-native-B1.latency_max_ms` | 4902.083846013 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-native-B64.latency_median_ms` | 1666.916456015 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-native-B64.latency_min_ms` | 1662.710928998 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
+| `perfaudit-20261107-frame-after-native-B64.latency_max_ms` | 1809.879921988 | `/workspaces/modelos/jobs/perfaudit-component-frame-after-perf-20261107-r1/done.json` | true |
