@@ -191,6 +191,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 150. > SmolLM2-135M???? 干嘛不是 qwen 3.8 flash? 能不能不要找莫名其妙的模型
 151. > qwen 3.8 27b 也可以
 152. > qwen 3.6 35b a3b
+153. > 本地等这波跑完最多 3 个 lane
 
 ## Standing directions derived only from the quotes above
 
@@ -358,3 +359,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - No odd models. The many-model scene uses Qwen3-0.6B and Qwen3.8-Flash-Next; SmolLM2-135M and stand-ins such as a Base variant are dropped (150).
 - Qwen3.8-27B is also an allowed model (151).
 - Qwen3.6-35B-A3B is also an allowed model (152).
+- Locally, let the current wave finish; at most three lanes run (153, after 139).
