@@ -175,6 +175,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (Asked after the coordinator reported that the OOM kills came from a SHA check reading the whole 100 GiB model pack into host memory.)
 141. > 都要确保做一步 commit push 一步
 142. > 不需要推送前检查
+143. > 为啥三条线? 只允许一个 workspace, 禁止多个 worktree
 
 ## Standing directions derived only from the quotes above
 
@@ -336,3 +337,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - No SHA work of any kind: no hashing, checking or recording of SHA digests of inputs, outputs, builds or documents. Git commit IDs remain only as Git's own names for commits (140).
 - Every step is committed and pushed on its own, at once; no lane holds local commits or ends a turn with unpushed work (141).
 - No checks before a push: push each step at once, run the tests after the push, and fix failures with the next commit (142).
+- One Workspace and one working tree, `/workspaces/repository`; no other worktrees or clones. Every lane works and commits there (143).
