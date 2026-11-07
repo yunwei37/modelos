@@ -190,6 +190,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 149. > 进度? 计划?
 150. > SmolLM2-135M???? 干嘛不是 qwen 3.8 flash? 能不能不要找莫名其妙的模型
 151. > qwen 3.8 27b 也可以
+152. > qwen 3.6 35b a3b
 
 ## Standing directions derived only from the quotes above
 
@@ -356,3 +357,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Results from different sessions on the frozen setup count; systems need not be interleaved, and existing measurements are not rerun just for that (148).
 - No odd models. The many-model scene uses Qwen3-0.6B and Qwen3.8-Flash-Next; SmolLM2-135M and stand-ins such as a Base variant are dropped (150).
 - Qwen3.8-27B is also an allowed model (151).
+- Qwen3.6-35B-A3B is also an allowed model (152).
