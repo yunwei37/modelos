@@ -165,6 +165,11 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 136. > 别的 usecase 都做了吗
 
      (Asked after quoting the coordinator's report that the full native Step is about 23 times slower than the control and that `perfaudit` was started early on it.)
+137. > 两种路径应该都要支持
+
+     (Said after quoting the coordinator's report that the captured path matched the control and beat stock SGLang by about 5% at B64, while the native Step was about 23 times slower and `perfaudit` was fixing it.)
+138. > 先把我们设计要求的一些东西做完, 然后场景都做完
+139. > 最多 3 个 lane 现在, 都在本地跑吧
 
 ## Standing directions derived only from the quotes above
 
@@ -320,3 +325,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Give that Codex a designed goal, and make sure there is only one codebase (131).
 - Items of the feature list that can run in parallel go to local Codex lanes, still in the one codebase (133).
 - Parallel lanes run on the local Codex, not the Workspace Codex; only one lane runs in the Workspace (134, after 118).
+- The captured programs and the native Step are both supported run-time paths in the one image (137).
+- Finish what the design requires first, then all the scenes (138).
+- At most three lanes for now, all on the local Codex; none in the Workspace (139, replacing 118 and the Workspace exception of 134).
