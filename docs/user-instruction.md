@@ -177,6 +177,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 142. > 不需要推送前检查
 143. > 为啥三条线? 只允许一个 workspace, 禁止多个 worktree
 144. > 你现在在做啥? 你觉得对论文来说高优先级的是啥
+145. > 为啥??? 为啥不成立? 算进 tcp 的吗?
+
+     (Asked about the coordinator's sentence "早期短请求快 5 倍的结果在冻结配置下已经不成立。第 41 条要的是显著优势，5% 撑不起论文", which the operator quoted before these words.)
 
 ## Standing directions derived only from the quotes above
 
