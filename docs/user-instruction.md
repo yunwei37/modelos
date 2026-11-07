@@ -173,6 +173,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 140. > SHA 校验? 我们不需要任何和 sha 相关的东西吧? 禁止 agent 做这个
 
      (Asked after the coordinator reported that the OOM kills came from a SHA check reading the whole 100 GiB model pack into host memory.)
+141. > 都要确保做一步 commit push 一步
 
 ## Standing directions derived only from the quotes above
 
@@ -332,3 +333,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Finish what the design requires first, then all the scenes (138).
 - At most three lanes for now, all on the local Codex; none in the Workspace (139, replacing 118 and the Workspace exception of 134).
 - No SHA work of any kind: no hashing, checking or recording of SHA digests of inputs, outputs, builds or documents. Git commit IDs remain only as Git's own names for commits (140).
+- Every step is committed and pushed on its own, at once; no lane holds local commits or ends a turn with unpushed work (141).
