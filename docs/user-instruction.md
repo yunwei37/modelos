@@ -162,6 +162,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 
      (Said in reply to the coordinator's note that the Workspace Codex account had hit a usage limit at 17:34 UTC on 2026-11-06.)
 135. > 看看情况?
+136. > 别的 usecase 都做了吗
+
+     (Asked after quoting the coordinator's report that the full native Step is about 23 times slower than the control and that `perfaudit` was started early on it.)
 
 ## Standing directions derived only from the quotes above
 
