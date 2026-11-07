@@ -184,6 +184,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 
      (Said about the coordinator's list of paper priorities, which the operator pasted above these words: (1) a headline result with a significant advantage, first the many-model scene with mostly idle models against vLLM sleep levels 1 and 2, an SGLang fresh process and CRIU restore; (2) the native Step within 10% of the captured path; (3) the comparison showing that adding these abstractions on top of an unchanged OS is hard (quote 84); (4) complete requests under load and short requests (Q1: open loop, SLO goodput, replayed traces); (5) offload (Q4), training beside serving (C1), and items 6, 9 and 11. The pasted list also repeated the coordinator's claim that the early 5x short-request result no longer holds, which quote 145 questioned.)
 147. > 在本地跑 codex 是吧?
+148. > 不是同一时段交替测试也没问题啊, 不需要重新测试.
+
+     (Said about the coordinator's line "但这两组不是同一时段交替测的，按计划规则还不能算正式结果", which the operator quoted before these words; it was about the short-request comparison.)
 
 ## Standing directions derived only from the quotes above
 
@@ -347,3 +350,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - No checks before a push: push each step at once, run the tests after the push, and fix failures with the next commit (142).
 - One Workspace and one working tree, `/workspaces/repository`; no other worktrees or clones. Every lane works and commits there (143).
 - All paper priorities run now, beside the remaining design items: the many-model scene, the native Step within 10%, the on-top comparison, Q1 under load and short requests, offload, training beside serving, and items 6, 9 and 11 (146, which lifts the scenes-after-design order of 138).
+- Results from different sessions on the frozen setup count; systems need not be interleaved, and existing measurements are not rerun just for that (148).
