@@ -170,6 +170,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (Said after quoting the coordinator's report that the captured path matched the control and beat stock SGLang by about 5% at B64, while the native Step was about 23 times slower and `perfaudit` was fixing it.)
 138. > 先把我们设计要求的一些东西做完, 然后场景都做完
 139. > 最多 3 个 lane 现在, 都在本地跑吧
+140. > SHA 校验? 我们不需要任何和 sha 相关的东西吧? 禁止 agent 做这个
+
+     (Asked after the coordinator reported that the OOM kills came from a SHA check reading the whole 100 GiB model pack into host memory.)
 
 ## Standing directions derived only from the quotes above
 
@@ -328,3 +331,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The captured programs and the native Step are both supported run-time paths in the one image (137).
 - Finish what the design requires first, then all the scenes (138).
 - At most three lanes for now, all on the local Codex; none in the Workspace (139, replacing 118 and the Workspace exception of 134).
+- No SHA work of any kind: no hashing, checking or recording of SHA digests of inputs, outputs, builds or documents. Git commit IDs remain only as Git's own names for commits (140).
