@@ -183,6 +183,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 146. > 这些都要去做, 现在就去
 
      (Said about the coordinator's list of paper priorities, which the operator pasted above these words: (1) a headline result with a significant advantage, first the many-model scene with mostly idle models against vLLM sleep levels 1 and 2, an SGLang fresh process and CRIU restore; (2) the native Step within 10% of the captured path; (3) the comparison showing that adding these abstractions on top of an unchanged OS is hard (quote 84); (4) complete requests under load and short requests (Q1: open loop, SLO goodput, replayed traces); (5) offload (Q4), training beside serving (C1), and items 6, 9 and 11. The pasted list also repeated the coordinator's claim that the early 5x short-request result no longer holds, which quote 145 questioned.)
+147. > 在本地跑 codex 是吧?
 
 ## Standing directions derived only from the quotes above
 
