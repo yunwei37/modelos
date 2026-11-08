@@ -210,6 +210,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 161. > 每次每小时推进都得解释完整的故事和当前的整个 research 的进展情况, 碰到的问题
 162. > 代码能不能考虑一下如何设计一个比较好的工程形态? 包括项目也需要比较好的工程? 如何让添加模型bian容易, 性能优化也容易做? 词表上限 这种是不是莫名其妙的检查和 adhoc 的 check 是不是都要去检查一下删掉, 并且明令禁止出现一些软件工程的糟糕行为
 163. > 我觉得现在重点是 usecase 和功能和性能, 不需要过多的扫描参数来做不同配置. 记住. 优先做收益最高的我们需要的 usecase 和性能
+164. > perfaudit： 最佳参数 SGLang 开环 → ModelOS 的开环、SLO、trace → 2048/128 → 继续压原生；统一计时路径 这个应该去改进现有的性能, 或者跑还没跑过的 usecase, 不要扫描参数1, 每一个case 有 5-10 个数字就够了
+
+     (The text up to "统一计时路径" quotes the coordinator's plan for the `perfaudit` lane.)
 
 ## Standing directions derived only from the quotes above
 
@@ -386,3 +389,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Every hourly report explains the complete story, the progress of the whole research and the problems met (161, replacing the one-line and ten-line limits of the hourly check).
 - Design a good engineering form for the code and the project, so that adding a model and optimizing performance are easy; find and delete ad hoc checks such as the vocabulary limit; explicitly forbid bad software engineering practice (162).
 - The focus is use cases, features and performance. No broad parameter sweeps or extra configurations; do the highest-payoff use cases and performance first (163).
+- `perfaudit` improves existing performance or runs use cases not yet run; no parameter sweeps; 5 to 10 numbers per case are enough (164).
