@@ -203,6 +203,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 
      (Said after pasting the coordinator's explanation that ModelOS needs exact gates and baselines do not.)
 158. > 记住
+159. > 短请求对比 sglang, flash 对比啥? llama.cpp 和 strate?
 
 ## Standing directions derived only from the quotes above
 
@@ -374,3 +375,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - A message that only asks the coordinator to explain is not recorded here; directions are (155, which narrows quote 100).
 - Exact gates stay for ModelOS. Baselines need complete requests with the right token counts; a mismatch against the reference is reported as a rate and never voids a timing run (156).
 - No exact gates for anyone: ModelOS is checked the way stock engines are, requests complete with the right number of tokens, and token or text mismatches are reported as a rate, never a failure. No unnecessary gate, check or block may be added, strictly (157, 158; replaces the ModelOS half of 156).
+- Qwen3.8-Flash-Next is compared with both Strata and llama.cpp (159).
