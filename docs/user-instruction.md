@@ -199,6 +199,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 156. > Relax for baselines
 
      (The operator's answer, by button, to the coordinator's question "Keep exact gates for ModelOS only and relax them for baselines?". It followed the operator's questions "原版 SGLang 为啥B1/B16 没有?" and "failed the exact gate 是什么? 我们需要这个吗?".)
+157. > 都不需要这么严格, 原版怎样我们也怎样, 都不要太严格. 禁止增加不必要的额外的 gate/check/阻止, 严格禁止
+
+     (Said after pasting the coordinator's explanation that ModelOS needs exact gates and baselines do not.)
+158. > 记住
 
 ## Standing directions derived only from the quotes above
 
@@ -369,3 +373,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Locally, let the current wave finish; at most three lanes run (153, after 139).
 - A message that only asks the coordinator to explain is not recorded here; directions are (155, which narrows quote 100).
 - Exact gates stay for ModelOS. Baselines need complete requests with the right token counts; a mismatch against the reference is reported as a rate and never voids a timing run (156).
+- No exact gates for anyone: ModelOS is checked the way stock engines are, requests complete with the right number of tokens, and token or text mismatches are reported as a rate, never a failure. No unnecessary gate, check or block may be added, strictly (157, 158; replaces the ModelOS half of 156).
