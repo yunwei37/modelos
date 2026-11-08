@@ -196,6 +196,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 
      (Asked about the coordinator's hourly line on the Flash graph timeout, the cached QMD experiment and the head-gradient export.)
 155. > 全部的内容都和我讲解. 另外, 如果只是我教你讲解的不需要记录,
+156. > Relax for baselines
+
+     (The operator's answer, by button, to the coordinator's question "Keep exact gates for ModelOS only and relax them for baselines?". It followed the operator's questions "原版 SGLang 为啥B1/B16 没有?" and "failed the exact gate 是什么? 我们需要这个吗?".)
 
 ## Standing directions derived only from the quotes above
 
@@ -365,3 +368,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Qwen3.6-35B-A3B is also an allowed model (152).
 - Locally, let the current wave finish; at most three lanes run (153, after 139).
 - A message that only asks the coordinator to explain is not recorded here; directions are (155, which narrows quote 100).
+- Exact gates stay for ModelOS. Baselines need complete requests with the right token counts; a mismatch against the reference is reported as a rate and never voids a timing run (156).
