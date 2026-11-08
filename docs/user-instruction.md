@@ -195,6 +195,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 154. > 解释一下?
 
      (Asked about the coordinator's hourly line on the Flash graph timeout, the cached QMD experiment and the head-gradient export.)
+155. > 全部的内容都和我讲解. 另外, 如果只是我教你讲解的不需要记录,
 
 ## Standing directions derived only from the quotes above
 
@@ -363,3 +364,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Qwen3.8-27B is also an allowed model (151).
 - Qwen3.6-35B-A3B is also an allowed model (152).
 - Locally, let the current wave finish; at most three lanes run (153, after 139).
+- A message that only asks the coordinator to explain is not recorded here; directions are (155, which narrows quote 100).
