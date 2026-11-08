@@ -218,6 +218,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (About the coordinator's line "I'm rewriting perfaudit's task to match and cutting sample counts to 5–10 numbers per case.")
 166. > 现在跑了的数据不能压缩
 167. > 这个应该去改进现有的性能, 或者跑还没跑过的 usecase, 不要扫描参数1, 每一个新的 case 有 5-10 个数字就够了
+168. > 最快速度推进功能和 usecase, 以及已有的性能糟糕的要做优化.
 
 ## Standing directions derived only from the quotes above
 
@@ -396,3 +397,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The focus is use cases, features and performance. No broad parameter sweeps or extra configurations; do the highest-payoff use cases and performance first (163).
 - `perfaudit` improves existing performance or runs use cases not yet run; no parameter sweeps; 5 to 10 numbers per case are enough (164).
 - Results already measured stay complete: never shrunk, downsampled, merged or deleted. The 5 to 10 numbers apply to each new case only; what has run is not rerun or extended (165 to 167, correcting 164).
+- Push features and use cases at the fastest pace, and optimize what already exists and performs badly (168).
