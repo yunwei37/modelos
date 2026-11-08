@@ -227,6 +227,11 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (About the coordinator's Flash rows: Experts in RAM 537.4 s first token, 1069.3 s complete, 0.24 tok/s, correct text; Experts on GPU 169.2 s, 267.2 s, 1.3 tok/s, output only "!", void.)
 171. > 你思考一下, 怎样设计最好最通用? 先有一个通用框架在考虑别的是不是最好? 性能也要最好的? 不要过于 adhoc, 每个模型的适配代码也应该尽可能少?
 172. > 性能肯定要比 strate 好, 看看怎么做
+173. > 按照你说的这样做.
+
+     (Quoting the coordinator's five-part framework, per-model adaptation, order and ways to beat Strata, now in `docs/design.md`, "Memory tiers and scheduling policies: one framework".)
+
+     > 有一些比如 pagefault 之类的或者别的硬件机制可以利用上的话可以考虑用上
 
 ## Standing directions derived only from the quotes above
 
@@ -410,3 +415,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Model objects have memory tiers and the system allows different scheduling and placement policies over them (170).
 - Placement and scheduling are one general framework first, with the best performance and as little per-model adapter code as possible (171).
 - On Flash, ModelOS must perform better than Strata (172).
+- The tier and policy framework in `docs/design.md` is accepted; page faults and other hardware mechanisms are used where they pay (173).
