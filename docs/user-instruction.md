@@ -207,6 +207,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 160. > 你要去全部看看是不是有存在混乱的地方, 包括是不是多个 worktree 和多个构建. 去清理
 
      (Said after quoting the coordinator's status line about /workspaces running out of space.)
+161. > 每次每小时推进都得解释完整的故事和当前的整个 research 的进展情况, 碰到的问题
 
 ## Standing directions derived only from the quotes above
 
@@ -380,3 +381,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - No exact gates for anyone: ModelOS is checked the way stock engines are, requests complete with the right number of tokens, and token or text mismatches are reported as a rate, never a failure. No unnecessary gate, check or block may be added, strictly (157, 158; replaces the ModelOS half of 156).
 - Qwen3.8-Flash-Next is compared with both Strata and llama.cpp (159).
 - Look over everything for clutter, including extra worktrees, repository copies and duplicate builds, and clean it up (160).
+- Every hourly report explains the complete story, the progress of the whole research and the problems met (161, replacing the one-line and ten-line limits of the hourly check).
