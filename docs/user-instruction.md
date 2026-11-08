@@ -222,6 +222,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 169. > 得去分析算法并且看看能不能用上更好的算法, 包括 pagefault 等机制其实也都可以用上啊
 
      (About the coordinator's line "解码约 1.3 tok/s(由完成时间减首 token 算出),差 Strata 两百多倍。")
+170. > 你这个设计肯定不对, 我们肯定是要有分层并且允许不同的调度 policy? strate 怎么设计的? 我们能怎样设计?
+
+     (About the coordinator's Flash rows: Experts in RAM 537.4 s first token, 1069.3 s complete, 0.24 tok/s, correct text; Experts on GPU 169.2 s, 267.2 s, 1.3 tok/s, output only "!", void.)
 
 ## Standing directions derived only from the quotes above
 
@@ -402,3 +405,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Results already measured stay complete: never shrunk, downsampled, merged or deleted. The 5 to 10 numbers apply to each new case only; what has run is not rerun or extended (165 to 167, correcting 164).
 - Push features and use cases at the fastest pace, and optimize what already exists and performs badly (168).
 - Slow model paths get their algorithm analyzed and a better one used where it exists; OS mechanisms such as page faults are available for this (169).
+- Model objects have memory tiers and the system allows different scheduling and placement policies over them (170).
