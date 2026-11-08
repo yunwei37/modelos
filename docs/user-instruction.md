@@ -225,6 +225,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 170. > 你这个设计肯定不对, 我们肯定是要有分层并且允许不同的调度 policy? strate 怎么设计的? 我们能怎样设计?
 
      (About the coordinator's Flash rows: Experts in RAM 537.4 s first token, 1069.3 s complete, 0.24 tok/s, correct text; Experts on GPU 169.2 s, 267.2 s, 1.3 tok/s, output only "!", void.)
+171. > 你思考一下, 怎样设计最好最通用? 先有一个通用框架在考虑别的是不是最好? 性能也要最好的? 不要过于 adhoc, 每个模型的适配代码也应该尽可能少?
 
 ## Standing directions derived only from the quotes above
 
@@ -406,3 +407,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Push features and use cases at the fastest pace, and optimize what already exists and performs badly (168).
 - Slow model paths get their algorithm analyzed and a better one used where it exists; OS mechanisms such as page faults are available for this (169).
 - Model objects have memory tiers and the system allows different scheduling and placement policies over them (170).
+- Placement and scheduling are one general framework first, with the best performance and as little per-model adapter code as possible (171).
