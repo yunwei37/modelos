@@ -192,6 +192,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 151. > qwen 3.8 27b 也可以
 152. > qwen 3.6 35b a3b
 153. > 本地等这波跑完最多 3 个 lane
+154. > 解释一下?
+
+     (Asked about the coordinator's hourly line on the Flash graph timeout, the cached QMD experiment and the head-gradient export.)
 
 ## Standing directions derived only from the quotes above
 
