@@ -240,6 +240,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 176. > 场景只有这些? 冷启动优化啥的也没?
 
      (About the coordinator's list of scenes and baselines in the hourly report.)
+177. > 你自己启动一个 subagent 去调研一下, inference framework auto agent optimization github, 有没有啥适合 agent 写代码 optimize 的 inference framework, vllm/sglang 的 framework 抽象分别是什么样的, strate 抽象是什么样的? 我们要做好一个性能最优的设计应该怎么设计? 仔细思考, 然后改进设计? 也要和我仔细说一下设计?
 
 ## Standing directions derived only from the quotes above
 
@@ -426,3 +427,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The tier and policy framework in `docs/design.md` is accepted; page faults and other hardware mechanisms are used where they pay (173).
 - A gap of hundreds of times is an architecture problem: implement the right algorithm directly and change the architecture, in place of incremental tuning on the current base (174, 175).
 - Reports list every scene in the plan, and cold start is measured and optimized (176).
+- The design is improved from a survey of inference frameworks and their abstractions, including what suits optimization by coding agents, and is explained to the operator in detail (177).
