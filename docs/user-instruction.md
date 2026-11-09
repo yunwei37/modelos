@@ -253,6 +253,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 183. > perfaudit: 128 请求开环(上表)、空闲首 token; 这是啥? 怎么还在搞这个?
 184. > 别的功能是不是优先做? 不重要的不高
 185. > GPU 故障恢复(功能 6) 这个先不用吧? 冷启动加速和别的 usecase 是不是先安排? 多租户隔离要不要也考虑?
+186. > 按模型的内存预算,设计里的显存预算本来就要做,这样一个模型不会挤占另一个的资源,论文里写到这一步就够。要做
+
+     (Quoting the coordinator's answer on tenant isolation, and accepting it.)
 
 ## Standing directions derived only from the quotes above
 
@@ -448,3 +451,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - No more measuring campaigns while optimization is outstanding; perfaudit stops open loop and idle runs (183).
 - Features come first; less important work ranks lower (184).
 - GPU fault recovery is deferred; cold start speedup and the remaining use cases come first (185).
+- Each model gets its own memory budget, so one model cannot take another's resources; the paper stops at that level of isolation (186).
