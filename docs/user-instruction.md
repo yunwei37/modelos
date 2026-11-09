@@ -232,6 +232,11 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (Quoting the coordinator's five-part framework, per-model adaptation, order and ways to beat Strata, now in `docs/design.md`, "Memory tiers and scheduling policies: one framework".)
 
      > 有一些比如 pagefault 之类的或者别的硬件机制可以利用上的话可以考虑用上
+174. > 不是, 你要直接去先实现对应的算法, 再考虑怎么做
+     > 不是在现在的基础上缓慢提升.
+
+     (About the coordinator's line that Flash at 2.54 s per token was waiting on queued batch-copy and 19.56 GiB validation.)
+175. > 几百倍肯定是架构问题, 架构问题你自己想想, 是不是应该改架构而不是细节优化?
 
 ## Standing directions derived only from the quotes above
 
@@ -416,3 +421,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Placement and scheduling are one general framework first, with the best performance and as little per-model adapter code as possible (171).
 - On Flash, ModelOS must perform better than Strata (172).
 - The tier and policy framework in `docs/design.md` is accepted; page faults and other hardware mechanisms are used where they pay (173).
+- A gap of hundreds of times is an architecture problem: implement the right algorithm directly and change the architecture, in place of incremental tuning on the current base (174, 175).
