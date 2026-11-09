@@ -251,6 +251,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 181. > 你现在自己接手处理这几个事情, 确保只有一个系统, 我要的几个性能都更好, 代码也足够清晰
 182. > 我们还没做 strate 的算法? 要超越 strate 的性能应该怎么做? 太过于弱小的 baseline 是不是没有做的必要? 我们是不是设计的时候就得考虑好架构?
 183. > perfaudit: 128 请求开环(上表)、空闲首 token; 这是啥? 怎么还在搞这个?
+184. > 别的功能是不是优先做? 不重要的不高
 
 ## Standing directions derived only from the quotes above
 
@@ -444,3 +445,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The coordinator personally takes over: one system, the required performance better, and clear code (181).
 - Architecture is settled at design time against the strongest baseline; weak baselines and weak intermediate versions get no new runs (182).
 - No more measuring campaigns while optimization is outstanding; perfaudit stops open loop and idle runs (183).
+- Features come first; less important work ranks lower (184).
