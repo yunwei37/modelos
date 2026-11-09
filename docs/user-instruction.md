@@ -268,6 +268,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 192. > 这个真的对吗, 还是我们需要调整措辞? 应该是不需要用户态, 是内核态, 可以根据计算图定义, 因此内核可以感知? 现在是不是太绝对了
 
      (About the coordinator's proposed insight that a model tells the OS its future.)
+193. > 你仔细想想, 可以吗? 然后完整写一个, 也更新进去
+194. > 权重这种数据是不可信的, 但模型坏了不会影响内核, 因为这是数据, 只会影响输出质量对吧?
 
 ## Standing directions derived only from the quotes above
 
@@ -469,3 +471,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The core story is tearing down the abstractions; that a model announces its future is the insight behind it (189).
 - **Rule: no AI changes the paper's story without the operator's consent** (190, 191). The story is the thesis, framing, narrative and headline claims. Training scope and specific system design details are outside this rule.
 - On the insight: no user mode is needed; the model runs in kernel mode, defined by its compute graph, so the kernel can perceive it. The earlier wording was too absolute (192; wording awaits the operator's consent, 190).
+- The story in `docs/design.md` section 3.2 was written and placed with the operator's consent (193). Weights are untrusted data: a bad model costs output quality and stays out of the kernel (194).
