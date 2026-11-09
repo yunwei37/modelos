@@ -248,6 +248,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 
      (Answering the coordinator's question whether to build one table of the best number each capability has ever reached, compared with its current value every hour.)
 180. > 不需要每次更改重新跑所有回归实验
+181. > 你现在自己接手处理这几个事情, 确保只有一个系统, 我要的几个性能都更好, 代码也足够清晰
 
 ## Standing directions derived only from the quotes above
 
@@ -438,3 +439,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - A fresh sub agent audits for detours every 6 hours, from one fixed prompt with high-level angles independent of the project's current state, and explores on its own (178).
 - One table records the best number each capability has ever reached against its current value, reviewed hourly, report-only (179).
 - A change runs only what it needs: the build and the one measurement or test it affects, with no full regression per change (180).
+- The coordinator personally takes over: one system, the required performance better, and clear code (181).
