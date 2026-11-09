@@ -259,6 +259,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 187. > 不是, 曲线不必要吧? 重要的是性能?
 
      (About the 8-step training loss curve compared with PyTorch.)
+188. > 故事怎样符合 osdi 又能听起来足够有趣和吸引人? 能 osdi best paper? 记住这句话, 这是标准
 
 ## Standing directions derived only from the quotes above
 
@@ -456,3 +457,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - GPU fault recovery is deferred; cold start speedup and the remaining use cases come first (185).
 - Each model gets its own memory budget, so one model cannot take another's resources; the paper stops at that level of isolation (186).
 - Training needs no loss curve; what counts is its performance (187).
+- The standard for the work is a story that fits OSDI, sounds interesting and attractive, and can reach an OSDI best paper (188).
