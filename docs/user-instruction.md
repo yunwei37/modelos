@@ -247,6 +247,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 179. > 建这张表
 
      (Answering the coordinator's question whether to build one table of the best number each capability has ever reached, compared with its current value every hour.)
+180. > 不需要每次更改重新跑所有回归实验
 
 ## Standing directions derived only from the quotes above
 
@@ -436,3 +437,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The design is improved from a survey of inference frameworks and their abstractions, including what suits optimization by coding agents, and is explained to the operator in detail (177).
 - A fresh sub agent audits for detours every 6 hours, from one fixed prompt with high-level angles independent of the project's current state, and explores on its own (178).
 - One table records the best number each capability has ever reached against its current value, reviewed hourly, report-only (179).
+- A change runs only what it needs: the build and the one measurement or test it affects, with no full regression per change (180).
