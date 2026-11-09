@@ -244,6 +244,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 178. > 这些也需要让你的 sub agent 每 6 小时审核一次, 每次审核 agent 应该从固定的提示词和一些 high level 的, 和当前项目进展无关的角度出发, 看看有没有一些类似的绕弯路的事情, 让它自己去探索和发现
 
      (About the coordinator's line that plan section 4 had long stated Flash fed prompts one token at a time, with no chunked prefill, MTP or batching across requests, while lanes kept tuning the old path.)
+179. > 建这张表
+
+     (Answering the coordinator's question whether to build one table of the best number each capability has ever reached, compared with its current value every hour.)
 
 ## Standing directions derived only from the quotes above
 
@@ -432,3 +435,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Reports list every scene in the plan, and cold start is measured and optimized (176).
 - The design is improved from a survey of inference frameworks and their abstractions, including what suits optimization by coding agents, and is explained to the operator in detail (177).
 - A fresh sub agent audits for detours every 6 hours, from one fixed prompt with high-level angles independent of the project's current state, and explores on its own (178).
+- One table records the best number each capability has ever reached against its current value, reviewed hourly, report-only (179).
