@@ -265,6 +265,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (About the coordinator's proposal that a model tells the OS its future accesses.)
 190. > 我们是不是明确和你说过故事不允许任何 ai 未经我同意改动? 现在的故事有被改吗
 191. > 需要明确记录这个规则, 训练范围这个没关系, 具体的系统设计细节没关系,
+192. > 这个真的对吗, 还是我们需要调整措辞? 应该是不需要用户态, 是内核态, 可以根据计算图定义, 因此内核可以感知? 现在是不是太绝对了
+
+     (About the coordinator's proposed insight that a model tells the OS its future.)
 
 ## Standing directions derived only from the quotes above
 
@@ -465,3 +468,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The standard for the work is a story that fits OSDI, sounds interesting and attractive, and can reach an OSDI best paper (188).
 - The core story is tearing down the abstractions; that a model announces its future is the insight behind it (189).
 - **Rule: no AI changes the paper's story without the operator's consent** (190, 191). The story is the thesis, framing, narrative and headline claims. Training scope and specific system design details are outside this rule.
+- On the insight: no user mode is needed; the model runs in kernel mode, defined by its compute graph, so the kernel can perceive it. The earlier wording was too absolute (192; wording awaits the operator's consent, 190).
