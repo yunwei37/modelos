@@ -237,6 +237,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 
      (About the coordinator's line that Flash at 2.54 s per token was waiting on queued batch-copy and 19.56 GiB validation.)
 175. > 几百倍肯定是架构问题, 架构问题你自己想想, 是不是应该改架构而不是细节优化?
+176. > 场景只有这些? 冷启动优化啥的也没?
+
+     (About the coordinator's list of scenes and baselines in the hourly report.)
 
 ## Standing directions derived only from the quotes above
 
@@ -422,3 +425,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - On Flash, ModelOS must perform better than Strata (172).
 - The tier and policy framework in `docs/design.md` is accepted; page faults and other hardware mechanisms are used where they pay (173).
 - A gap of hundreds of times is an architecture problem: implement the right algorithm directly and change the architecture, in place of incremental tuning on the current base (174, 175).
+- Reports list every scene in the plan, and cold start is measured and optimized (176).
