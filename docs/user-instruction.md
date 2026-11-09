@@ -263,6 +263,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 189. > 我觉得这是 insight, 核心的 story 还得是我们的关于拆掉抽象这个是吧?
 
      (About the coordinator's proposal that a model tells the OS its future accesses.)
+190. > 我们是不是明确和你说过故事不允许任何 ai 未经我同意改动? 现在的故事有被改吗
 
 ## Standing directions derived only from the quotes above
 
@@ -462,3 +463,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Training needs no loss curve; what counts is its performance (187).
 - The standard for the work is a story that fits OSDI, sounds interesting and attractive, and can reach an OSDI best paper (188).
 - The core story is tearing down the abstractions; that a model announces its future is the insight behind it (189).
+- No AI changes the story without the operator's consent (190).
