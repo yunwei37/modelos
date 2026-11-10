@@ -275,6 +275,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
      (Consent to place the rewritten story in the design and the paper outline.)
 196. > 继续
 197. > 你可以有一个自己的 claude subagent 配额
+198. > 你可以加一个 subagent claude
+
+     (Given while the three Codex lanes were stopped by their account usage limit until 2026-11-15.)
 
 ## Standing directions derived only from the quotes above
 
@@ -479,3 +482,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The story in `docs/design.md` section 3.2 was written and placed with the operator's consent (193). Weights are untrusted data: a bad model costs output quality and stays out of the kernel (194).
 - The operator confirmed placing the rewritten story in the design and the paper outline (195).
 - The coordinator may run one Claude subagent of its own beside the three local lanes (197).
+- The coordinator may run two Claude subagents of its own (198, raising 197).
