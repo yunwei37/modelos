@@ -278,6 +278,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 198. > 你可以加一个 subagent claude
 
      (Given while the three Codex lanes were stopped by their account usage limit until 2026-11-15.)
+199. > 可以加一个 workspace 里面的 omp lane
 
 ## Standing directions derived only from the quotes above
 
@@ -483,3 +484,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The operator confirmed placing the rewritten story in the design and the paper outline (195).
 - The coordinator may run one Claude subagent of its own beside the three local lanes (197).
 - The coordinator may run two Claude subagents of its own (198, raising 197).
+- One omp lane may run inside the Workspace beside the local lanes and the coordinator subagents (199).
