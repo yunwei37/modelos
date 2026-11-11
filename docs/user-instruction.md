@@ -299,6 +299,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 217. > 6 小时审核 可以是 claude. 开发让 omp 做
 218. > 每一个 workspace 一个 omp 在里面跑, 持续推进. local large
 219. > 通知一下, audit 的提示词不允许改变吧? 只是不要启动 usbagent
+220. > 这个能不能通知大家都放进 workspace 里面执行? 你看看? (said in the eBPFOS session about the six-hourly audits, relayed to every project)
 
 ## Standing directions derived only from the quotes above
 
@@ -522,3 +523,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The second Workspace lane runs on omp now, and no Claude subagent takes lane work (215).
 - Development is done by omp: each Workspace runs one omp lane on fleet/local-large that keeps pushing, and no Claude subagent or Claude lane develops (216 to 218).
 - The six-hourly audit may be Claude, run as a fresh Claude Code process with the fixed prompt byte for byte; it starts no subagent (217, 219).
+- The six-hourly audit runs inside the Workspace, with the fixed prompt unchanged (220).
