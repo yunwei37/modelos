@@ -289,6 +289,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 207. > 我顺便问一句, 内核版本只有一个吧? 也只有一个 worktree? 删掉所有别的内核版本. 任何时候只允许一个镜像和一个底座. 所有原始数据不允许删掉, 不允许建立任何新的 worktree. 明确记录.
 208. > 一个 workspace 里面只能一个我顺便问一句, 内核版本只有一个吧? 也只有一个 worktree? 删掉所有别的内核版本. 任何时候只允许一个镜像和一个底座. 所有原始数据不允许删掉, 不允许建立任何新的 worktree. 明确记录. 这个规则要记录在好几个地方, 最高优先级. 包括本地的 server manager, 也要记录, 所有实验的 workspace 里面明确都是这样
 209. > 必须去做. (said of the remaining old Image assets that code and tests still name: move those references to the one image and base, then delete the assets)
+210. > 清理这个你自己来, omp 负责 review, 清理好继续干活
 
 ## Standing directions derived only from the quotes above
 
@@ -505,3 +506,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - One kernel version, one worktree, one image and one base at any time: every other kernel version is deleted, and no new worktree may be created. Raw data is never deleted (207).
 - Highest priority, every experiment Workspace (208): one kernel version, one worktree, one image and one base per Workspace at any time; other kernel versions are deleted; raw data is never deleted; no new worktree is ever created. Recorded in this repository's agent instructions, in spark-manage (the local server manager) and in every experiment Workspace.
 - The old Image assets that code and tests still name are consolidated: references move to the one image and the one base, then the assets are deleted; raw data stays (209, with 207 and 208).
+- The old-asset cleanup of quote 209 is done by the coordinator itself; the omp lane reviews it, and every lane continues its work once it is clean (210).
