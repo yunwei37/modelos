@@ -281,6 +281,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 199. > 可以加一个 workspace 里面的 omp lane
 200. > 集群 codex 没了可以先用 omp, 你也有一个 omp 的名额?
 201. > 我们有没有先忠实的实现 strate 的算法?
+202. > 之后 claude 一个 lane omp 一个 lane, 在 workspace 里面跑
 
 ## Standing directions derived only from the quotes above
 
@@ -489,3 +490,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - One omp lane may run inside the Workspace beside the local lanes and the coordinator subagents (199).
 - While the Codex lanes are out of quota, omp in the Workspace takes their work first; the coordinator has its omp lane (199, 200).
 - Flash: implement Strata's algorithms faithfully first (Expert placement and swaps, long prefill, window sizing), then improve on them (201, with 174).
+- From 2026-11-11: one Claude lane and one omp lane, both running inside the Workspace, in place of the coordinator's local subagents (202).
