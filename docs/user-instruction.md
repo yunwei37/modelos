@@ -292,6 +292,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 210. > 清理这个你自己来, omp 负责 review, 清理好继续干活
 211. > 你自己也看看, 是不是可以接入别的模型, 包括 qwen 3.8 27b, 包括 qwen 3.6 35b 之类的, 可以 fp8.
 212. > 等做完清理之后.
+213. > 27b? (asked after Qwen3.6-35B-A3B FP8 was downloaded first)
 
 ## Standing directions derived only from the quotes above
 
@@ -510,3 +511,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The old Image assets that code and tests still name are consolidated: references move to the one image and the one base, then the assets are deleted; raw data stays (209, with 207 and 208).
 - The old-asset cleanup of quote 209 is done by the coordinator itself; the omp lane reviews it, and every lane continues its work once it is clean (210).
 - After the cleanup of quotes 207 to 210, the coordinator checks which further models ModelOS can take on, such as Qwen3.8 27B and Qwen3.6 35B, FP8 allowed (211, 212).
+- Qwen3.8-27B FP8 is downloaded and studied beside Qwen3.6-35B-A3B FP8 (213, with 211).
