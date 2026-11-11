@@ -295,6 +295,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 213. > 27b? (asked after Qwen3.6-35B-A3B FP8 was downloaded first)
 214. > 是不是 cpu 也可以用上来计算? 如何配置优化方案和 policy, 有没有做策略和机制分离?
 215. > 用 omp??? 不要 claude subagent (said after the coordinator stopped the omp lane until glm-5.3 returns and used a Claude subagent for the new-model estimate)
+216. > 用 omp??? 不要 claude subagent 对吧
+217. > 6 小时审核 可以是 claude. 开发让 omp 做
+218. > 每一个 workspace 一个 omp 在里面跑, 持续推进. local large
+219. > 通知一下, audit 的提示词不允许改变吧? 只是不要启动 usbagent
 
 ## Standing directions derived only from the quotes above
 
@@ -516,3 +520,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Qwen3.8-27B FP8 is downloaded and studied beside Qwen3.6-35B-A3B FP8 (213, with 211).
 - CPU compute is a resource the system uses where it pays, and optimization schemes and policies are configured apart from mechanisms (214).
 - The second Workspace lane runs on omp now, and no Claude subagent takes lane work (215).
+- Development is done by omp: each Workspace runs one omp lane on fleet/local-large that keeps pushing, and no Claude subagent or Claude lane develops (216 to 218).
+- The six-hourly audit may be Claude, run as a fresh Claude Code process with the fixed prompt byte for byte; it starts no subagent (217, 219).
