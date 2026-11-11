@@ -293,7 +293,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 211. > 你自己也看看, 是不是可以接入别的模型, 包括 qwen 3.8 27b, 包括 qwen 3.6 35b 之类的, 可以 fp8.
 212. > 等做完清理之后.
 213. > 27b? (asked after Qwen3.6-35B-A3B FP8 was downloaded first)
-213. > 27b? (asked after Qwen3.6-35B-A3B FP8 was downloaded first)
+214. > 是不是 cpu 也可以用上来计算? 如何配置优化方案和 policy, 有没有做策略和机制分离?
+215. > 用 omp??? 不要 claude subagent (said after the coordinator stopped the omp lane until glm-5.3 returns and used a Claude subagent for the new-model estimate)
 
 ## Standing directions derived only from the quotes above
 
@@ -513,4 +514,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The old-asset cleanup of quote 209 is done by the coordinator itself; the omp lane reviews it, and every lane continues its work once it is clean (210).
 - After the cleanup of quotes 207 to 210, the coordinator checks which further models ModelOS can take on, such as Qwen3.8 27B and Qwen3.6 35B, FP8 allowed (211, 212).
 - Qwen3.8-27B FP8 is downloaded and studied beside Qwen3.6-35B-A3B FP8 (213, with 211).
-- Qwen3.8-27B FP8 is downloaded and studied beside Qwen3.6-35B-A3B FP8 (213, with 211).
+- CPU compute is a resource the system uses where it pays, and optimization schemes and policies are configured apart from mechanisms (214).
+- The second Workspace lane runs on omp now, and no Claude subagent takes lane work (215).
