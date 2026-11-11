@@ -285,6 +285,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 203. > 就按这个, qwen 小模型先不用做了
 204. > 以后记住不要自己写. 任何情况不要自己写.
 205. > 都是现在就删掉. 为啥删掉的后果： 这些模块就加载不了??? 为啥???
+206. > 为啥要等我决定???
 
 ## Standing directions derived only from the quotes above
 
@@ -497,3 +498,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Result 3, concurrent throughput, is written as the coordinator proposed: ties vLLM at every SLO rate, leads above saturation, first token about half of vLLM's, lower host CPU. Work on the Qwen small model (Qwen3-0.6B) is paused (203).
 - No kernel is written by us, under any circumstances, stand-ins included: kernels come from existing binaries (Strata, ggml, cuBLAS, SGLang), with calling conventions learnt from capture (204, with design lines 20 and 115). Said about the hand-written WMMA GEMM of the Flash prompt path.
 - All five self-written device files go now, the two link stubs included (205): the WMMA GEMM, image_helpers.cu, qkv_fusion.cu, fault.ptx and prefill-trap.ptx.
+- How a result is written follows its measurement, and the coordinator decides it without asking (206, said of the result 3 wording). Lanes decide their own engineering questions and keep working; they stop only when their brief is done or for credits, accounts, storage, privilege or a reboot.
