@@ -310,6 +310,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 228. > 账号是啥 (asked of the two Codex logins, local and Workspace)
 229. > 我们三个 codex 账号吧? 集群里面有两个
 230. > (quoting the coordinator's four steps: back up yusen356 into backups/, replace the shared file by an atomic rename with mode 0600, send a one-sentence test and read only the email and plan, record a configuration decision in spark-manage) 对. 你看看等他恢复了, 通知三个实验, 每一个 workspace 里面都可以加一个 codex lane 一直干, 用 gpt 6.1 sol
+231. > (quoting the coordinator: the /workspaces replica on g485 holds 809 GB against 610 GB used, with two removed but unpurged snapshots of 272 GB and 245 GB; a purge needs temporary space, so it waits) 把必须想办法清理
 
 ## Standing directions derived only from the quotes above
 
