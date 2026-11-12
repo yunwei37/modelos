@@ -317,6 +317,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 235. > 我们的代码架构如何做到轻松更换 policy, 比如说在哪里计算, 数据怎么搬? 图是我们的抽象吗? 是最好的抽象吗? 现在代码整理好,可以一键复现了吗? 是不是先跑重要的数据, 用标准的跑法跑,而不是随便参数扫描浪费时间? 为啥不是严格按照 strate 的来?
 236. > (quoting the coordinator's result 3 rate sweep: 32 to 224 req/s, three 20 s traces per rate, the worst of three; at 192 req/s mixed 1.0 and 128/128 0.993; the three-way rerun takes about 3 h) 这种是标准的 OSDI benchmark 吗?不是的话我觉得不要做. 现在先把正常的优化做掉, 不要做太多不必要的实验.
 237. > (quoting the coordinator's hourly report: "omp 在指令之后仍然发起了实验") omp 在指令之后仍然发起了实验 下次这样新开 session
+238. > 不对, 要不要还是给 omp 发消息? 你看看怎么给 omp 发消息, 发消息的方案记录在 server manager
 
 ## Standing directions derived only from the quotes above
 
