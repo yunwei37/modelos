@@ -318,6 +318,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 236. > (quoting the coordinator's result 3 rate sweep: 32 to 224 req/s, three 20 s traces per rate, the worst of three; at 192 req/s mixed 1.0 and 128/128 0.993; the three-way rerun takes about 3 h) 这种是标准的 OSDI benchmark 吗?不是的话我觉得不要做. 现在先把正常的优化做掉, 不要做太多不必要的实验.
 237. > (quoting the coordinator's hourly report: "omp 在指令之后仍然发起了实验") omp 在指令之后仍然发起了实验 下次这样新开 session
 238. > 不对, 要不要还是给 omp 发消息? 你看看怎么给 omp 发消息, 发消息的方案记录在 server manager
+239. > 不要直接停掉他
 
 ## Standing directions derived only from the quotes above
 
@@ -548,7 +549,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Where to compute and how data moves are policy decisions that can be swapped without changing mechanism code (235, with 214).
 - Where ModelOS runs a production engine's work, it follows that engine strictly (Strata for Flash) before it departs from it (235).
 - Experiments are standard OSDI benchmarks or they are not run. The normal optimizations come first; experiments wait for a final pass, and only what an optimization needs to verify itself runs now (236).
-- When a lane starts work that a coordinator order stopped, its next turn runs in a new session, so the old session's context cannot carry the stopped work forward (237).
+- When a lane starts work that a coordinator order stopped, the coordinator sends a message into the running lane by the scheme recorded in spark-manage, and never stops the lane directly (237, 238, 239).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
 - The benchmark framework is one entry point with every paper experiment as a committed configuration and a regenerated table, to the standard of artifact review and a high-quality open-source project, so that reproduction is direct (232).
