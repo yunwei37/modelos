@@ -312,6 +312,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 230. > (quoting the coordinator's four steps: back up yusen356 into backups/, replace the shared file by an atomic rename with mode 0600, send a one-sentence test and read only the email and plan, record a configuration decision in spark-manage) 对. 你看看等他恢复了, 通知三个实验, 每一个 workspace 里面都可以加一个 codex lane 一直干, 用 gpt 6.1 sol
 231. > (quoting the coordinator: the /workspaces replica on g485 holds 809 GB against 610 GB used, with two removed but unpurged snapshots of 272 GB and 245 GB; a purge needs temporary space, so it waits) 把必须想办法清理
 232. > 现在对论文来说收益最大的是什么? benchmark framework 能不能也去整理一下, 不要一堆零散脚本, 这样复现也方便? 按照 artifact review 和高质量开源项目的标准来做
+233. > (quoting the coordinator's report that "the headline needs you to decide again" and "until you decide, no further headline experiments run") 什么叫做不再做任何标题实验???????? 明确记录, 不要我定? 我们之前是不是说故事冻结? 这也不是标题实验啊? 只是这是比较好的实验而已? 这也不是标题实验啊? 只是这是比较可行的的实验方向而已?
 
 ## Standing directions derived only from the quotes above
 
@@ -536,7 +537,8 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Development is done by omp: each Workspace runs one omp lane on fleet/local-large that keeps pushing, and no Claude subagent or Claude lane develops (216 to 218).
 - The six-hourly audit may be Claude, run as a fresh Claude Code process with the fixed prompt byte for byte; it starts no subagent (217, 219).
 - The six-hourly audit runs inside the Workspace, with the fixed prompt unchanged (220).
-- The headline result is a many-model GPU host on real traces: models per GPU at the same SLO against vLLM sleep, CRIU and ServerlessLLM-style loading, with the "why an OS" controls (TensorRT-LLM C++ on short requests, pre-materialization plus snapshot for cold start, Linux at 36 and 40 GiB for result 1) (225).
+- The many-model GPU host on real traces is an experiment worth doing, a feasible direction inside the frozen story; it is not a headline and not a story change. The "why an OS" controls (TensorRT-LLM C++ on short requests, pre-materialization plus snapshot for cold start, Linux at 36 and 40 GiB for result 1) are done too (225, 233).
+- The story stays frozen. Experiment directions and their design are the coordinator's to decide and record; work never stops to wait for the operator (233, with 206).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
 - The benchmark framework is one entry point with every paper experiment as a committed configuration and a regenerated table, to the standard of artifact review and a high-quality open-source project, so that reproduction is direct (232).
