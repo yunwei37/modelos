@@ -313,6 +313,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 231. > (quoting the coordinator: the /workspaces replica on g485 holds 809 GB against 610 GB used, with two removed but unpurged snapshots of 272 GB and 245 GB; a purge needs temporary space, so it waits) 把必须想办法清理
 232. > 现在对论文来说收益最大的是什么? benchmark framework 能不能也去整理一下, 不要一堆零散脚本, 这样复现也方便? 按照 artifact review 和高质量开源项目的标准来做
 233. > (quoting the coordinator's report that "the headline needs you to decide again" and "until you decide, no further headline experiments run") 什么叫做不再做任何标题实验???????? 明确记录, 不要我定? 我们之前是不是说故事冻结? 这也不是标题实验啊? 只是这是比较好的实验而已? 这也不是标题实验啊? 只是这是比较可行的的实验方向而已?
+234. > 下一步做啥实验可能收益最高? 全部分析? 完整讨论? 还有啥性能不太行的
 
 ## Standing directions derived only from the quotes above
 
