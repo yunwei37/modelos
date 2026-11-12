@@ -305,6 +305,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 223. > 变成一个英文的消息 (also "翻译成英文"; said of the operator's own Chinese summary: ModelOS in one paragraph, the five results, deployment as a GPU passed through to a KVM guest, "相当于 bare metal 的推理/训练引擎", short requests, activation and switching, VRAM, and serverless-style many-model hosting)
 224. > 你觉得这个故事咋样, novelty 角度? (asked of the English summary of quote 223)
 225. > (quoting the coordinator's proposal) A. 合成一个只有 OS 能做到的大结果：多模型 GPU 主机（serverless 式）。 把第一、二、五项合成一个场景：用真实流量轨迹（例如 Azure 的推理轨迹），在同样的 SLO 下比较每块 GPU 能托管多少个模型。 我们手里有 37 ms 唤醒、0.28 s 激活、3.4 s 启动、一份统一的显存预算、按图放置；对手是 vLLM sleep、CRIU，以及 ServerlessLLM 式的快速加载。 用户态引擎要同时拿到这几样很难，因为要统一管整机、管启动、跨模型统一预算。如果能做出"同 SLO 下每块 GPU 托管的模型数多 N 倍"，这就是标题级结果。**这个去做.** 补齐"为什么是 OS"的对照： 短请求对 TensorRT-LLM 的 C++ 服务； 冷启动对"预物化加快照"； 第一项的 Linux 一侧在 36 GiB 和 40 GiB 客户机里各跑一次，看 Linux 要多少内存才能追平我们在 32 GiB 下的结果。 这几项都已排在 omp lane 的队列里。 把多模型主机做成真实轨迹上的一个实验，就是上面的 A。 Flash 单模型至少追平 Strata，避免审稿人用"连单模型都比 Strata 慢"来否定整个系统。**任何单模型都必须接近或者超过 strate / vllm / sglang 的水平, 我说我们目前测试的这几个 qwen 的模型.**
+226. > 文件系统, process, userspace 都拆掉了?
 
 ## Standing directions derived only from the quotes above
 
