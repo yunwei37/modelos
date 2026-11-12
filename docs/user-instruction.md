@@ -309,6 +309,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 227. > 看看 codex 有没有 reset 了. (said after the eleventh audit reported the drop in output since development moved to omp)
 228. > 账号是啥 (asked of the two Codex logins, local and Workspace)
 229. > 我们三个 codex 账号吧? 集群里面有两个
+230. > (quoting the coordinator's four steps: back up yusen356 into backups/, replace the shared file by an atomic rename with mode 0600, send a one-sentence test and read only the email and plan, record a configuration decision in spark-manage) 对. 你看看等他恢复了, 通知三个实验, 每一个 workspace 里面都可以加一个 codex lane 一直干, 用 gpt 6.1 sol
 
 ## Standing directions derived only from the quotes above
 
@@ -535,3 +536,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The six-hourly audit runs inside the Workspace, with the fixed prompt unchanged (220).
 - The headline result is a many-model GPU host on real traces: models per GPU at the same SLO against vLLM sleep, CRIU and ServerlessLLM-style loading, with the "why an OS" controls (TensorRT-LLM C++ on short requests, pre-materialization plus snapshot for cold start, Linux at 36 and 40 GiB for result 1) (225).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
+- The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
