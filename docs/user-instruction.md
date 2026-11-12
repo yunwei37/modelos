@@ -301,6 +301,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 219. > 通知一下, audit 的提示词不允许改变吧? 只是不要启动 usbagent
 220. > 这个能不能通知大家都放进 workspace 里面执行? 你看看? (said in the eBPFOS session about the six-hourly audits, relayed to every project)
 221. > 仔细讲解, 我们现在什么场景更快? 为啥快? 理论上还有啥场景能快?
+222. > 冷启动之前测试过数据 (said after the coordinator wrote that the cold start comparison with a fresh SGLang process was not yet in one table)
 
 ## Standing directions derived only from the quotes above
 
