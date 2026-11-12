@@ -314,6 +314,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 232. > 现在对论文来说收益最大的是什么? benchmark framework 能不能也去整理一下, 不要一堆零散脚本, 这样复现也方便? 按照 artifact review 和高质量开源项目的标准来做
 233. > (quoting the coordinator's report that "the headline needs you to decide again" and "until you decide, no further headline experiments run") 什么叫做不再做任何标题实验???????? 明确记录, 不要我定? 我们之前是不是说故事冻结? 这也不是标题实验啊? 只是这是比较好的实验而已? 这也不是标题实验啊? 只是这是比较可行的的实验方向而已?
 234. > 下一步做啥实验可能收益最高? 全部分析? 完整讨论? 还有啥性能不太行的
+235. > 我们的代码架构如何做到轻松更换 policy, 比如说在哪里计算, 数据怎么搬? 图是我们的抽象吗? 是最好的抽象吗? 现在代码整理好,可以一键复现了吗? 是不是先跑重要的数据, 用标准的跑法跑,而不是随便参数扫描浪费时间? 为啥不是严格按照 strate 的来?
 
 ## Standing directions derived only from the quotes above
 
@@ -540,6 +541,9 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The six-hourly audit runs inside the Workspace, with the fixed prompt unchanged (220).
 - The many-model GPU host on real traces is an experiment worth doing, a feasible direction inside the frozen story; it is not a headline and not a story change. The "why an OS" controls (TensorRT-LLM C++ on short requests, pre-materialization plus snapshot for cold start, Linux at 36 and 40 GiB for result 1) are done too (225, 233).
 - The story stays frozen. Experiment directions and their design are the coordinator's to decide and record; work never stops to wait for the operator (233, with 206).
+- Important data first, measured the standard way (one configuration per engine, the standard protocol), before any parameter sweep (235, with 163).
+- Where to compute and how data moves are policy decisions that can be swapped without changing mechanism code (235, with 214).
+- Where ModelOS runs a production engine's work, it follows that engine strictly (Strata for Flash) before it departs from it (235).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
 - The benchmark framework is one entry point with every paper experiment as a committed configuration and a regenerated table, to the standard of artifact review and a high-quality open-source project, so that reproduction is direct (232).
