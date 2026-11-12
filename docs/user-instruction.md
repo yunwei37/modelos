@@ -302,6 +302,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 220. > 这个能不能通知大家都放进 workspace 里面执行? 你看看? (said in the eBPFOS session about the six-hourly audits, relayed to every project)
 221. > 仔细讲解, 我们现在什么场景更快? 为啥快? 理论上还有啥场景能快?
 222. > 冷启动之前测试过数据 (said after the coordinator wrote that the cold start comparison with a fresh SGLang process was not yet in one table)
+223. > 变成一个英文的消息 (also "翻译成英文"; said of the operator's own Chinese summary: ModelOS in one paragraph, the five results, deployment as a GPU passed through to a KVM guest, "相当于 bare metal 的推理/训练引擎", short requests, activation and switching, VRAM, and serverless-style many-model hosting)
 
 ## Standing directions derived only from the quotes above
 
