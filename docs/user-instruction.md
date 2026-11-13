@@ -330,6 +330,9 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 248. > (said in the eBPFOS session around 05:40 UTC on 2026-11-13 about the automatic account switcher, relayed by that session) 明确记录, 以后都是手工换, 不要这样. 我允许你手工换再换.
 249. > 是不是 flash 这个要多去分析一下代码和架构差异?
 250. > (quoting the coordinator's hourly report) 建议 755G 扩到 1000G，g485 根盘还剩 460G。
+251. > 能不能派一些比较大的任务
+252. > 确保至少一天的任务, 你去看看, 让它自由开发并且和 codex 讨论
+253. > 3个 research 都是这样的
 
 ## Standing directions derived only from the quotes above
 
@@ -562,6 +565,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Experiments are standard OSDI benchmarks or they are not run. The normal optimizations come first; experiments wait for a final pass, and only what an optimization needs to verify itself runs now (236).
 - When a lane starts work that a coordinator order stopped, the coordinator sends a message into the running lane by the scheme recorded in spark-manage, and never stops the lane directly (237, 238, 239).
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
+- Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
