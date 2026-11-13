@@ -322,6 +322,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 240. > 能不能再派一个长期的 codex lane? 也就是两个 codex 一个 omp?
 241. > 你觉得需要这么多人手和分工吗
 242. > 干嘛定乱七八糟的规则? 干嘛需要这么大的镜像?
+243. > (said in the eBPFOS session on 2026-11-13 and relayed to ModelOS by that session; the six rules it wrote are spark-manage `784fa638`, `services/coder/workspace-secret-bindings/workspace-rules.md`, "Batch, then confirm once") 是不是过于慢了? 应该都弄好再? / 还有没类似的问题 / 这些记住 / woekspace 里面是不是也要记录, 这里面的看得到? 通知其他两个实验, 类似的也是一样
 
 ## Standing directions derived only from the quotes above
 
