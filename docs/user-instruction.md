@@ -323,6 +323,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 241. > 你觉得需要这么多人手和分工吗
 242. > 干嘛定乱七八糟的规则? 干嘛需要这么大的镜像?
 243. > (said in the eBPFOS session on 2026-11-13 and relayed to ModelOS by that session; the six rules it wrote are spark-manage `784fa638`, `services/coder/workspace-secret-bindings/workspace-rules.md`, "Batch, then confirm once") 是不是过于慢了? 应该都弄好再? / 还有没类似的问题 / 这些记住 / woekspace 里面是不是也要记录, 这里面的看得到? 通知其他两个实验, 类似的也是一样
+244. > (said in the kprog session on 2026-11-13 around 02:45 UTC, for every experiment's coordinator, and relayed by that session; written in spark-manage `dad61aae`, workspace-rules.md) 可以两个 codex lane. 尽可能不需要向你申请和协调, 你要给他们准备好 todo. 通知所有的实验管理者和写在 server manager, 不应该是申请协调, 而是你作为 advisor, 去 steer 和管理他们, 给他们设置目标和 todo? 这是不是更好? 多个的话让他们自己想办法协商
+245. > (said in the kprog session on 2026-11-12, relayed with 244) 以后记住, 如果omp 两三次没有按照你说的, 你有权停掉他
 
 ## Standing directions derived only from the quotes above
 
@@ -554,6 +556,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Where ModelOS runs a production engine's work, it follows that engine strictly (Strata for Flash) before it departs from it (235).
 - Experiments are standard OSDI benchmarks or they are not run. The normal optimizations come first; experiments wait for a final pass, and only what an optimization needs to verify itself runs now (236).
 - When a lane starts work that a coordinator order stopped, the coordinator sends a message into the running lane by the scheme recorded in spark-manage, and never stops the lane directly (237, 238, 239).
+- The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
 - The benchmark framework is one entry point with every paper experiment as a committed configuration and a regenerated table, to the standard of artifact review and a high-quality open-source project, so that reproduction is direct (232).
