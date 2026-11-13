@@ -333,6 +333,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 251. > 能不能派一些比较大的任务
 252. > 确保至少一天的任务, 你去看看, 让它自由开发并且和 codex 讨论
 253. > 3个 research 都是这样的
+254. > (said in the kprog session around 23:05 UTC on 2026-11-13, after a suspended kprog duty left lanes dead; recorded in spark-manage `docs/configuration-decisions/2026-11-13-kprog-lane-keeper.md`) 检查所有的实验, 必须都要有这样的东西
 
 ## Standing directions derived only from the quotes above
 
@@ -565,6 +566,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Experiments are standard OSDI benchmarks or they are not run. The normal optimizations come first; experiments wait for a final pass, and only what an optimization needs to verify itself runs now (236).
 - When a lane starts work that a coordinator order stopped, the coordinator sends a message into the running lane by the scheme recorded in spark-manage, and never stops the lane directly (237, 238, 239).
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
+- Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
