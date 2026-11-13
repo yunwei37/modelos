@@ -329,6 +329,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 247. > (after the coordinator's report on the fifteenth audit: the CPU share reversed against Strata, a 270 ms compute floor, no ModelOS 8B number) 高优的让 codex 来
 248. > (said in the eBPFOS session around 05:40 UTC on 2026-11-13 about the automatic account switcher, relayed by that session) 明确记录, 以后都是手工换, 不要这样. 我允许你手工换再换.
 249. > 是不是 flash 这个要多去分析一下代码和架构差异?
+250. > (quoting the coordinator's hourly report) 建议 755G 扩到 1000G，g485 根盘还剩 460G。
 
 ## Standing directions derived only from the quotes above
 
