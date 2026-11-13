@@ -321,6 +321,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 239. > 不要直接停掉他
 240. > 能不能再派一个长期的 codex lane? 也就是两个 codex 一个 omp?
 241. > 你觉得需要这么多人手和分工吗
+242. > 干嘛定乱七八糟的规则? 干嘛需要这么大的镜像?
 
 ## Standing directions derived only from the quotes above
 
