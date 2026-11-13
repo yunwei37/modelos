@@ -319,6 +319,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 237. > (quoting the coordinator's hourly report: "omp 在指令之后仍然发起了实验") omp 在指令之后仍然发起了实验 下次这样新开 session
 238. > 不对, 要不要还是给 omp 发消息? 你看看怎么给 omp 发消息, 发消息的方案记录在 server manager
 239. > 不要直接停掉他
+240. > 能不能再派一个长期的 codex lane? 也就是两个 codex 一个 omp?
+241. > 你觉得需要这么多人手和分工吗
 
 ## Standing directions derived only from the quotes above
 
