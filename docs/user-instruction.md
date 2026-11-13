@@ -326,6 +326,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 244. > (said in the kprog session on 2026-11-13 around 02:45 UTC, for every experiment's coordinator, and relayed by that session; written in spark-manage `dad61aae`, workspace-rules.md) 可以两个 codex lane. 尽可能不需要向你申请和协调, 你要给他们准备好 todo. 通知所有的实验管理者和写在 server manager, 不应该是申请协调, 而是你作为 advisor, 去 steer 和管理他们, 给他们设置目标和 todo? 这是不是更好? 多个的话让他们自己想办法协商
 245. > (said in the kprog session on 2026-11-12, relayed with 244) 以后记住, 如果omp 两三次没有按照你说的, 你有权停掉他
 246. > (answering the coordinator: yunwei356 runs out around 16:00 UTC, yusen356 is free after 06:39 UTC, switching needs the operator's word) 到时候自动换账号.
+247. > (after the coordinator's report on the fifteenth audit: the CPU share reversed against Strata, a 270 ms compute floor, no ModelOS 8B number) 高优的让 codex 来
 
 ## Standing directions derived only from the quotes above
 
