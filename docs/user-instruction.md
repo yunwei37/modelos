@@ -359,6 +359,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 277. > 我之前和你说的都遵守了吗
 278. > 你觉得这个工业上用起来容易吗? (same words as 266)
 279. > 解释? (after the coordinator answered 277 and 278 in English)
+280. > (quoting the coordinator: "要独占机器。 一台机器和一块 GPU 只给它用：VFIO 直通，跑在 ring 0，旁边不能再放别的服务。") 不是可以虚拟机?
 
 ## Standing directions derived only from the quotes above
 
