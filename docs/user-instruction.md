@@ -365,6 +365,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 283. > (said in the eBPFOS session on 2026-11-14 about yunwei37/academic-writing-skills, relayed by that session) 作为参考但是不需要强制执行 / 你也可以看看这个 skills 是不是有价值, 可以不需要严格遵守, 你看看先修掉不符合我们说的规则的, 也让其他两个 审核一下, 改改, 然后也通知大家把它丢进 workspace 里. 我说的一写本地或者 workspace 里面反复强调的规则也需要合并到 skills 里面去
 284. > (said in the kprog session on 2026-11-14, relayed by that session) 我没说的不能收紧, 可以放宽 / 还有没有过于严格的自我限制? 去看看, 所有实验也得看看
 285. > 代码和功能咋样了? 要不要清理? review 了设计混乱程度和 match 吗
+286. > 我们是不是有定时跑的任务? 也要审查软件架构和代码质量? 开始优化之前必须确保架构正确, 代码干净, 清理掉不用的
 
 ## Standing directions derived only from the quotes above
 
@@ -602,6 +603,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
 - A rule written from the operator's words says what was said and nothing stricter; what the operator left open may be relaxed (284).
+- Before optimization starts, the architecture is correct, the code is clean and unused code is removed; a scheduled review checks the software architecture and code quality (286).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
