@@ -351,6 +351,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 269. > 如果是 linux 的原始代码比如说 driver 带过来的可以不改是吧? 但是不必要的抽象可拆掉
 270. > (said in the kprog session around 09:30 UTC on 2026-11-14, about kprog's perf, verified and formal lanes, relayed by that session) perf、verified、formal 需要3 个吗 / 不要互相等等 / 看看其他的几个 research 有没有类似的问题
 271. > (said in the kprog session around 09:45 UTC on 2026-11-14, relayed by that session) 明确记录, 以后建议每个 lane 负责一部分代码. 所有 research 都生效
+272. > (said in the kprog session around 10:10 UTC on 2026-11-14, relayed by that session) 我觉得要不要合并一下? 另外代码库的组织结构要不要整理?
 
 ## Standing directions derived only from the quotes above
 
