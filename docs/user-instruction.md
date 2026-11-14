@@ -334,6 +334,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 252. > 确保至少一天的任务, 你去看看, 让它自由开发并且和 codex 讨论
 253. > 3个 research 都是这样的
 254. > (said in the kprog session around 23:05 UTC on 2026-11-13, after a suspended kprog duty left lanes dead; recorded in spark-manage `docs/configuration-decisions/2026-11-13-kprog-lane-keeper.md`) 检查所有的实验, 必须都要有这样的东西
+255. > flash 这个你要加上磁盘 offload 和前缀缓存, 按照标准的办法测试 agent 轨迹吧? 而不是只是 sharegpt?
+256. > flash 这个你要加上磁盘 offload 和前缀缓存, 按照标准的办法测试 agent 轨迹吧? 而不是只是 sharegpt? 你看看怎么测试 agent轨迹?
 
 ## Standing directions derived only from the quotes above
 
