@@ -366,6 +366,10 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 284. > (said in the kprog session on 2026-11-14, relayed by that session) 我没说的不能收紧, 可以放宽 / 还有没有过于严格的自我限制? 去看看, 所有实验也得看看
 285. > 代码和功能咋样了? 要不要清理? review 了设计混乱程度和 match 吗
 286. > 我们是不是有定时跑的任务? 也要审查软件架构和代码质量? 开始优化之前必须确保架构正确, 代码干净, 清理掉不用的
+287. > (said in the kprog session on 2026-11-14 about an agent relaxing his rules, relayed by that session; applies to every Workspace) 这些是我的原话. 这些不能还款 (voice input; read as "这些不能放宽")
+288. > (same session and day, relayed) 不新建 worktree 结果一出来就提交, 有更改就提交 git, 但不能改论文 不许 revert 提交 都是我的原话. 我没说的不能收紧, 可以放宽 这个你自己斟酌一下, 可以按照我的意思来, 但是有可能你检查不完全导致出错, 自己判断, 要不还是不要放宽, 除非 blovk 了. 这些是要记录在 workspace 里面, 全部适用的
+289. > (same session and day, relayed) 确保没有做错, 并且每一个原话都记录下来
+290. > (same session, about 20:58 UTC on 2026-11-14, relayed) 不新建 worktree, 不能 clone, 不能有多个编译产物
 
 ## Standing directions derived only from the quotes above
 
@@ -602,7 +606,8 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
-- A rule written from the operator's words says what was said and nothing stricter; what the operator left open may be relaxed (284).
+- A rule written from the operator's words says what was said and nothing stricter (284). The operator's own words are never relaxed (287). A rule the operator did not state is relaxed only when it blocks work, with the reason written down (288).
+- No new worktree, no clone, no second build output of the same thing (290). Results are committed as soon as they exist and every change is committed; papers are never changed by agents, and commits are never reverted (288).
 - Before optimization starts, the architecture is correct, the code is clean and unused code is removed; a scheduled review checks the software architecture and code quality (286).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
