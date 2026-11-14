@@ -353,6 +353,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 271. > (said in the kprog session around 09:45 UTC on 2026-11-14, relayed by that session) 明确记录, 以后建议每个 lane 负责一部分代码. 所有 research 都生效
 272. > (said in the kprog session around 10:10 UTC on 2026-11-14, relayed by that session) 我觉得要不要合并一下? 另外代码库的组织结构要不要整理?
 273. > 我们现在离投稿还差啥? 实验和系统? 最高价值的是?
+274. > 我们是不是重点也需要考虑各种不同的 policy, 别的很难实现的 policy?
 
 ## Standing directions derived only from the quotes above
 
