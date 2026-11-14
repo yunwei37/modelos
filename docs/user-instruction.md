@@ -338,6 +338,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 256. > flash 这个你要加上磁盘 offload 和前缀缓存, 按照标准的办法测试 agent 轨迹吧? 而不是只是 sharegpt? 你看看怎么测试 agent轨迹?
 257. > 云端 codex 换成本地的 codex
 258. > 可增加一个 codex lane
+259. > 你现在最高收益的是啥? 是不是在绕圈这几天?
 
 ## Standing directions derived only from the quotes above
 
