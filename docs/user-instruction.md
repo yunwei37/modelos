@@ -356,6 +356,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 274. > 我们是不是重点也需要考虑各种不同的 policy, 别的很难实现的 policy?
 275. > 先把设计实现做好.
 276. > 做好之后, 我们只需要 10 个以内的 kill 数字, 但是誓言要规范. (voice input; read as "killer 数字" and "实验要规范")
+277. > 我之前和你说的都遵守了吗
 
 ## Standing directions derived only from the quotes above
 
