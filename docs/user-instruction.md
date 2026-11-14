@@ -370,6 +370,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 288. > (same session and day, relayed) 不新建 worktree 结果一出来就提交, 有更改就提交 git, 但不能改论文 不许 revert 提交 都是我的原话. 我没说的不能收紧, 可以放宽 这个你自己斟酌一下, 可以按照我的意思来, 但是有可能你检查不完全导致出错, 自己判断, 要不还是不要放宽, 除非 blovk 了. 这些是要记录在 workspace 里面, 全部适用的
 289. > (same session and day, relayed) 确保没有做错, 并且每一个原话都记录下来
 290. > (same session, about 20:58 UTC on 2026-11-14, relayed) 不新建 worktree, 不能 clone, 不能有多个编译产物
+291. > 大模型的话会不会也有改进的情况?
 
 ## Standing directions derived only from the quotes above
 
