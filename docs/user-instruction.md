@@ -349,6 +349,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 267. > (pasting the coordinator's answer to quote 264 on our policies against LLM servers on Linux) 写进论文, 几乎是原话的写进去, 包括 story.md. 也要附带我的问题
 268. > 运行时核心是 Rust 尽可能 rust.
 269. > 如果是 linux 的原始代码比如说 driver 带过来的可以不改是吧? 但是不必要的抽象可拆掉
+270. > (said in the kprog session around 09:30 UTC on 2026-11-14, about kprog's perf, verified and formal lanes, relayed by that session) perf、verified、formal 需要3 个吗 / 不要互相等等 / 看看其他的几个 research 有没有类似的问题
+271. > (said in the kprog session around 09:45 UTC on 2026-11-14, relayed by that session) 明确记录, 以后建议每个 lane 负责一部分代码. 所有 research 都生效
 
 ## Standing directions derived only from the quotes above
 
@@ -582,6 +584,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - When a lane starts work that a coordinator order stopped, the coordinator sends a message into the running lane by the scheme recorded in spark-manage, and never stops the lane directly (237, 238, 239).
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
 - The runtime core is written in Rust wherever possible (268). Code carried from Linux, such as drivers, may stay as it is, in C; abstractions it brings that the design does not need are removed (269).
+- Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
