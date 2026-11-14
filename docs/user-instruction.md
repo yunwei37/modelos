@@ -355,6 +355,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 273. > 我们现在离投稿还差啥? 实验和系统? 最高价值的是?
 274. > 我们是不是重点也需要考虑各种不同的 policy, 别的很难实现的 policy?
 275. > 先把设计实现做好.
+276. > 做好之后, 我们只需要 10 个以内的 kill 数字, 但是誓言要规范. (voice input; read as "killer 数字" and "实验要规范")
 
 ## Standing directions derived only from the quotes above
 
@@ -589,6 +590,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
 - The runtime core is written in Rust wherever possible (268). Code carried from Linux, such as drivers, may stay as it is, in C; abstractions it brings that the design does not need are removed (269).
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
+- The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
