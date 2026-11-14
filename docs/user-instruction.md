@@ -347,6 +347,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 265. > (quoting the coordinator: "传统 OS 有控制权，但不了解负载的语义，所以它的 policy 是盲的。/ 用户态引擎了解语义，但拿不到控制权：管不了物理内存、拷贝引擎和 GPU 页表，提交 kernel 还要经过驱动。/ ModelOS 两者都有，所以 policy 既能更丰富，也能更精确。") 这个也要写 design 和论文 story 进去. (quoting the coordinator's mechanism table: GPU 可重放页错误, GPU 访问计数器, 设备信号量, runlist 优先级、计算抢占 / 延迟敏感的模型优先于批处理, GPU 大页 / 权重的 TLB 未命中更少, 整块显存映射到 BAR，NVMe 点对点直传 / 不经过驱动栈, CPU 在内存地址上等待（UMWAIT/MWAIT）/ 替代中断和忙等) 这些都要支持. 这样, 你去吧这些架构都落地, 我们说的这些也都用上, 所有 lane 转去落地, 确保只有一个 代码. 按照良好的开源项目的形态去做. 速度先不测试. 旧的不合理的删掉, 确保完整符合设计先. 我们是 rust 写的吗? 多少行了?
 266. > 你觉得这个工业上用起来容易吗?
 267. > (pasting the coordinator's answer to quote 264 on our policies against LLM servers on Linux) 写进论文, 几乎是原话的写进去, 包括 story.md. 也要附带我的问题
+268. > 运行时核心是 Rust 尽可能 rust.
 
 ## Standing directions derived only from the quotes above
 
@@ -579,6 +580,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Experiments are standard OSDI benchmarks or they are not run. The normal optimizations come first; experiments wait for a final pass, and only what an optimization needs to verify itself runs now (236).
 - When a lane starts work that a coordinator order stopped, the coordinator sends a message into the running lane by the scheme recorded in spark-manage, and never stops the lane directly (237, 238, 239).
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
+- The runtime core is written in Rust wherever possible (268).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
