@@ -372,6 +372,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 290. > (same session, about 20:58 UTC on 2026-11-14, relayed) 不新建 worktree, 不能 clone, 不能有多个编译产物
 291. > 大模型的话会不会也有改进的情况?
 292. > (quoting the coordinator: "07:25 以后的 293 个提交里，83 个改了 `model.c`、`engine.c`、`native-owner.c` 或 `prefill.c`；运行时的 C 从 2.27 万行涨到 2.46 万行。处理：这几个循环周围不再加新的 C 绑定和 C 测试夹具，新绑定写在 Rust 一侧，C 里只留调用；把主循环迁进 `os/engine` 定为 B 的第一件事，从 prompt 那一段开始。") 你去直接停下来所有的. 把 c 直接删除到 tmp 里面. 要求他们直接开始写新的, 不需要确保编译过. 把 c 直接删除到 tmp 里面, 仅仅作为参考. 从项目里面移动出去
+293. > 所有不符合设计的, 要拆掉的东西也立刻删掉, 不需要注意是不是编译过
 
 ## Standing directions derived only from the quotes above
 
@@ -610,6 +611,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
 - A rule written from the operator's words says what was said and nothing stricter (284). The operator's own words are never relaxed (287). A rule the operator did not state is relaxed only when it blocks work, with the reason written down (288).
 - The C moves out of the project into a tmp directory, kept only as a reference; lanes write the new code directly, without first making it compile (292).
+- Everything that departs from the design and is due to be torn down is deleted at once, without regard to whether the tree still compiles (293).
 - No new worktree, no clone, no second build output of the same thing (290). Results are committed as soon as they exist and every change is committed; papers are never changed by agents, and commits are never reverted (288).
 - Before optimization starts, the architecture is correct, the code is clean and unused code is removed; a scheduled review checks the software architecture and code quality (286).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
