@@ -343,6 +343,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 261. > 我们是不是把这个架构做好更好? 不然优化太慢了. 这周看起来没进展
 262. > 这个架构合理吗? sglang/strate 什么架构? 能不能支持复杂的模型和复杂的 policy? 我们的 policy 和传统 os 的 policy 比起来哪个复杂哪个简单? 这是不是 argument? 有没有一些机制我们能用上但是传统 os 用不上? 包括 pagefault 等?
 263. > 停下所有的 lane
+264. > 我们的 policy 和传统 OS 上面的 llm server 的 policy
 
 ## Standing directions derived only from the quotes above
 
