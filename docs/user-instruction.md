@@ -360,6 +360,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 278. > 你觉得这个工业上用起来容易吗? (same words as 266)
 279. > 解释? (after the coordinator answered 277 and 278 in English)
 280. > (quoting the coordinator: "要独占机器。 一台机器和一块 GPU 只给它用：VFIO 直通，跑在 ring 0，旁边不能再放别的服务。") 不是可以虚拟机?
+281. > 代码文件夹组织和低耦合也要做
+282. > 代码文件夹组织和低耦合也要做, 减少无意义的代码混乱或者模块重复, 确保设计良好合理
 
 ## Standing directions derived only from the quotes above
 
@@ -595,6 +597,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The runtime core is written in Rust wherever possible (268). Code carried from Linux, such as drivers, may stay as it is, in C; abstractions it brings that the design does not need are removed (269).
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
+- The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
 - Every experiment has a lane keeper: a duty that restarts a lane whose loop is gone and that has no STOP file (254).
 - Every lane holds at least a day of work as large tasks; lanes develop freely and discuss with the Codex lanes. This holds for all three research projects (251 to 253).
 - The coordinator is the lanes' advisor: it sets each lane's goal and todo in `docs/todo.md`; lanes do not apply to it, and they settle shared resources among themselves (244). A lane is messaged first; one that ignores the coordinator two or three times may be stopped (245, with 239).
