@@ -364,6 +364,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 282. > 代码文件夹组织和低耦合也要做, 减少无意义的代码混乱或者模块重复, 确保设计良好合理
 283. > (said in the eBPFOS session on 2026-11-14 about yunwei37/academic-writing-skills, relayed by that session) 作为参考但是不需要强制执行 / 你也可以看看这个 skills 是不是有价值, 可以不需要严格遵守, 你看看先修掉不符合我们说的规则的, 也让其他两个 审核一下, 改改, 然后也通知大家把它丢进 workspace 里. 我说的一写本地或者 workspace 里面反复强调的规则也需要合并到 skills 里面去
 284. > (said in the kprog session on 2026-11-14, relayed by that session) 我没说的不能收紧, 可以放宽 / 还有没有过于严格的自我限制? 去看看, 所有实验也得看看
+285. > 代码和功能咋样了? 要不要清理? review 了设计混乱程度和 match 吗
 
 ## Standing directions derived only from the quotes above
 
