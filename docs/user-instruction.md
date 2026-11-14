@@ -362,6 +362,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 280. > (quoting the coordinator: "要独占机器。 一台机器和一块 GPU 只给它用：VFIO 直通，跑在 ring 0，旁边不能再放别的服务。") 不是可以虚拟机?
 281. > 代码文件夹组织和低耦合也要做
 282. > 代码文件夹组织和低耦合也要做, 减少无意义的代码混乱或者模块重复, 确保设计良好合理
+283. > (said in the eBPFOS session on 2026-11-14 about yunwei37/academic-writing-skills, relayed by that session) 作为参考但是不需要强制执行 / 你也可以看看这个 skills 是不是有价值, 可以不需要严格遵守, 你看看先修掉不符合我们说的规则的, 也让其他两个 审核一下, 改改, 然后也通知大家把它丢进 workspace 里. 我说的一写本地或者 workspace 里面反复强调的规则也需要合并到 skills 里面去
 
 ## Standing directions derived only from the quotes above
 
