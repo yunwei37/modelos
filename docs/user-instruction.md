@@ -344,6 +344,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 262. > 这个架构合理吗? sglang/strate 什么架构? 能不能支持复杂的模型和复杂的 policy? 我们的 policy 和传统 os 的 policy 比起来哪个复杂哪个简单? 这是不是 argument? 有没有一些机制我们能用上但是传统 os 用不上? 包括 pagefault 等?
 263. > 停下所有的 lane
 264. > 我们的 policy 和传统 OS 上面的 llm server 的 policy
+265. > (quoting the coordinator: "传统 OS 有控制权，但不了解负载的语义，所以它的 policy 是盲的。/ 用户态引擎了解语义，但拿不到控制权：管不了物理内存、拷贝引擎和 GPU 页表，提交 kernel 还要经过驱动。/ ModelOS 两者都有，所以 policy 既能更丰富，也能更精确。") 这个也要写 design 和论文 story 进去. (quoting the coordinator's mechanism table: GPU 可重放页错误, GPU 访问计数器, 设备信号量, runlist 优先级、计算抢占 / 延迟敏感的模型优先于批处理, GPU 大页 / 权重的 TLB 未命中更少, 整块显存映射到 BAR，NVMe 点对点直传 / 不经过驱动栈, CPU 在内存地址上等待（UMWAIT/MWAIT）/ 替代中断和忙等) 这些都要支持. 这样, 你去吧这些架构都落地, 我们说的这些也都用上, 所有 lane 转去落地, 确保只有一个 代码. 按照良好的开源项目的形态去做. 速度先不测试. 旧的不合理的删掉, 确保完整符合设计先. 我们是 rust 写的吗? 多少行了?
 
 ## Standing directions derived only from the quotes above
 
