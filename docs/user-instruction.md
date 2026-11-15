@@ -385,6 +385,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 303. > (same, relayed; the same words as 301, which the other two projects applied as one omp lane and one cluster Codex lane per Workspace) 每个 workspace 一个 omp 一个 codex?
 304. > (relayed by the kprog session on 2026-11-15) 旧的会误导的不要关闭, 要拆掉丢掉. 你看看有啥不符合设计的都要删掉. 免得误导.
 305. > (relayed by the kprog session on 2026-11-15) 不需要编译通过, 先清理不干净的东西
+306. > (about the old documents the coordinator was deleting) 文档移动到 docs/tmp
 
 ## Standing directions derived only from the quotes above
 
