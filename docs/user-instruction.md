@@ -393,6 +393,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 311. > ???? (2026-11-15 13:50 UTC; the last hourly report was at 08:50 UTC. The coordinator's laptop ran out of battery: unclean restart at 09:33 UTC, critical-battery sleep at 11:42 UTC, awake again at 13:49 UTC, so no hourly check ran in between)
 312. > 我们所有的定时任务都在线吗, 包括本地的 claude 监督?
 313. > 通知3个实验去查查自己的定时非法 (voice input; read as "定时任务": the three experiments, ModelOS, kprog and eBPFOS, each check their own scheduled tasks)
+314. > 对照我的原话, 看看我的设计, 讲解现在的设计
 
 ## Standing directions derived only from the quotes above
 
