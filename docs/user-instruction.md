@@ -394,6 +394,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 312. > 我们所有的定时任务都在线吗, 包括本地的 claude 监督?
 313. > 通知3个实验去查查自己的定时非法 (voice input; read as "定时任务": the three experiments, ModelOS, kprog and eBPFOS, each check their own scheduled tasks)
 314. > 对照我的原话, 看看我的设计, 讲解现在的设计
+315. > 也通知所有人, 每 6h 巡检也必须检查有没有和我的原话不符合的. (about 14:35 UTC, said in the kprog session and relayed by its coordinator)
 
 ## Standing directions derived only from the quotes above
 
@@ -633,6 +634,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Each Workspace runs one omp lane and one Codex lane, the Codex lane on the cluster login inside the Workspace (301 to 303).
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
 - Code and documents are organized the way a high-value open-source project organizes them (265, 310).
+- Every six-hour audit checks the project against these words and reports each departure, with counts for four kinds: words attributed to him that he did not say, a question of his turned into a rule, a rule stricter or looser than his words, work against his words (315). The audit prompt gains this one section; the rest of it stays fixed (219).
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
 - A rule written from the operator's words says what was said and nothing stricter (284). The operator's own words are never relaxed (287). A rule the operator did not state is relaxed only when it blocks work, with the reason written down (288).
