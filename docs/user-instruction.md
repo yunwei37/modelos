@@ -629,9 +629,9 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
 - The runtime core is written in Rust wherever possible (268). Code carried from Linux, such as drivers, may stay as it is, in C; abstractions it brings that the design does not need are removed (269).
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
-- The benchmark settings, the paper (its measured numbers included), the story and the design stay exactly as they are; only the operator changes them, or says to. Agents neither change them, nor propose changes, nor ask about them (300).
+- The benchmark settings, the paper, the story and the design stay exactly as they are; only the operator changes them, or says to. Agents neither change them nor ask about them; facts that bear on them are reported as facts (297, 298, 300).
 - Nothing is ever put to the operator as a question, and no report waits for his consent (297, 298).
-- Each Workspace runs one omp lane and one Codex lane, the Codex lane on the cluster login inside the Workspace (301 to 303).
+- Each Workspace runs one omp lane and up to two Codex lanes, the Codex lanes on the cluster login inside the Workspace (244; 301 to 303 are questions).
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
 - Code and documents are organized the way a high-value open-source project organizes them (265, 310).
 - Every six-hour audit checks the project against these words and reports each departure, with counts for four kinds: words attributed to him that he did not say, a question of his turned into a rule, a rule stricter or looser than his words, work against his words (315). The audit prompt gains this one section; the rest of it stays fixed (219).
