@@ -386,6 +386,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 304. > (relayed by the kprog session on 2026-11-15) 旧的会误导的不要关闭, 要拆掉丢掉. 你看看有啥不符合设计的都要删掉. 免得误导.
 305. > (relayed by the kprog session on 2026-11-15) 不需要编译通过, 先清理不干净的东西
 306. > (about the old documents the coordinator was deleting) 文档移动到 docs/tmp
+307. > 对于什么场景有用现在? 对于大的模型on b300 呢
 
 ## Standing directions derived only from the quotes above
 
