@@ -390,6 +390,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 308. > (quoting the coordinator's answer to 307: "一块 288 GB 的卡上放很多中等模型，靠统一的显存预算、快速停放和激活。这正是论文主结果'一块 GPU 能放几个模型'的场景，在大显存上能放的模型更多。/ 长上下文和 agent 负载下，KV 才是瓶颈。KV 在显存、主机内存、NVMe 之间分层搬移，OS 管放置和拷贝引擎，作用比在小卡上更大。/ 几百 GB 权重的冷启动和激活：加载时间占比更高，OS 直接按布局放内存，再加上 NVMe 到 GPU 的直传，好处随模型变大而变大。") 几个场景也得记录一下.
 309. > (about 06:00 UTC on 2026-11-15, after the coordinator's session restarted) ?
 310. > 代吗文档都需要按照高价值开源项目整理 (voice input; read as "代码文档")
+311. > ???? (2026-11-15 ~09:00 UTC, right after the 08:50 hourly report said no model has run end to end in the current tree and no image has been built or booted)
 
 ## Standing directions derived only from the quotes above
 
