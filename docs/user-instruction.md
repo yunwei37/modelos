@@ -374,6 +374,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 292. > (quoting the coordinator: "07:25 以后的 293 个提交里，83 个改了 `model.c`、`engine.c`、`native-owner.c` 或 `prefill.c`；运行时的 C 从 2.27 万行涨到 2.46 万行。处理：这几个循环周围不再加新的 C 绑定和 C 测试夹具，新绑定写在 Rust 一侧，C 里只留调用；把主循环迁进 `os/engine` 定为 B 的第一件事，从 prompt 那一段开始。") 你去直接停下来所有的. 把 c 直接删除到 tmp 里面. 要求他们直接开始写新的, 不需要确保编译过. 把 c 直接删除到 tmp 里面, 仅仅作为参考. 从项目里面移动出去
 293. > 所有不符合设计的, 要拆掉的东西也立刻删掉, 不需要注意是不是编译过
 294. > (quoting the coordinator: "不符合设计、本来就要拆的，立刻删掉") 符合设计、本来就要拆的，立刻删掉 你来删除了吗 / 你来删除
+295. > 页表 是什么
 
 ## Standing directions derived only from the quotes above
 
