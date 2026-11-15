@@ -399,6 +399,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 317. > syscall 一律返回“不支持??? 为啥有 syscall? (about 23:20 UTC, about the 21 UTC audit finding that os/platform/support.rs answers syscall with ENOSYS)
 318. > (quoting two lines of the coordinator's 23:20 report: "第 25 条是问句，被写成了规定；现在改为引用第 58 条“优先跑通现有的生产代码”" and "“不许建分支、不许 stash”挂在第 207、208、290 条下面，但这几条原话都没提到；现在改标为“我为共用工作树定的规则”") ?
 319. > c不许分支、不许 stash 我说的 (about 23:30 UTC; the leading c is a typo. It corrects the coordinator's 23:20 report, which had relabelled this rule as the coordinator's own. His earlier words, said in the kprog session on 2026-11-09: "以后禁止切换branch 和开不同的 tree")
+320. > 以后必须查证之后再改. (about 23:40 UTC, after quote 319)
 
 ## Standing directions derived only from the quotes above
 
@@ -639,6 +640,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
 - Code and documents are organized the way a high-value open-source project organizes them (265, 310).
 - No branches and no stashes (319; his words of 2026-11-09 in the kprog session: "以后禁止切换branch 和开不同的 tree").
+- Nothing is changed on a finding until it is checked against the evidence. A claim about what he said or did not say is checked against every project's record of his words and the session transcripts first (320).
 - Every six-hour audit checks the project against these words and reports each departure, with counts for four kinds: words attributed to him that he did not say, a question of his turned into a rule, a rule stricter or looser than his words, work against his words (315). The audit prompt gains this one section; the rest of it stays fixed (219).
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
