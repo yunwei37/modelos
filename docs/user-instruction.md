@@ -389,6 +389,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 307. > 对于什么场景有用现在? 对于大的模型on b300 呢
 308. > (quoting the coordinator's answer to 307: "一块 288 GB 的卡上放很多中等模型，靠统一的显存预算、快速停放和激活。这正是论文主结果'一块 GPU 能放几个模型'的场景，在大显存上能放的模型更多。/ 长上下文和 agent 负载下，KV 才是瓶颈。KV 在显存、主机内存、NVMe 之间分层搬移，OS 管放置和拷贝引擎，作用比在小卡上更大。/ 几百 GB 权重的冷启动和激活：加载时间占比更高，OS 直接按布局放内存，再加上 NVMe 到 GPU 的直传，好处随模型变大而变大。") 几个场景也得记录一下.
 309. > (about 06:00 UTC on 2026-11-15, after the coordinator's session restarted) ?
+310. > 代吗文档都需要按照高价值开源项目整理 (voice input; read as "代码文档")
 
 ## Standing directions derived only from the quotes above
 
@@ -627,6 +628,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Nothing is ever put to the operator as a question, and no report waits for his consent (297, 298).
 - Each Workspace runs one omp lane and one Codex lane, the Codex lane on the cluster login inside the Workspace (301 to 303).
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
+- Code and documents are organized the way a high-value open-source project organizes them (265, 310).
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
 - A rule written from the operator's words says what was said and nothing stricter (284). The operator's own words are never relaxed (287). A rule the operator did not state is relaxed only when it blocks work, with the reason written down (288).
