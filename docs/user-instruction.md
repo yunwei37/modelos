@@ -380,6 +380,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 298. > (same session, right after) 所有都不能问我
 299. > (quoting the coordinator: "以前说的那个快照（删掉约能腾 110G）就保持不删") 删掉
 300. > (said in the kprog session around 00:06 UTC on 2026-11-15, for everyone, relayed by that session) 你原话里要你同意的东西（benchmark 设置、论文、故事、设计）保持原样是吧? 确认一下. / 强调一下, 通知其他人
+301. > 每个 workspace 一个 omp 一个 codex?
 
 ## Standing directions derived only from the quotes above
 
