@@ -379,6 +379,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 297. > (said in the kprog session around 00:05 UTC on 2026-11-15, for every project's coordinator, relayed by that session) 禁止问我
 298. > (same session, right after) 所有都不能问我
 299. > (quoting the coordinator: "以前说的那个快照（删掉约能腾 110G）就保持不删") 删掉
+300. > (said in the kprog session around 00:06 UTC on 2026-11-15, for everyone, relayed by that session) 你原话里要你同意的东西（benchmark 设置、论文、故事、设计）保持原样是吧? 确认一下. / 强调一下, 通知其他人
 
 ## Standing directions derived only from the quotes above
 
@@ -613,6 +614,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
 - The runtime core is written in Rust wherever possible (268). Code carried from Linux, such as drivers, may stay as it is, in C; abstractions it brings that the design does not need are removed (269).
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
+- The benchmark settings, the paper (its measured numbers included), the story and the design stay exactly as they are; only the operator changes them, or says to. Agents neither change them, nor propose changes, nor ask about them (300).
 - Nothing is ever put to the operator as a question, and no report waits for his consent (297, 298). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
 - The code's folder organization and low coupling between modules are part of the landing; meaningless clutter and duplicated modules are removed, and the design stays sound (281, 282).
