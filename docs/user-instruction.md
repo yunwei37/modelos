@@ -378,6 +378,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 296. > 干嘛需要页表?
 297. > (said in the kprog session around 00:05 UTC on 2026-11-15, for every project's coordinator, relayed by that session) 禁止问我
 298. > (same session, right after) 所有都不能问我
+299. > (quoting the coordinator: "以前说的那个快照（删掉约能腾 110G）就保持不删") 删掉
 
 ## Standing directions derived only from the quotes above
 
