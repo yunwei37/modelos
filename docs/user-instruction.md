@@ -396,6 +396,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 314. > 对照我的原话, 看看我的设计, 讲解现在的设计
 315. > 也通知所有人, 每 6h 巡检也必须检查有没有和我的原话不符合的. (about 14:35 UTC, said in the kprog session and relayed by its coordinator)
 316. > 和设计一致吗 (about 22:50 UTC, after the hourly report of the first exact native 0.6B request on the GPU)
+317. > syscall 一律返回“不支持??? 为啥有 syscall? (about 23:20 UTC, about the 21 UTC audit finding that os/platform/support.rs answers syscall with ENOSYS)
 
 ## Standing directions derived only from the quotes above
 
