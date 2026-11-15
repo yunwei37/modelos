@@ -375,6 +375,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 293. > 所有不符合设计的, 要拆掉的东西也立刻删掉, 不需要注意是不是编译过
 294. > (quoting the coordinator: "不符合设计、本来就要拆的，立刻删掉") 符合设计、本来就要拆的，立刻删掉 你来删除了吗 / 你来删除
 295. > 页表 是什么
+296. > 干嘛需要页表?
 
 ## Standing directions derived only from the quotes above
 
