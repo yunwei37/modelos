@@ -397,6 +397,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 315. > 也通知所有人, 每 6h 巡检也必须检查有没有和我的原话不符合的. (about 14:35 UTC, said in the kprog session and relayed by its coordinator)
 316. > 和设计一致吗 (about 22:50 UTC, after the hourly report of the first exact native 0.6B request on the GPU)
 317. > syscall 一律返回“不支持??? 为啥有 syscall? (about 23:20 UTC, about the 21 UTC audit finding that os/platform/support.rs answers syscall with ENOSYS)
+318. > (quoting two lines of the coordinator's 23:20 report: "第 25 条是问句，被写成了规定；现在改为引用第 58 条“优先跑通现有的生产代码”" and "“不许建分支、不许 stash”挂在第 207、208、290 条下面，但这几条原话都没提到；现在改标为“我为共用工作树定的规则”") ?
 
 ## Standing directions derived only from the quotes above
 
