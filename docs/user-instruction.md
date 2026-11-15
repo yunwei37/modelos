@@ -415,7 +415,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - From the switch to the ModelOS kernel on, no user-space program runs:
   user-mode code is deleted from the source outright, not fenced with
   panics or tripwires (25, 26).
-- Get a minimal LLM serving scenario working end to end first (25).
+- Get the existing production code running first (58; quote 25 asked whether a minimal serving scenario should run first).
 - Kernel and NVIDIA driver source may be changed freely; the driver is not
   reused unchanged (26).
 - No libcuda and no CUDA user space: GPU kernels are compiled and loaded at
