@@ -406,6 +406,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 324. > cold start? (about 13:55 UTC on 2026-11-16, after the 13:50 hourly report)
 325. > (quoting the coordinator's answer to 324) "0.6B 约 47 秒，8B 约 59 秒，比论文里旧 C 系统的 7 秒慢了约 7 倍" >>> 为啥? (quoting) "模型盘现在放在 /workspaces（Longhorn 卷），主机直接读约 683 MB/s；旧 C 系统那次用的是本地 NVMe 上的计时盘" 这个肯定不对啊.  我们所有模型都必须是本地 nvme? ofload 也是 nvme offload 包括前缀缓存? (quoting) "QEMU 启动时间里，包含预先分配 32 GiB 虚拟机内存（4 个线程）" ???? 我们现在还有线程的概念吗
 326. > 所有我们之前讨论的数字都是啥? (about 14:10 UTC, right after 325)
+327. > (quoting the coordinator's answer to 325) "它与 /workspaces 的 Longhorn 卷位于同一块物理盘，两条路径实测速度相近（683 与 625 MB/s）" ????? 肯定不对. 你仔细看看 带宽应该是 pcie5 x 4 的速度? 我们应该能打满? 你看看理论上来说加载只需要多少时间? 我们应该能基本上接近理论上线. 包括 kvcahe prefix cache 也是 (about 14:26 UTC on 2026-11-16; "理论上线" read as "理论上限")
 
 ## Standing directions derived only from the quotes above
 
