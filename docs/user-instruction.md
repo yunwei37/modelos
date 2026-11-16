@@ -647,7 +647,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
 - Code and documents are organized the way a high-value open-source project organizes them (265, 310).
 - No branches, no stashes and no reverts; all three are his words (319, 321, 288; and 2026-11-09 in the kprog session: "以后禁止切换branch 和开不同的 tree"). A breaking commit is fixed by a new forward commit.
-- Every model disk, the offload source and the prefix cache's disk tier are on the local NVMe (325).
+- Every model disk, the offload source and the prefix cache's disk tier are on the local NVMe (325), and loads and cache transfers run near the disk's PCIe 5.0 x4 line (327).
 - Nothing is changed on a finding until it is checked against the evidence. A claim about what he said or did not say is checked against every project's record of his words and the session transcripts first (320).
 - Every six-hour audit checks the project against these words and reports each departure, with counts for four kinds: words attributed to him that he did not say, a question of his turned into a rule, a rule stricter or looser than his words, work against his words (315). The audit prompt gains this one section; the rest of it stays fixed (219).
 - The design is implemented well first (275). After that, the paper needs at most ten key numbers, and the experiments behind them follow the standard (276).
