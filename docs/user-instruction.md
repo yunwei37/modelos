@@ -408,6 +408,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 326. > 所有我们之前讨论的数字都是啥? (about 14:10 UTC, right after 325)
 327. > (quoting the coordinator's answer to 325) "它与 /workspaces 的 Longhorn 卷位于同一块物理盘，两条路径实测速度相近（683 与 625 MB/s）" ????? 肯定不对. 你仔细看看 带宽应该是 pcie5 x 4 的速度? 我们应该能打满? 你看看理论上来说加载只需要多少时间? 我们应该能基本上接近理论上线. 包括 kvcahe prefix cache 也是 (about 14:26 UTC on 2026-11-16; "理论上线" read as "理论上限")
 328. > 我们现在的速度哪里差? (about 14:59 UTC on 2026-11-16, after the 14:46 hourly report)
+329. > 所有 lane 停掉, 该删的你去删掉, 然后重新派 (about 23:25 UTC on 2026-11-16, after the 22:56 verification of the 21 UTC audit)
 
 ## Standing directions derived only from the quotes above
 
