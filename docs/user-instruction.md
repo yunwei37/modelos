@@ -402,6 +402,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 320. > 以后必须查证之后再改. (about 23:40 UTC, after quote 319)
 321. > c不许分支、不许 stash, 不许 revert 我说的 (about 00:00 UTC on 2026-11-16, after the 23:55 hourly report of the revert `df8e6cfc`; the leading c is a typo)
 322. > cpu 什么模型啊 (about 01:55 UTC on 2026-11-16, after the hourly report on the cpu lane)
+323. > 是不是一个 codex 一个 omp (about 02:00 UTC on 2026-11-16; the third time, after 301 and 303, while ModelOS ran one omp and two Codex lanes, `codex` and `cpu`)
 
 ## Standing directions derived only from the quotes above
 
@@ -638,7 +639,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
 - The benchmark settings, the paper, the story and the design stay exactly as they are; only the operator changes them, or says to. Agents neither change them nor ask about them; facts that bear on them are reported as facts (297, 298, 300).
 - Nothing is ever put to the operator as a question, and no report waits for his consent (297, 298).
-- Each Workspace runs one omp lane and up to two Codex lanes, the Codex lanes on the cluster login inside the Workspace (244; 301 to 303 are questions).
+- Each Workspace runs one omp lane and one Codex lane, the Codex lane on the cluster login inside the Workspace (301, 303, 323; these supersede 244's "可以两个 codex lane").
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
 - Code and documents are organized the way a high-value open-source project organizes them (265, 310).
 - No branches, no stashes and no reverts; all three are his words (319, 321, 288; and 2026-11-09 in the kprog session: "以后禁止切换branch 和开不同的 tree"). A breaking commit is fixed by a new forward commit.
