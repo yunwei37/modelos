@@ -401,6 +401,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 319. > c不许分支、不许 stash 我说的 (about 23:30 UTC; the leading c is a typo. It corrects the coordinator's 23:20 report, which had relabelled this rule as the coordinator's own. His earlier words, said in the kprog session on 2026-11-09: "以后禁止切换branch 和开不同的 tree")
 320. > 以后必须查证之后再改. (about 23:40 UTC, after quote 319)
 321. > c不许分支、不许 stash, 不许 revert 我说的 (about 00:00 UTC on 2026-11-16, after the 23:55 hourly report of the revert `df8e6cfc`; the leading c is a typo)
+322. > cpu 什么模型啊 (about 01:55 UTC on 2026-11-16, after the hourly report on the cpu lane)
 
 ## Standing directions derived only from the quotes above
 
