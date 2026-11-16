@@ -404,6 +404,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 322. > cpu 什么模型啊 (about 01:55 UTC on 2026-11-16, after the hourly report on the cpu lane)
 323. > 是不是一个 codex 一个 omp (about 02:00 UTC on 2026-11-16; the third time, after 301 and 303, while ModelOS ran one omp and two Codex lanes, `codex` and `cpu`)
 324. > cold start? (about 13:55 UTC on 2026-11-16, after the 13:50 hourly report)
+325. > (quoting the coordinator's answer to 324) "0.6B 约 47 秒，8B 约 59 秒，比论文里旧 C 系统的 7 秒慢了约 7 倍" >>> 为啥? (quoting) "模型盘现在放在 /workspaces（Longhorn 卷），主机直接读约 683 MB/s；旧 C 系统那次用的是本地 NVMe 上的计时盘" 这个肯定不对啊.  我们所有模型都必须是本地 nvme? ofload 也是 nvme offload 包括前缀缓存? (quoting) "QEMU 启动时间里，包含预先分配 32 GiB 虚拟机内存（4 个线程）" ???? 我们现在还有线程的概念吗
 
 ## Standing directions derived only from the quotes above
 
