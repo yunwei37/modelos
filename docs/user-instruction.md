@@ -415,6 +415,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 333. > 能不能你来? 为啥做了这么久这些东西还是没搞好? / 停下别的 lane. (about 23:49 UTC on 2026-11-16, after the answer to 332)
 334. > 你看看这几天的进展是什么 (about 23:50 UTC on 2026-11-16, while the coordinator carried out 333)
 335. > 你来继续确保功能完整符合设计 (about 00:09 UTC on 2026-11-17, set as the session goal)
+336. > 你让 codex / omp 也看看在里面能不能干啥. 给他们持续性几天的大任务, 免得你用完了停下来了. 让 omp 统筹 codex 或者自己做. 恢复omp集群定时任务 (about 10:30 UTC on 2026-11-17, sent twice while the coordinator worked on several Requests in one Flash window; the second message added the last sentence)
 
 ## Standing directions derived only from the quotes above
 
@@ -671,3 +672,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Every single Qwen model under test (Qwen3-0.6B, Qwen3-8B, Qwen3.8-Flash-Next) runs near or above the strongest of Strata, vLLM and SGLang on its own (225).
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
 - The benchmark framework is one entry point with every paper experiment as a committed configuration and a regenerated table, to the standard of artifact review and a high-quality open-source project, so that reproduction is direct (232).
+- One omp lane leads the Workspace's lanes with tasks that last days: it steers the Codex lane or does the work itself, so the work goes on when the coordinator stops, and the cluster keeper runs both loops (336).
