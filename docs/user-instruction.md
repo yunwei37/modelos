@@ -604,7 +604,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - Reports list every scene in the plan, and cold start is measured and optimized (176).
 - The design is improved from a survey of inference frameworks and their abstractions, including what suits optimization by coding agents, and is explained to the operator in detail (177).
 - A fresh sub agent audits for detours every 6 hours, from one fixed prompt with high-level angles independent of the project's current state, and explores on its own (178).
-- One table records the best number each capability has ever reached against its current value, reviewed hourly, report-only (179).
+- One table records the best number each capability has ever reached against its current value, reviewed hourly, report-only (179; his words are "建这张表", and "reviewed hourly, report-only" are the coordinator's, from a proposal not on record).
 - A change runs only what it needs: the build and the one measurement or test it affects, with no full regression per change (180).
 - The coordinator personally takes over: one system, the required performance better, and clear code (181).
 - Architecture is settled at design time against the strongest baseline; weak baselines and weak intermediate versions get no new runs (182).
@@ -650,7 +650,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The shared Codex login is switched by hand only, never by an automatic watcher; the operator has allowed the coordinator to switch it by hand when the live account runs out (248).
 - The runtime core is written in Rust wherever possible (268). Code carried from Linux, such as drivers, may stay as it is, in C; abstractions it brings that the design does not need are removed (269).
 - Each lane is responsible for its own part of the code, so its work seldom needs another lane's part and lanes do not wait for each other. This holds for all three research projects (270, 271).
-- The benchmark settings, the paper, the story and the design stay exactly as they are; only the operator changes them, or says to. Agents neither change them nor ask about them; facts that bear on them are reported as facts (297, 298, 300).
+- The benchmark settings, the paper, the story and the design's thesis and claims stay exactly as they are; only the operator changes them, or says to. Agents neither change them nor ask about them; facts that bear on them are reported as facts (297, 298, 300). Specific system-design details are decided by the coordinator from the evidence and written into `docs/design.md` by targeted edits (191, 37).
 - Nothing is ever put to the operator as a question, and no report waits for his consent (297, 298).
 - Each Workspace runs one omp lane and one Codex lane, the Codex lane on the cluster login inside the Workspace (301, 303, 323; these supersede 244's "可以两个 codex lane").
 - Old things that could mislead are torn out and thrown away, never just switched off; whatever departs from the design is deleted, without waiting for the tree to compile (304, 305). What his words reserve for his consent (story, paper, design) stays as it is; every other choice is made by the lanes and the coordinator, and reports say what was decided.
