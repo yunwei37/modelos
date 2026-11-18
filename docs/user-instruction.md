@@ -422,6 +422,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 340. > 你这三天在干啥 (about 14:15 UTC on 2026-11-18, while the coordinator checked Flash decode throughput after G8)
 341. > 你让 omp 继续优化? 你来监督 (about 14:25 UTC on 2026-11-18, while the coordinator waited on the omp lane's uncommitted body.rs to boot co29)
 342. > 你让 omp 继续优化? 你来每半小时监督 (about 14:26 UTC on 2026-11-18, right after quote 341, sent again with the half hour added)
+343. > 停掉 性能, 确保功能和代码合理 (about 14:35 UTC on 2026-11-18, after the coordinator's list of the 12 UTC review's verified findings, which the operator pasted above these words)
 
 ## Standing directions derived only from the quotes above
 
