@@ -425,6 +425,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 343. > 停掉 性能, 确保功能和代码合理 (about 14:35 UTC on 2026-11-18, after the coordinator's list of the 12 UTC review's verified findings, which the operator pasted above these words)
 344. > 我们论文里面的 usecase 和数字是什么 (about 14:55 UTC on 2026-11-18)
 345. > 怎样标准的测试方案? 功能弄好, 数字都得有, 再继续考虑优化. (about 15:00 UTC on 2026-11-18, after the coordinator listed the paper's seven use cases and their numbers)
+346. > 可以 recover 代码, 从 git 里面 (about 01:25 UTC on 2026-11-19, sent twice, the first time ending at "可以 recover 代码"; after quoting the coordinator's report that `ca28cb4a` and `6acae745` deleted Flash's composition path against quote 137, and that it would return from Git history only when wired as Flash's second producer)
 
 ## Standing directions derived only from the quotes above
 
