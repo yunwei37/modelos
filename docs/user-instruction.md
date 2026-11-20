@@ -429,6 +429,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 347. > 解释一下完整的故事和之前的最好的数据? 不需要区分版本 (about 09:23 UTC on 2026-11-19, after the coordinator's supervision report on the first matching native 27B token)
 348. > 你在干嘛????? 功能呢? 有用 codex 干吗 (about 15:48 UTC on 2026-11-19, after the coordinator's 15:43 supervision report)
 349. > 输出对照这个能不能不要在继续搞了??? 我们主要的精力应该花在哪里? 是不是每隔  8小时需要思考一下我们的方向和 todo 和精力??? (about 02:31 UTC on 2026-11-20, after the coordinator's 02:14 report of the Flash-against-Strata output comparison and Codex's 27B divergence work)
+350. > 我之前重点和你一直要求的东西咋样了 (about 02:32 UTC on 2026-11-20, right after quote 349)
 
 ## Standing directions derived only from the quotes above
 
