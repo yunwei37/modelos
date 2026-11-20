@@ -434,6 +434,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 352. > 明确记住,所有的工作流都禁止有 lane 等等 (right after quote 351, same session)
 353. > 如果在等的就关掉 lane是不是 (about 09:10 UTC on 2026-11-20, same session; the coordinator there answered yes)
 354. > 现在完整的故事和进展和数字? (about 09:28 UTC on 2026-11-20)
+355. > 我们现在主要跑啥模式? 是不是 flash 和 27b 都是 nvfp4 (about 09:40 UTC on 2026-11-20; sent twice, the first cut off after "27b")
 
 ## Standing directions derived only from the quotes above
 
