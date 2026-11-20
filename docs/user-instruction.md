@@ -432,6 +432,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 350. > 我之前重点和你一直要求的东西咋样了 (about 02:32 UTC on 2026-11-20, right after quote 349)
 351. > CORE 等待中? 禁止有 lane 在等待. (about 08:50 UTC on 2026-11-20, said in the eBPFOS session on a report listing a lane as waiting; given for every workflow by quote 352)
 352. > 明确记住,所有的工作流都禁止有 lane 等等 (right after quote 351, same session)
+353. > 如果在等的就关掉 lane是不是 (about 09:10 UTC on 2026-11-20, same session; the coordinator there answered yes)
 
 ## Standing directions derived only from the quotes above
 
@@ -540,7 +541,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 - Check whether ModelOS's OS design and abstractions are actually new (80).
 - The claim to show: adding abstractions on top of an unchanged OS is hard; GPUReplay is a mechanism, not an OS (84, 85).
 - Optimize before narrating: find why decode is slow and how much headroom remains; do not change the story because of early numbers (86).
-- No lane waits: a lane whose next step depends on a job, a build or the other lane works meanwhile on items that need none of them, and the coordinator gives an idle lane work in the same check (351, 352).
+- No lane waits: a lane with real work keeps working while its job, build or the other lane is pending; a lane whose only next step is to wait is turned off and started again when that is ready; no work is invented to avoid waiting (351 to 353).
 
 ## The operator's thinking on the paper, in their terms
 
