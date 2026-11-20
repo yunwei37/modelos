@@ -428,6 +428,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 346. > 可以 recover 代码, 从 git 里面 (about 01:25 UTC on 2026-11-19, sent twice, the first time ending at "可以 recover 代码"; after quoting the coordinator's report that `ca28cb4a` and `6acae745` deleted Flash's composition path against quote 137, and that it would return from Git history only when wired as Flash's second producer)
 347. > 解释一下完整的故事和之前的最好的数据? 不需要区分版本 (about 09:23 UTC on 2026-11-19, after the coordinator's supervision report on the first matching native 27B token)
 348. > 你在干嘛????? 功能呢? 有用 codex 干吗 (about 15:48 UTC on 2026-11-19, after the coordinator's 15:43 supervision report)
+349. > 输出对照这个能不能不要在继续搞了??? 我们主要的精力应该花在哪里? 是不是每隔  8小时需要思考一下我们的方向和 todo 和精力??? (about 02:31 UTC on 2026-11-20, after the coordinator's 02:14 report of the Flash-against-Strata output comparison and Codex's 27B divergence work)
 
 ## Standing directions derived only from the quotes above
 
