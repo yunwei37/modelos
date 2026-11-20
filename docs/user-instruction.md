@@ -438,6 +438,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 356. > 哪些不应该继续测试了? 那些事关键场景? 和硬件上限比起来? (about 09:31 UTC on 2026-11-20)
 357. > speculative decode 之类的一些做法都用上了吗 (about 09:34 UTC on 2026-11-20)
 358. > 重点是 flash 和 27b (about 09:35 UTC on 2026-11-20, while quote 357 was being answered)
+359. > 激活：理论下限在几十毫秒，现在 0.6B 从 RAM 激活要 0.6 s，8B 从磁盘激活 3.4 s，离上限还远。多模型场景的胜负就看这里，所以号 1 的冷激活修好后，这是第一个优化对象。这个也要让 codex 继续做. Flash 离对手最远。 它的硬件下限我已经让 omp 按 Image 里的 expert 分布（多少在 RAM、多少在 VRAM）、每层 512 选 10、48 层来计算，写到第 6 行旁边。这件事不依赖正在跑的作业，omp 可以边等 boot 边做。这个也是 (about 09:36 UTC on 2026-11-20; the operator quoted the coordinator's answer to 356 and added "这个也要让 codex 继续做" and "这个也是")
 
 ## Standing directions derived only from the quotes above
 
