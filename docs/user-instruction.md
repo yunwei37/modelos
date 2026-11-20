@@ -437,6 +437,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 355. > 我们现在主要跑啥模式? 是不是 flash 和 27b 都是 nvfp4 (about 09:29 UTC on 2026-11-20; sent twice, the first cut off after "27b")
 356. > 哪些不应该继续测试了? 那些事关键场景? 和硬件上限比起来? (about 09:31 UTC on 2026-11-20)
 357. > speculative decode 之类的一些做法都用上了吗 (about 09:34 UTC on 2026-11-20)
+358. > 重点是 flash 和 27b (about 09:35 UTC on 2026-11-20, while quote 357 was being answered)
 
 ## Standing directions derived only from the quotes above
 
