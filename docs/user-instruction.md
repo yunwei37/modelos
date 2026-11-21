@@ -440,6 +440,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 358. > 重点是 flash 和 27b (about 09:35 UTC on 2026-11-20, while quote 357 was being answered)
 359. > 激活：理论下限在几十毫秒，现在 0.6B 从 RAM 激活要 0.6 s，8B 从磁盘激活 3.4 s，离上限还远。多模型场景的胜负就看这里，所以号 1 的冷激活修好后，这是第一个优化对象。这个也要让 codex 继续做. Flash 离对手最远。 它的硬件下限我已经让 omp 按 Image 里的 expert 分布（多少在 RAM、多少在 VRAM）、每层 512 选 10、48 层来计算，写到第 6 行旁边。这件事不依赖正在跑的作业，omp 可以边等 boot 边做。这个也是 (about 09:36 UTC on 2026-11-20; the operator quoted the coordinator's answer to 356 and added "这个也要让 codex 继续做" and "这个也是")
 360. > 这个你去通知 model os, 不需要你做 (about 10:40 UTC on 2026-11-20, said in another session while forwarding that session's overhead-ladder plan for Antonio's end-to-end example; the plan is that session's text, kept in `docs/osdi/overhead-ladder.md`)
+361. > 叫这些家伙开新的会话 (about 09:05 UTC on 2026-11-21, said in the kprog session about lanes whose sessions hold images while the gateway's `local-large` reads text only; ModelOS's omp lane had moved to a fresh session at 08:45, its old session kept)
 
 ## Standing directions derived only from the quotes above
 
