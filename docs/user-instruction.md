@@ -454,6 +454,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 372. > 不需要 omp 干活. 也不需要多个 lane? 是不是一个 workspace 里面 codex 一直做就好? (about 15:45 UTC on 2026-11-21)
 373. > 暂停停掉所有 6小时的审计, 对所有工作都是, 去提醒其他 lane (about 15:33 UTC on 2026-11-21, said in the kprog session for all work; relayed by its coordinator)
 374. > 1. 激活不是一个 Step。 ... 6. Flash 选路径靠编译期常量。 prefill 还是 window 由 `PREFILL_PROMPTS` 决定；设计要求 owner 按 Step 的形状在运行时选。为啥会出现这样??? 为啥这些会出现这么久都没做好? 你跑去干啥了? (about 15:48 UTC on 2026-11-21; the six numbered items quote the coordinator's list of design gaps, the last three sentences are the operator's)
+375. > 接下来不要 lane. 你自己做. 不要 codex (about 15:51 UTC on 2026-11-21)
 
 ## Standing directions derived only from the quotes above
 
