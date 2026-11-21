@@ -456,6 +456,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 374. > 1. 激活不是一个 Step。 ... 6. Flash 选路径靠编译期常量。 prefill 还是 window 由 `PREFILL_PROMPTS` 决定；设计要求 owner 按 Step 的形状在运行时选。为啥会出现这样??? 为啥这些会出现这么久都没做好? 你跑去干啥了? (about 15:48 UTC on 2026-11-21; the six numbered items quote the coordinator's list of design gaps, the last three sentences are the operator's)
 375. > 接下来不要 lane. 你自己做. 不要 codex (about 15:51 UTC on 2026-11-21)
 376. > 要确保几个要顶着硬件上限来做. (about 16:27 UTC on 2026-11-21, while the coordinator was moving Flash's VRAM bank copies into the activation; taken with quotes 356 and 358: the key scenes, Flash and the 27B, are designed and built against their hardware ceilings)
+377. > native 和 Graph 合成一条激活路径（激活变成一个 Step）； 小的重复合并（时钟、puts、MAX_CACHE_CHUNKS）； policy 全部走表（prompt_batch、lru、10 个 knob、Policy::Strata、GPU_SHARE）； 走 prefill 还是 window，由 owner 每个 Step 选； park 走 Move 加 Commit，tier 合到一处； 磁盘读路径合一； 诊断代码归位； 理顺依赖方向； 恢复页错误和访问计数器，并接进运行时； training.rs、cpu_layer.rs 接上. 去确保都做掉. 直接按照这个你自己做. (about 17:49 UTC on 2026-11-21, set as the session goal; the ten items are the coordinator's step list of `docs/design-status.md` part 10, and "去确保都做掉" makes each of them work to do now, including the ones that part had held for the verification run)
 
 ## Standing directions derived only from the quotes above
 
