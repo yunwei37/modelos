@@ -449,6 +449,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 367. > 是生产场景吗? 还是自己做的垃圾 bench? 0.6B 4.16 s 是硬件上介吗? (about 15:21 UTC on 2026-11-21, on the coordinator's number table)
 368. > 是不是有些问题是每6小时的审计带来的? 审计的 prompt 是什么? 你觉得审计是变好还是变坏? (about 15:30 UTC on 2026-11-21)
 369. > 我们是不是可以恢复到能 work 的时候? 我们到底功能还差啥? 为啥性能很慢? 看代码不知道吗 (right after quote 368)
+370. > 停掉所有测试, 你来做, codex 只负责一些和你无关的部分, 去确保设计完全符合我说的, 做好之前不要测量. 每小时定时任务都需要汇报完整的当前设计以及和设计的差异. 不要在功能正确上面花太多时间? (about 15:40 UTC on 2026-11-21)
+371. > 确保 kernel 是成熟的 kernel 吧? 除了 kernel 以外的推理引擎很复杂吗??? 你是不是代码太混乱, 需要整理? (right after quote 370)
 
 ## Standing directions derived only from the quotes above
 
