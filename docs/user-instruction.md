@@ -467,6 +467,20 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 385. > 为啥一直正确性问题? 推理引擎很复杂吗? 没有吧? (about 03:27 UTC on 2026-11-22)
 386. > 确保代码和功能都按照标准的最好的开源项目整理好, 所有数字都测试到, 不需要整天 debug 正确性; strate 之类的算法必须基本上一直. (about 03:50 UTC on 2026-11-22, set as the session goal)
 387. > 确保算法一致之前不允许做性能调优 (about 03:55 UTC on 2026-11-22)
+388. > 确保代码和功能都按照标准的最好的开源项目整理好, 所有数字都测试到, 不需要整天 debug 正确性; strate 之类的算法必须基本上一直. 这些都需要有号	数字	收据
+>
+> 1	每卡模型数	没跑过
+> 2	0.6B 冷启动	4.16 s
+> 3	0.6B 激活	唤醒中位 624 ms（vLLM sleep 1.57 s）
+> 4	0.6B 128 客户端	8,284 tok/s（vLLM 28,044）
+> 5	27B	B1 70.1 tok/s，每 token 14.3 ms（vLLM MTP 7.44 ms）；B16 首 token 0.51 到 0.56 s，747 tok/s
+> 6	Flash 首 token	只能走 window，8.36 s（Strata 186 ms）
+> 7	两个模型同卡	都 ready，10/10 完成，但 0.6B 的文本是退化的（11-20 就已存在）
+> 8	prefix	RAM 层可用
+> 9	只有 OS 能做的 policy 增益	没跑过
+> 10	模型加载前空闲显存	31.44 GiB 确保所有数字都有, 重点是 flash 和 27b? 性能应该是比最好的框架更好, 要在最好的框架的算法和 ppolicy 基础上改?
+>
+> (about 06:10 UTC on 2026-11-22, set as the session goal)
 
 ## Standing directions derived only from the quotes above
 
