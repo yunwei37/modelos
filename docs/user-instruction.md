@@ -465,6 +465,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 383. > 0.6B 和 8B 不需要继续做了. 每一个模型只需要做一种配置和形状, 要跑真实的 agent 流量, 不允许只做普通的input 测试. (about 03:16 UTC on 2026-11-22, interrupting the coordinator's answer to quote 382)
 384. > 我们现在功能和代码混乱程度? (about 03:20 UTC on 2026-11-22)
 385. > 为啥一直正确性问题? 推理引擎很复杂吗? 没有吧? (about 03:27 UTC on 2026-11-22)
+386. > 确保代码和功能都按照标准的最好的开源项目整理好, 所有数字都测试到, 不需要整天 debug 正确性; strate 之类的算法必须基本上一直. (about 03:50 UTC on 2026-11-22, set as the session goal)
+387. > 确保算法一致之前不允许做性能调优 (about 03:55 UTC on 2026-11-22)
 
 ## Standing directions derived only from the quotes above
 
