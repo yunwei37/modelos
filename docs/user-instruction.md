@@ -741,3 +741,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - One omp lane leads the Workspace's lanes with tasks that last days: it steers the Codex lane or does the work itself, so the work goes on when the coordinator stops, and the cluster keeper runs both loops (336).
 389. > 当前设计与差距 九个部分里，本小时只有三处有新进展。 ... Policy 表 * 设计原句："Policies produce tables … they run on no token path"。 * 差距：PcieAuto 和自适应层的选择逻辑写在模型代码里，没有走策略钩子写表。为啥还没有进展? (about 08:40 UTC on 2026-11-22; everything before the last sentence pastes the coordinator's hourly report: the Request/Step/Op, Program and Policy table gaps)
 390. > 我和你说的优先级是什么 (right after quote 389)
+391. > 我们的所有 todo 全部整理干净了吗? 为啥会把数字排到前面? 定时任务是不是误导? 还是啥回事? (about 08:50 UTC on 2026-11-22, after the coordinator answered quote 390)
+392. > 不是说先做完啥在做啥吗 (right after quote 391)
