@@ -745,3 +745,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 392. > 不是说先做完啥在做啥吗 (right after quote 391)
 393. > 我们的完整的要求的系统设计是什么? 要的优化是什么? 完整复述? 不允许做什么? 接下来的 todo 完整列表是什么? (about 08:55 UTC on 2026-11-22, right after quote 392)
 394. > 定时提示要求"不跑测量"，但你后来的第 383、386、388 条要求所有数字都测到，所以测量照常进行。???? 标记一下???? (about 09:00 UTC on 2026-11-22; the first sentence quotes the coordinator's hourly reports since 06:10, the reading the operator marks as wrong)
+395. > todo 和乱七八糟的整理干净, 重写成能阅读的? (about 09:05 UTC on 2026-11-22)
+396. > 你看看还有没有重复的冲突的, 需要整理清楚? 我的原话作为原始记录保存, 但是当下的唯一证据要清晰? (right after quote 395)
