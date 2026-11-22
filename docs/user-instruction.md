@@ -460,6 +460,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 378. > 你先立刻解释一下我们完整的设计, 并且记录下来, 然后再开始做; 要是根据我的原话定义的设计. (about 21:55 UTC on 2026-11-21, while the coordinator was about to move Resources and Acceptance into the activation Step; the coordinator answered with the design defined by these quotes, recorded as part 0 of `docs/design-status.md`, before resuming)
 379. > Stop hook? (about 02:35 UTC on 2026-11-22, after the coordinator answered the Stop hook's feedback on quote 377)
 380. > 讲解一下完整的故事? (about 02:40 UTC on 2026-11-22)
+381. > 性能测试了多少? 离能发表还差多少? 接下来的最大的收益是什么? (about 02:50 UTC on 2026-11-22)
 
 ## Standing directions derived only from the quotes above
 
