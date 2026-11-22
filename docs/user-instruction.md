@@ -461,6 +461,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 379. > Stop hook? (about 02:35 UTC on 2026-11-22, after the coordinator answered the Stop hook's feedback on quote 377)
 380. > 讲解一下完整的故事? (about 02:40 UTC on 2026-11-22)
 381. > 性能测试了多少? 离能发表还差多少? 接下来的最大的收益是什么? (about 02:50 UTC on 2026-11-22)
+382. > 确保所有数字都有, 重点是 flash 和 27b? 性能应该是比最好的框架更好, 要在最好的框架的算法和 ppolicy 基础上改? (about 03:15 UTC on 2026-11-22, after pasting the coordinator's ten-number table from its 03:10 report: number 1 and 9 never run, 0.6B 8,284 against vLLM 28,044 tok/s, 27B B1 14.3 against vLLM MTP 7.44 ms, Flash first token 8.36 s against Strata 186 ms)
 
 ## Standing directions derived only from the quotes above
 
