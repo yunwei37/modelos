@@ -458,6 +458,8 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 376. > 要确保几个要顶着硬件上限来做. (about 16:27 UTC on 2026-11-21, while the coordinator was moving Flash's VRAM bank copies into the activation; taken with quotes 356 and 358: the key scenes, Flash and the 27B, are designed and built against their hardware ceilings)
 377. > native 和 Graph 合成一条激活路径（激活变成一个 Step）； 小的重复合并（时钟、puts、MAX_CACHE_CHUNKS）； policy 全部走表（prompt_batch、lru、10 个 knob、Policy::Strata、GPU_SHARE）； 走 prefill 还是 window，由 owner 每个 Step 选； park 走 Move 加 Commit，tier 合到一处； 磁盘读路径合一； 诊断代码归位； 理顺依赖方向； 恢复页错误和访问计数器，并接进运行时； training.rs、cpu_layer.rs 接上. 去确保都做掉. 直接按照这个你自己做. (about 17:49 UTC on 2026-11-21, set as the session goal; the ten items are the coordinator's step list of `docs/design-status.md` part 10, and "去确保都做掉" makes each of them work to do now, including the ones that part had held for the verification run)
 378. > 你先立刻解释一下我们完整的设计, 并且记录下来, 然后再开始做; 要是根据我的原话定义的设计. (about 21:55 UTC on 2026-11-21, while the coordinator was about to move Resources and Acceptance into the activation Step; the coordinator answered with the design defined by these quotes, recorded as part 0 of `docs/design-status.md`, before resuming)
+379. > Stop hook? (about 02:35 UTC on 2026-11-22, after the coordinator answered the Stop hook's feedback on quote 377)
+380. > 讲解一下完整的故事? (about 02:40 UTC on 2026-11-22)
 
 ## Standing directions derived only from the quotes above
 
