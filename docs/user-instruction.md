@@ -750,3 +750,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 397. > todo 整理干净先去, 变成 200 行的易于阅读的. 原话记录别的地方. 接下来的完整 todo（按顺序） ... 去做. (about 09:15 UTC on 2026-11-22; between the first sentences and "去做" the operator pasted back the coordinator's 19-item list: step 1 the design's gaps in design-status parts 1 to 8, step 2 the algorithms in docs/algorithms.md, step 3 one verification run and then numbers 1 to 10 with receipts, step 4 optimization; it is docs/todo.md since this quote)
 398. > 旧的 todo 移动别的地方. (about 09:20 UTC on 2026-11-22, while the coordinator was rewriting docs/todo.md; the old notes went to docs/history/todo-to-2026-11-22.md)
 399. > 我们是不是得是通用的框架? 可以很方便运行时扩展? (about 11:40 UTC on 2026-11-22, while the coordinator was starting a Flash-specific composer for todo item 4)
+400. > 你能不能搜索一些有没有现成的别的 rust 写的引擎的一部分代码能 port 进来? 或者直接作为包引入? 尤其是纯粹计算的. 这些有些没必要自己写吧 (about 11:00 UTC on 2026-11-22)
