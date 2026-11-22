@@ -739,3 +739,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 - The cluster Codex login switches to yunwei356; once it works, every experiment Workspace may add one Codex lane on gpt-6.1-sol that keeps working, beside its omp lane (230).
 - The benchmark framework is one entry point with every paper experiment as a committed configuration and a regenerated table, to the standard of artifact review and a high-quality open-source project, so that reproduction is direct (232).
 - One omp lane leads the Workspace's lanes with tasks that last days: it steers the Codex lane or does the work itself, so the work goes on when the coordinator stops, and the cluster keeper runs both loops (336).
+389. > 当前设计与差距 九个部分里，本小时只有三处有新进展。 ... Policy 表 * 设计原句："Policies produce tables … they run on no token path"。 * 差距：PcieAuto 和自适应层的选择逻辑写在模型代码里，没有走策略钩子写表。为啥还没有进展? (about 08:40 UTC on 2026-11-22; everything before the last sentence pastes the coordinator's hourly report: the Request/Step/Op, Program and Policy table gaps)
+390. > 我和你说的优先级是什么 (right after quote 389)
