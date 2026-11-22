@@ -464,6 +464,7 @@ Source: ChatGPT conversation `6ae54f3c-725c-83ea-abde-b6462f1f8943`
 382. > 确保所有数字都有, 重点是 flash 和 27b? 性能应该是比最好的框架更好, 要在最好的框架的算法和 ppolicy 基础上改? (about 03:15 UTC on 2026-11-22, after pasting the coordinator's ten-number table from its 03:10 report: number 1 and 9 never run, 0.6B 8,284 against vLLM 28,044 tok/s, 27B B1 14.3 against vLLM MTP 7.44 ms, Flash first token 8.36 s against Strata 186 ms)
 383. > 0.6B 和 8B 不需要继续做了. 每一个模型只需要做一种配置和形状, 要跑真实的 agent 流量, 不允许只做普通的input 测试. (about 03:16 UTC on 2026-11-22, interrupting the coordinator's answer to quote 382)
 384. > 我们现在功能和代码混乱程度? (about 03:20 UTC on 2026-11-22)
+385. > 为啥一直正确性问题? 推理引擎很复杂吗? 没有吧? (about 03:27 UTC on 2026-11-22)
 
 ## Standing directions derived only from the quotes above
 
