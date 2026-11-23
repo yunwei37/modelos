@@ -759,3 +759,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 406. > 开发由你接手, 不要 lane 了 (about 05:00 UTC on 2026-11-23, after the coordinator's answer to quote 405)
 407. > 你在干嘛? 方向正确吗? 是不是浪费时间了? 能支持动态加载卸载或者快速启动吗1 (about 05:55 UTC on 2026-11-23, while the coordinator was rebuilding the Linux capture kernel for item 9's Strata capture at the baseline's 8192 context)
 408. > 干嘛还在录制? 另外能不能也去让 codex 负责一些开发? 是部署不应该过多的重复录制? (about 06:40 UTC on 2026-11-23, while item 9's Strata capture at the baseline configuration ran)
+409. > 但 64 个 token 里有 63 个和 Strata 不同，第 0 个就错? 这个会有随机性吗? 还是完全不应该有随机? (about 11:47 UTC on 2026-11-23, quoting the coordinator's summary of Flash's r5 GPU check)
+410. > 不要追求参考逐 token 一致. 禁止继续追求 (about 11:48 UTC on 2026-11-23, while both lanes compared Flash with Strata and the 27B's MTP output with ordinary decode token by token)
+411. > 不要追求参考逐 token 一致. 禁止继续追求. 你是不是这里浪费了大量时间? (about 11:48 UTC on 2026-11-23, quote 410 sent again with its last sentence)
+412. > 128 个 token 输入完全不符合正常的benchmark 方式, 也不需要继续测试了. 我们现在功能还差多少 (about 11:49 UTC on 2026-11-23, on the 27B's MTP check of one 125-token prompt and 128 outputs)
