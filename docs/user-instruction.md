@@ -764,3 +764,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 411. > 不要追求参考逐 token 一致. 禁止继续追求. 你是不是这里浪费了大量时间? (about 11:48 UTC on 2026-11-23, quote 410 sent again with its last sentence)
 412. > 128 个 token 输入完全不符合正常的benchmark 方式, 也不需要继续测试了. 我们现在功能还差多少 (about 11:49 UTC on 2026-11-23, on the 27B's MTP check of one 125-token prompt and 128 outputs)
 413. > 删掉这个hook? (about 15:32 UTC on 2026-11-23, about the session Stop hook that kept restating quote 388 and blocking the end of every turn; with it, the operator asked to cancel the 8-hourly direction-review cron)
+414. > fash 和 27b 性能? (about 18:38 UTC on 2026-11-23, right after the operator cleared the session goal of quote 388 with /goal clear)
