@@ -782,3 +782,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 429. > 我们的之前的 eval 方案冻结, 明确记住, 禁止修改. (about 07:53 UTC on 2026-11-24, right after quote 428; the plan is docs/osdi/experiments.md and plan.md section 5 as approved by quote 425)
 430. > 我们的数据和他的评测方案比起来到底需不需要改进? 回答我 (about 07:54 UTC on 2026-11-24, on RSInfer's evaluation)
 431. > 就用 AgentX（真实 Claude Code 轨迹). 用它替换 SWE-smith (about 07:57 UTC on 2026-11-24; the operator's decision on the frozen plan's W1, after quote 430)
+432. > 解释一下完整的进展? 为啥你没在干活? 还差多少? (about 19:05 UTC on 2026-11-24, after the coordinator's 18:32 hourly report)
+433. > 享场景还没有出过连贯文本。两处阻塞：Flash 输出全是"!"（codex 查），27B 的状态扩容被拒（q27 查）。 为啥还在等 codex, 你自己不做? (about 19:07 UTC on 2026-11-24; the operator quoted the report's line on the two blockers of the shared scene)
+434. > 我们最重点是什么 caSE? 主要还差啥数据完全没有? 你没有让 claude 去干活? (about 19:09 UTC on 2026-11-24)
+435. > 还有啥不影响的可以并行一起做? 越快越好? 你想想? (about 19:09 UTC on 2026-11-24, right after quote 434)
