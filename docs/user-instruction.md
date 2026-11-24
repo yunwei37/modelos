@@ -779,3 +779,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 426. > 能做就直接去做, 不要在这里等. 代码也可以驱邪 (about 07:35 UTC on 2026-11-24; the operator pasted the coordinator's table of open parts above it; "驱邪" read as "去写", go and write the code)
 427. > https://github.com/open-agent-infra/RSInfer 设计上面这个有没有能参考和借鉴的? (about 07:37 UTC on 2026-11-24)
 428. > 我只是问你? 我们的之前的 eval 方案不是冻结了吗 (about 07:53 UTC on 2026-11-24, after the coordinator wrote AgentX, RSInfer and its admission idea into docs/osdi/experiments.md and eval-gaps.md in answer to quote 427)
+429. > 我们的之前的 eval 方案冻结, 明确记住, 禁止修改. (about 07:53 UTC on 2026-11-24, right after quote 428; the plan is docs/osdi/experiments.md and plan.md section 5 as approved by quote 425)
