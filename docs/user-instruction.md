@@ -786,3 +786,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 433. > 享场景还没有出过连贯文本。两处阻塞：Flash 输出全是"!"（codex 查），27B 的状态扩容被拒（q27 查）。 为啥还在等 codex, 你自己不做? (about 19:07 UTC on 2026-11-24; the operator quoted the report's line on the two blockers of the shared scene)
 434. > 我们最重点是什么 caSE? 主要还差啥数据完全没有? 你没有让 claude 去干活? (about 19:09 UTC on 2026-11-24)
 435. > 还有啥不影响的可以并行一起做? 越快越好? 你想想? (about 19:09 UTC on 2026-11-24, right after quote 434)
+436. > 还有没有啥能并行更多的去做? 包括用你的 claude? 这一个小时可以用一些你的 claude subaghent 来处理, 不需要在意 token (about 23:13 UTC on 2026-11-24, while the coordinator's native KV share job was starting)
+437. > 到5点重置之前 (about 23:15 UTC on 2026-11-24, right after quote 436; 17:00 Pacific is 01:00 UTC on 2026-11-25, when the weekly usage window resets)
