@@ -767,3 +767,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 414. > fash 和 27b 性能? (about 18:38 UTC on 2026-11-23, right after the operator cleared the session goal of quote 388 with /goal clear)
 415. > 数字为啥还没有?? 说说看? 功能呢? (about 18:38 UTC on 2026-11-23, right after quote 414)
 416. > 谁在干活? 优先级是? 进度还差? (about 03:26 UTC on 2026-11-24)
+417. > 让 Flash 不靠捕获在 GPU 上跑通一次 这个倒不急. 别的还有啥? 我的意思是论文需要什么? (about 03:29 UTC on 2026-11-24, quoting the coordinator's first priority)
