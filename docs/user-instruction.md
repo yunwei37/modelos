@@ -772,3 +772,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 419. > q27 是什么 (about 03:37 UTC on 2026-11-24, after the coordinator's hourly report naming the lanes codex and q27)
 420. > 必须真实跑. 27b 也必须完整的长上下文 + draft MTP 之类的小模型 speculative. 性能测试怎么跑真实 agent 轨迹? 搜索一下通用的经典论文测量方案? (about 03:37 UTC on 2026-11-24; the operator pasted the coordinator's table of what the paper needs, rows "全局作用范围" to "底线", above these sentences)
 421. > 你可以给 codex 一部分任务, 剩下一部分任务你自己直接做??? 确保都做完 (about 03:37 UTC on 2026-11-24, right after the previous quote)
+422. > 干嘛问我? 以后你这种自己下载啊 (about 07:16 UTC on 2026-11-24, on the coordinator asking whether to download the TraceLab dataset)
