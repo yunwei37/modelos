@@ -790,3 +790,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 437. > 到5点重置之前 (about 23:15 UTC on 2026-11-24, right after quote 436; 17:00 Pacific is 01:00 UTC on 2026-11-25, when the weekly usage window resets)
 438. > 现在的 idea 和数据的完整的是什么, 详细说 (about 23:36 UTC on 2026-11-24, during the coordinator's hourly report)
 439. > 详细说, 没有任何项目背景也要能听懂 (about 23:40 UTC on 2026-11-24, right after quote 438, before the coordinator's answer)
+440. > 按照 OSDI 论文的组织形态来写 (about 23:42 UTC on 2026-11-24, right after quote 439; the form of the coordinator's answer to quote 438)
