@@ -775,3 +775,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 422. > 干嘛问我? 以后你这种自己下载啊 (about 07:16 UTC on 2026-11-24, on the coordinator asking whether to download the TraceLab dataset)
 423. > 业界怎么测真实 agent 轨迹 你要看 osdi/sosp 论文是怎么 eval 的? 我们的 RQ 和 eval plane 和他们的差距? (about 07:17 UTC on 2026-11-24, quoting the coordinator's heading on how the field measures real agent traces)
 424. > 你自己计划一下所有必须要的实验和系统设计, 和我解释 (about 07:23 UTC on 2026-11-24, after the coordinator's comparison with OSDI and SOSP evaluations)
+425. > 把这个实验写进去. 先确保符合设计, 能跑出所有数据, 然后在考虑优化; 现在先不做优化, 确保符合设计跑出所有数据, (about 07:29 UTC on 2026-11-24, on the coordinator's five evaluation questions in docs/osdi/experiments.md)
