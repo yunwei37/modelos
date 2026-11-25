@@ -795,3 +795,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 442. > 和什么系统比较? vllm / sglang (about 23:53 UTC on 2026-11-24, while the ModelOS pod was evicted by g485 DiskPressure; recorded once it was back at 00:01 UTC on 11-25)
 443. > lithos 等等? (about 23:54 UTC on 2026-11-24, right after quote 442)
 444. > lithos 等等是不是也要加进去对比? 包括 (about 23:58 UTC on 2026-11-24, right after quote 443)
+445. > * LithOS（SOSP'25，CMU 和 Meta）：没有找到公开代码，跑不了。它是装在 Linux 和 CUDA 下面的一层 GPU 调度，做 TPC 级调度、把 kernel 切小、按需分配硬件，解决多租户分 GPU 的问题。它离我们最近，但只能放在相关工作和设计对比里：我们是整个系统替换掉，它是在驱动旁边加一层。RQ3 已经借用了它的评测形式。
+>   * Aegaeon（SOSP'25，阿里）：同样没有公开代码。它按 token 粒度在模型之间切换，一张卡跑最多 7 个模型。RQ1"90% 达成率下的模型数"这个容量定义就是借它的，同样只能做论文里的对比。
+>   * XSched（OSDI'25，上海交大）：代码开源（github.com/XpuOS/xsched），在 Linux 上给 GPU 做可抢占调度，不用改应用。它正好对应 RQ3 的"延迟敏感模型和批处理模型同卡、优先级与抢占"这一项，比 MPS 和时间片强得多，是能真跑的对手。这些都确实要测试
+  (about 00:17 UTC on 2026-11-25; the operator quoted the coordinator's three bullets on LithOS, Aegaeon and XSched and added the last sentence, the operator's word under quote 429 to add these baselines to the frozen plan)
