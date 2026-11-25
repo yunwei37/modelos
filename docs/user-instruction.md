@@ -811,3 +811,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 >   (the operator pasted the coordinator's 05:35 design-gap table: 6 VRAM budget, 8 hardware mechanisms, 4c Flash native, 27B with Flash on one GPU)
 >   这些能不能你也去做?
   (about 06:20 UTC on 2026-11-25)
+453. > 都清掉
+  (about 10:05 UTC on 2026-11-25; above it the operator quoted the coordinator's three lines on g485's disk: the ModelOS volume's 675 GB removed snapshot that needs about 350 GB of temporary space to purge, the 30 GB of copies already removed, and /home/yunwei37/qwen-pp-runtime.Y7zMb9, 228 GB from 2026-09-15)
+454. > 然后你自己想办法推进; 要测试出数据, 并且确保架构都符合, 不要停下来 (about 10:06 UTC on 2026-11-25, right after quote 453; the home cluster was unreachable from about 10:04 to 10:55 UTC)
+455. > 现在好了, 你去继续做 (about 10:58 UTC on 2026-11-25, once the home cluster was back)
