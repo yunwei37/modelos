@@ -830,3 +830,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 462. > 全部都是你来做, 除了codex 正在做的 (about 14:38 UTC on 2026-11-25)
 463. > 你和 codex 都可以, 尽可能快的并行做掉
   (about 15:00 UTC on 2026-11-25; above it the operator quoted the coordinator's answer to quote 461: four design causes (physical memory ownership with no single ledger, one thing done by two paths, one object assumed one contiguous extent, cross-Instance interaction seen only on the GPU) and four fixes (a physical-memory ledger with overlap checks, KV backing over several extents, a host multi-Instance test with a simulated GPU, diagnostics in the production code). Both cluster Codex logins were at their limit, so the coordinator ran the fixes as parallel Claude subagents)
+464. > 旧的不合理的代码优先在测试之前合并起来 (about 15:02 UTC on 2026-11-25, right after quote 463)
