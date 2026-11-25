@@ -819,3 +819,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 457. > 1. 单独跑 Flash 的 Commit 跟踪（r13-boundary-r4）：R13 的输入，200 个输出，已经开始构建。它会打出每个窗口提交的递归状态位置，用来找第 167 个 token 处的状态回滚错误。
 >   2. R14f（27B 和 Flash 同卡）：Flash 跑完后自动起，验证 27B 唤醒时能一次分足状态、出连贯文本。用新名字是因为 r14e 在断网前起过，留下了半截目录。你有没有啥并行的开发任务可以做的
   (about 11:10 UTC on 2026-11-25; the operator quoted the coordinator's two queued GPU runs and asked the last sentence)
+458. > 都确保做掉, 并且测试出数据. 要确保我们完全符合设计, 代码质量比较好, 可以很方便的支持优化, 但不需实际出优化数据; 要想办法吧 eval 里面能跑的实验都跑完. 去做
+  (about 11:15 UTC on 2026-11-25; above it the operator quoted the coordinator's four parallel items: KV backing over several physical extents mapped into one contiguous GPU VA range, the demand-fault wiring on it (default off), the native weight Upload reading the VRAM share, and the motivation M4 microbenchmark script)
