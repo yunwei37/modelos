@@ -792,3 +792,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 439. > 详细说, 没有任何项目背景也要能听懂 (about 23:40 UTC on 2026-11-24, right after quote 438, before the coordinator's answer)
 440. > 按照 OSDI 论文的组织形态来写 (about 23:42 UTC on 2026-11-24, right after quote 439; the form of the coordinator's answer to quote 438)
 441. > eval 这边简单说一下, 现在的完整的情况 (about 23:55 UTC on 2026-11-24, after the coordinator relayed the eval data audit)
+442. > 和什么系统比较? vllm / sglang (about 23:53 UTC on 2026-11-24, while the ModelOS pod was evicted by g485 DiskPressure; recorded once it was back at 00:01 UTC on 11-25)
+443. > lithos 等等? (about 23:54 UTC on 2026-11-24, right after quote 442)
+444. > lithos 等等是不是也要加进去对比? 包括 (about 23:58 UTC on 2026-11-24, right after quote 443)
