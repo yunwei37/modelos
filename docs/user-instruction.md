@@ -799,3 +799,4 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 >   * Aegaeon（SOSP'25，阿里）：同样没有公开代码。它按 token 粒度在模型之间切换，一张卡跑最多 7 个模型。RQ1"90% 达成率下的模型数"这个容量定义就是借它的，同样只能做论文里的对比。
 >   * XSched（OSDI'25，上海交大）：代码开源（github.com/XpuOS/xsched），在 Linux 上给 GPU 做可抢占调度，不用改应用。它正好对应 RQ3 的"延迟敏感模型和批处理模型同卡、优先级与抢占"这一项，比 MPS 和时间片强得多，是能真跑的对手。这些都确实要测试
   (about 00:17 UTC on 2026-11-25; the operator quoted the coordinator's three bullets on LithOS, Aegaeon and XSched and added the last sentence, the operator's word under quote 429 to add these baselines to the frozen plan)
+446. > 另外, 是不是你需要考虑 motivation 的实验 (about 00:21 UTC on 2026-11-25, right after quote 445)
