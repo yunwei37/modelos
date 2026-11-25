@@ -815,3 +815,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (about 10:05 UTC on 2026-11-25; above it the operator quoted the coordinator's three lines on g485's disk: the ModelOS volume's 675 GB removed snapshot that needs about 350 GB of temporary space to purge, the 30 GB of copies already removed, and /home/yunwei37/qwen-pp-runtime.Y7zMb9, 228 GB from 2026-09-15)
 454. > 然后你自己想办法推进; 要测试出数据, 并且确保架构都符合, 不要停下来 (about 10:06 UTC on 2026-11-25, right after quote 453; the home cluster was unreachable from about 10:04 to 10:55 UTC)
 455. > 现在好了, 你去继续做 (about 10:58 UTC on 2026-11-25, once the home cluster was back)
+456. > 那个 675 GB 的快照没动 为啥? (about 11:08 UTC on 2026-11-25, on the coordinator's report that the removed snapshot was left)
+457. > 1. 单独跑 Flash 的 Commit 跟踪（r13-boundary-r4）：R13 的输入，200 个输出，已经开始构建。它会打出每个窗口提交的递归状态位置，用来找第 167 个 token 处的状态回滚错误。
+>   2. R14f（27B 和 Flash 同卡）：Flash 跑完后自动起，验证 27B 唤醒时能一次分足状态、出连贯文本。用新名字是因为 r14e 在断网前起过，留下了半截目录。你有没有啥并行的开发任务可以做的
+  (about 11:10 UTC on 2026-11-25; the operator quoted the coordinator's two queued GPU runs and asked the last sentence)
