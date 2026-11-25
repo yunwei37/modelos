@@ -801,3 +801,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (about 00:17 UTC on 2026-11-25; the operator quoted the coordinator's three bullets on LithOS, Aegaeon and XSched and added the last sentence, the operator's word under quote 429 to add these baselines to the frozen plan)
 446. > 另外, 是不是你需要考虑 motivation 的实验 (about 00:21 UTC on 2026-11-25, right after quote 445)
 447. > motivation 写进 experiments.md 要写. (about 00:22 UTC on 2026-11-25; the operator's word under quote 429 to add the motivation experiments M1 to M4 the coordinator listed in answer to quote 446)
+448. > 代码开发的直接派你的 claude subagent 做, 尽可能 20min 把这些做掉.
+>   并行几个
+  (about 00:40 UTC on 2026-11-25; above it the operator pasted the four rows of the coordinator's 00:35 design-gap table: 6 VRAM budget, 8 hardware mechanisms, 4c Flash native, 27B full context)
