@@ -822,3 +822,9 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 458. > 都确保做掉, 并且测试出数据. 要确保我们完全符合设计, 代码质量比较好, 可以很方便的支持优化, 但不需实际出优化数据; 要想办法吧 eval 里面能跑的实验都跑完. 去做
   (about 11:15 UTC on 2026-11-25; above it the operator quoted the coordinator's four parallel items: KV backing over several physical extents mapped into one contiguous GPU VA range, the demand-fault wiring on it (default off), the native weight Upload reading the VRAM share, and the motivation M4 microbenchmark script)
 459. > 你来, 不要等 (about 11:17 UTC on 2026-11-25, right after quote 458; e2880dc5c named it but recorded only 458)
+460. > 干嘛不是你在工作?
+>   (the operator pasted rows 6 and 8 of the coordinator's 14:32 table: KV backing still one contiguous extent, the native weight Upload not reading the share; faults not wired, free_copy unread, preemption not on the GPU)
+>   不能并行做吗
+  (about 14:35 UTC on 2026-11-25)
+461. > 有没有设计不太好的地方导致一直 bug (about 14:37 UTC on 2026-11-25)
+462. > 全部都是你来做, 除了codex 正在做的 (about 14:38 UTC on 2026-11-25)
