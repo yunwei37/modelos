@@ -831,3 +831,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 463. > 你和 codex 都可以, 尽可能快的并行做掉
   (about 15:00 UTC on 2026-11-25; above it the operator quoted the coordinator's answer to quote 461: four design causes (physical memory ownership with no single ledger, one thing done by two paths, one object assumed one contiguous extent, cross-Instance interaction seen only on the GPU) and four fixes (a physical-memory ledger with overlap checks, KV backing over several extents, a host multi-Instance test with a simulated GPU, diagnostics in the production code). Both cluster Codex logins were at their limit, so the coordinator ran the fixes as parallel Claude subagents)
 464. > 旧的不合理的代码优先在测试之前合并起来 (about 15:02 UTC on 2026-11-25, right after quote 463)
+465. > 所有3个实验都不允许 claude 的 lane, 需要的话你自己前台做
+  (said in the eBPFOS session at about 03:25 UTC on 2026-11-26 and relayed to the ModelOS coordinator by that session; recorded there as eBPFOS docs/user-instruction.md 146a591cf9. No Claude lane and no Claude subagent doing lane work; the coordinator does such work itself in its own foreground session)
+466. > 你自己做? 干嘛claude subagent?
+  (about 04:05 UTC on 2026-11-26, after the coordinator had started a Claude subagent for KV extents across VRAM and RAM; the coordinator stopped it and does that work itself)
