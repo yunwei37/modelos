@@ -835,3 +835,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (said in the eBPFOS session at about 03:25 UTC on 2026-11-26 and relayed to the ModelOS coordinator by that session; recorded there as eBPFOS docs/user-instruction.md 146a591cf9. No Claude lane and no Claude subagent doing lane work; the coordinator does such work itself in its own foreground session)
 466. > 你自己做? 干嘛claude subagent?
   (about 04:05 UTC on 2026-11-26, after the coordinator had started a Claude subagent for KV extents across VRAM and RAM; the coordinator stopped it and does that work itself)
+467. > 你在干嘛
+  (about 18:53 UTC on 2026-11-27, while the coordinator traced a parked Instance's RAM eviction stuck behind a cancelled prefix save waiting for the shared copy engine, with the drain fix and an eviction-stage receipt in their host runs and the rq1y sweep running)
