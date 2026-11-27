@@ -837,3 +837,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (about 04:05 UTC on 2026-11-26, after the coordinator had started a Claude subagent for KV extents across VRAM and RAM; the coordinator stopped it and does that work itself)
 467. > 你在干嘛
   (about 18:53 UTC on 2026-11-27, while the coordinator traced a parked Instance's RAM eviction stuck behind a cancelled prefix save waiting for the shared copy engine, with the drain fix and an eviction-stage receipt in their host runs and the rq1y sweep running)
+468. > 功能都符合吗? 性能有回归吗? 我们的 killer case 是啥? killer case 要不要高优? 广度优先做不是深度优先?
+  (about 18:59 UTC on 2026-11-27, after the eviction-stage receipt landed (5582d3b9e), while the coordinator worked down the RQ1 count-6/8/12 eviction stall one receipt at a time)
