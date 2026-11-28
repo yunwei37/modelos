@@ -861,3 +861,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (about 14:51 UTC on 2026-11-28, after the coordinator's 14:32 hourly report)
 481. > 忽略这个吧...
   (right after quote 480, before anything was switched or started: quote 480 is withdrawn)
+482. > 干嘛排队? 修复的话直接新启动新的临时 codex 去干活, 以后记住
+  (about 15:31 UTC on 2026-11-28, about the coordinator queueing its keep-weights fix behind the running GPU scene)
