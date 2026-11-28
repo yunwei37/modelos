@@ -854,3 +854,6 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 476. > 你还是用我的机器上的 codex 和 omp 继续做 (about 06:00 UTC on 2026-11-28, right after quote 475)
 477. > boot 要在 workspace 跑
   (about 06:08 UTC on 2026-11-28, after the coordinator started the omp lane `boot` (boot and wake floors) on the operator's Windows machine)
+478. > QEMU 改成按需分配内存? 你看看? 唤醒 100ms?
+  (about 06:10 UTC on 2026-11-28; about the coordinator's answer to quote 475: 3.99 s of the 8.81 s cold start is QEMU preallocating 32 GiB of guest RAM, and a wake's floor is the bytes it moves over PCIe)
+479. > 不要留在显存 (about 06:10 UTC on 2026-11-28, right after quote 478, about keeping a parked model's weights in VRAM to make a wake fast)
