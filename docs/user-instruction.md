@@ -852,3 +852,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 475. > 从 QEMU 启动到第一个 token）：ModelOS 8.81 s 不是可以压到 1s 以内? ModelOS 在 RQ1 负载下唤醒的中位数是 1.51 s 这个也可以 0.1ms?
   (about 05:58 UTC on 2026-11-28; the operator quoted two lines of the coordinator's answer to quote 474)
 476. > 你还是用我的机器上的 codex 和 omp 继续做 (about 06:00 UTC on 2026-11-28, right after quote 475)
+477. > boot 要在 workspace 跑
+  (about 06:08 UTC on 2026-11-28, after the coordinator started the omp lane `boot` (boot and wake floors) on the operator's Windows machine)
