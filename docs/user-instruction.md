@@ -841,3 +841,8 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (about 18:59 UTC on 2026-11-27, after the eviction-stage receipt landed (5582d3b9e), while the coordinator worked down the RQ1 count-6/8/12 eviction stall one receipt at a time)
 469. > 要做的实验做咋样了, 数据呢? 每个模型是手写代码，没有通用 composer（item 4）这个不是复用现有的库? 硬件机制（7）用了啥
   (about 03:17 UTC on 2026-11-28; the operator quoted two gap lines of the coordinator's hourly report, item 4 and the hardware mechanisms of item 7, while the AgentX 27B floor run held the GPU)
+470. > 所有实验都必须 27b 和 flash offload 都有, 也要有长上下文
+  (about 03:35 UTC on 2026-11-28, after the coordinator's 03:32 hourly report; a decision on the evaluation plan)
+471. > 但每个模型的架构图和 kernel 词表还是手写的 Rust，比如 Flash 的 models/src/flash/arch.rs 2055 行、vocabulary.rs 2522 行。搜索搜索有么有现成的库
+  (about 03:37 UTC on 2026-11-28; the first sentence quotes the coordinator's answer to quote 469)
+472. > 模型结构相关的多搜索一些 (about 03:44 UTC on 2026-11-28, right after quote 471)
