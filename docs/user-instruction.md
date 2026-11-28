@@ -839,3 +839,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (about 18:53 UTC on 2026-11-27, while the coordinator traced a parked Instance's RAM eviction stuck behind a cancelled prefix save waiting for the shared copy engine, with the drain fix and an eviction-stage receipt in their host runs and the rq1y sweep running)
 468. > 功能都符合吗? 性能有回归吗? 我们的 killer case 是啥? killer case 要不要高优? 广度优先做不是深度优先?
   (about 18:59 UTC on 2026-11-27, after the eviction-stage receipt landed (5582d3b9e), while the coordinator worked down the RQ1 count-6/8/12 eviction stall one receipt at a time)
+469. > 要做的实验做咋样了, 数据呢? 每个模型是手写代码，没有通用 composer（item 4）这个不是复用现有的库? 硬件机制（7）用了啥
+  (about 03:17 UTC on 2026-11-28; the operator quoted two gap lines of the coordinator's hourly report, item 4 and the hardware mechanisms of item 7, while the AgentX 27B floor run held the GPU)
