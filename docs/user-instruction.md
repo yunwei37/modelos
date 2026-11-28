@@ -849,3 +849,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 473. > 占 GPU 8 个多小时的 AgentX 27B 复测是不是不要跑全集? 可以抽样啊, 每个性能测试实验不能超过 20min
   (about 05:43 UTC on 2026-11-28; the first words quote the coordinator's 05:32 hourly report, after it stopped the AgentX 27B floor rerun at 05:25)
 474. > 现在性能和对手比较怎样? (about 05:47 UTC on 2026-11-28, right after quote 473)
+475. > 从 QEMU 启动到第一个 token）：ModelOS 8.81 s 不是可以压到 1s 以内? ModelOS 在 RQ1 负载下唤醒的中位数是 1.51 s 这个也可以 0.1ms?
+  (about 05:58 UTC on 2026-11-28; the operator quoted two lines of the coordinator's answer to quote 474)
