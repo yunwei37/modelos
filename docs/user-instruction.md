@@ -846,3 +846,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 471. > 但每个模型的架构图和 kernel 词表还是手写的 Rust，比如 Flash 的 models/src/flash/arch.rs 2055 行、vocabulary.rs 2522 行。搜索搜索有么有现成的库
   (about 03:37 UTC on 2026-11-28; the first sentence quotes the coordinator's answer to quote 469)
 472. > 模型结构相关的多搜索一些 (about 03:44 UTC on 2026-11-28, right after quote 471)
+473. > 占 GPU 8 个多小时的 AgentX 27B 复测是不是不要跑全集? 可以抽样啊, 每个性能测试实验不能超过 20min
+  (about 05:43 UTC on 2026-11-28; the first words quote the coordinator's 05:32 hourly report, after it stopped the AgentX 27B floor rerun at 05:25)
