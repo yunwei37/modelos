@@ -863,3 +863,5 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
   (right after quote 480, before anything was switched or started: quote 480 is withdrawn)
 482. > 干嘛排队? 修复的话直接新启动新的临时 codex 去干活, 以后记住
   (about 15:31 UTC on 2026-11-28, about the coordinator queueing its keep-weights fix behind the running GPU scene)
+483. > 输出最多 128 token，不估算整段会话? 5 个太少了吧?
+  (about 15:55 UTC on 2026-11-28, about the AgentX 27B sample: five independent requests, seeded, output at most 128 tokens)
