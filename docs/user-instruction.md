@@ -857,3 +857,7 @@ These are the operator's own lines of thought from quotes 53 to 87, not the coor
 478. > QEMU 改成按需分配内存? 你看看? 唤醒 100ms?
   (about 06:10 UTC on 2026-11-28; about the coordinator's answer to quote 475: 3.99 s of the 8.81 s cold start is QEMU preallocating 32 GiB of guest RAM, and a wake's floor is the bytes it moves over PCIe)
 479. > 不要留在显存 (about 06:10 UTC on 2026-11-28, right after quote 478, about keeping a parked model's weights in VRAM to make a wake fast)
+480. > 你还是让 codex 去干活, 立刻马上用 yusen356 的号, 可以并发 3-4 个 lane
+  (about 14:51 UTC on 2026-11-28, after the coordinator's 14:32 hourly report)
+481. > 忽略这个吧...
+  (right after quote 480, before anything was switched or started: quote 480 is withdrawn)
