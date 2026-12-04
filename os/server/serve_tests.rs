@@ -919,13 +919,6 @@ fn the_harness_routes_answer_without_a_model() {
         control_body("GET /server_info HTTP/1.1"),
         "{\"internal_states\":[]}"
     );
-    for line in [
-        "POST /modelos_profile/reset HTTP/1.1",
-        "POST /modelos_profile/kernels HTTP/1.1",
-        "POST /modelos_gpu_path/native HTTP/1.1",
-    ] {
-        assert_eq!(control_body(line), "{}");
-    }
 }
 
 /// The whole reply a client reads for `request`, sent through the NIC and

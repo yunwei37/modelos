@@ -78,7 +78,7 @@ print(json.dumps(dict(calls=out,names=names,entries=len(NATIVE_MMVQ_KERNELS),var
             continue;
         } else if name.contains(crate::flash::runtime::tests::kernel_name(INTERLEAVE_KEY)) {
             let i = unsafe { modelos_core::image::record::<Interleave>(&padded, 0) }.unwrap();
-            let original = Interleave::new(i.input, i.block_major, i.blocks * 32, rows).unwrap();
+            let original = Interleave::new(i.input, i.block_major, i.blocks * 32, rows);
             assert_eq!(
                 (i.position_major, i.scales, i.columns_padded),
                 (
@@ -109,14 +109,14 @@ print(json.dumps(dict(calls=out,names=names,entries=len(NATIVE_MMVQ_KERNELS),var
             // by the IL kernel after the interleave has completed.
             let interleave = if il && rows > 1 {
                 {
-                    let shape = Interleave::new(0, 0, inputs, rows).unwrap();
+                    let shape = Interleave::new(0, 0, inputs, rows);
                     let base = ptr(8)
                         - if call["kind"] == 23 {
                             shape.position_major
                         } else {
                             0
                         };
-                    Some(Interleave::new(0, base, inputs, rows).unwrap())
+                    Some(Interleave::new(0, base, inputs, rows))
                 }
             } else {
                 None

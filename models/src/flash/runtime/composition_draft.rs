@@ -95,7 +95,7 @@ impl<'a> Composition<'a> {
         let destinations = *self.host_pointer(HostBuffer::MtpDestinations)
             .cast::<[u64; 2]>().add((capacity - 64) as usize);
         let cpu = self.host_pointer(HostBuffer::MtpBatch);
-        let row_bytes = bytes(&[u64::from(g.n), u64::from(g.hc), 4]);
+        let row_bytes = u64::from(g.n) * u64::from(g.hc) * 4;
         let bounds_offset = core::mem::size_of::<super::super::PromptBody<'_>>() as u64;
         Ok(Some(DraftRound {
             arena: region,

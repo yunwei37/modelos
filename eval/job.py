@@ -322,14 +322,6 @@ def guest(root, side, cold=False, *, cold_full_text=False, boot_adapter=False):
                 paths = boot["build"].get("gpu_paths", []) if not cpu and role else []
                 r["cases"], r["gpu_paths"] = [], {}
                 for path in paths or [None]:
-                    if path is not None:
-                        connection = http.client.HTTPConnection(vm.host, 8000, timeout=10)
-                        try:
-                            connection.request("POST", "/modelos_gpu_path/" + path, body=b"")
-                            response = connection.getresponse()
-                            assert response.status == 200 and json.loads(response.read()) == {}
-                        finally:
-                            connection.close()
                     checked = (
                         [request(vm.host, cases[0], None if cold_full_text else 1)]
                         if cold

@@ -86,10 +86,7 @@ impl PreparationLayout {
             return Ok(0);
         }
         let words = crate::gpu::dma::batch_words(copies).map_err(|_| Error::Capacity)?;
-        words.checked_add(1)
-            .and_then(|words| words.checked_mul(core::mem::size_of::<u32>()))
-            .and_then(|bytes| u64::try_from(bytes).ok())
-            .ok_or(Error::Capacity)
+        Ok(((words + 1) * core::mem::size_of::<u32>()) as u64)
     }
 }
 /// A resident cache filled from the weight source disk. `blob` is the largest

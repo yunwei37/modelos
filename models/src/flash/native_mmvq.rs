@@ -41,7 +41,7 @@ impl Interleave {
 }
 impl Interleave {
     /// Original q8_1_il_parts: two int32 planes, then FP32 block scales.
-    pub fn new(input: u64, output: u64, inputs: u32, columns: u32) -> Result<Self> {
+    pub fn new(input: u64, output: u64, inputs: u32, columns: u32) -> Self {
         let cp = match columns {
             2 => 2,
             3 | 4 => 4,
@@ -49,15 +49,15 @@ impl Interleave {
         };
         let blocks = inputs / 32;
         let plane = u64::from(blocks) * u64::from(cp) * 8 * 4;
-        Ok(Self {
+        Self {
             input,
             block_major: output,
-            position_major: output.checked_add(plane).ok_or(Error::Bounds)?,
-            scales: output.checked_add(plane * 2).ok_or(Error::Bounds)?,
+            position_major: output + plane,
+            scales: output + plane * 2,
             blocks,
             elements: blocks * 8 * columns,
             columns_padded: cp,
-        })
+        }
     }
     pub fn bytes(&self) -> u64 {
         u64::from(self.blocks) * u64::from(self.columns_padded) * 68
@@ -140,7 +140,7 @@ impl Model<'_> {
 
         let interleave = if selection.layout >= 2 && p.rows > 1 {
             let r = p.interleaved.ok_or(Error::Missing)?;
-            let i = Interleave::new(input.address(), r.address(), w.ne0, p.rows)?;
+            let i = Interleave::new(input.address(), r.address(), w.ne0, p.rows);
 
             Some(i)
         } else {

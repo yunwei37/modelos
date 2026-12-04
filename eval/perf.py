@@ -668,7 +668,6 @@ def scene(job, inputs, cfg):
                 # The reply is the policy and the placement table the Instance
                 # now holds, which is what the results line records.
                 save(job/'policy.json', selection)
-            control('POST', '/modelos_profile/reset')
             profile_start = control('GET', '/modelos/control/stats')
             save(job/'profile-start.json', profile_start)
             try:

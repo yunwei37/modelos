@@ -80,13 +80,6 @@ The unified test suites use `eval/guest.py`; every GPU guest holds
 suites print `/workspaces/modelos/jobs/NAME/done.json`, the success/failure
 marker. Use `--wait` for foreground CPU CI. Raw per-run logs stay outside Git.
 
-The owner chooses a qualified captured program for each Step and uses native
-launches otherwise. For paired tests, `POST /modelos_gpu_path/auto`,
-`/modelos_gpu_path/captured` or `/modelos_gpu_path/native` selects that policy at
-a completion fence. The GPU suite checks both forced paths with the same gates;
-perf rows identify `gpu_path` for both paths when using this build. Captured
-forcing rejects shapes without a qualified program.
-
 The unified suites and CI use the [test plan](test-plan.md): hosted unit checks,
 local CPU validation after each push, and explicit manifests for GPU capabilities
 or perf. CPU inputs still require the prepared Workspace; no self-hosted runner

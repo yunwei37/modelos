@@ -78,9 +78,6 @@ pub struct CompositionLayout<'a> {
     pub(crate) input_host: Span,
     input_device: Span,
 }
-fn bytes(parts: &[u64]) -> u64 {
-    parts.iter().product()
-}
 impl<'a> CompositionLayout<'a> {
     pub fn new(model: &Model<'a>, graph: &Graph<'_>, units: u32, bank: usize) -> Result<Self> {
         let g = model.prompt().weights().geometry();
@@ -104,18 +101,13 @@ impl<'a> CompositionLayout<'a> {
         let mut fixup = 0;
         for i in 0..model.prompt().mmq_rows() {
             let k = model.prompt().mmq(i).map_err(|_| Error::Invalid)?;
-            fixup = fixup.max(bytes(&[
-                u64::from(units),
-                u64::from(k.i),
-                u64::from(k.j),
-                4,
-            ]));
+            fixup = fixup.max(u64::from(units) * u64::from(k.i) * u64::from(k.j) * 4);
         }
         // The packed Live plan has two (32*cap + 8*staging + 32) byte halves.
         let plan_bytes = model.live().roles.plan.bytes.max(64 * u64::from(model.live().plan.cap)
             + 16 * u64::from(model.live().plan.staging_cap) + 128);
-        let mut stream_bytes = bytes(&[blob, super::super::walk::prompt::GROUP as u64]).max(
-            (bytes(&[u64::from(rows), u64::from(g.top_k), u64::from(g.n), 4]) + plan_bytes).div_ceil(2).next_multiple_of(256));
+        let mut stream_bytes = (blob * super::super::walk::prompt::GROUP as u64).max(
+            (u64::from(rows) * u64::from(g.top_k) * u64::from(g.n) * 4 + plan_bytes).div_ceil(2).next_multiple_of(256));
         let mut draft_capacity = 0;
         if let Some(options) = model.prompt().weights().draft_options() {
             let facts = arch::draft_facts(model, 64, units)?;
@@ -157,8 +149,8 @@ impl<'a> CompositionLayout<'a> {
             pairs * 8,
             (pairs + 1) * 4,
             4,
-            bytes(&[row, u64::from(g.n), 4]),
-            bytes(&[pairs, u64::from(g.n), 4]),
+            row * u64::from(g.n) * 4,
+            pairs * u64::from(g.n) * 4,
             pairs * 4,
             u64::from(g.experts) * 4,
             (u64::from(g.experts) + 1) * 4,
@@ -166,8 +158,7 @@ impl<'a> CompositionLayout<'a> {
             // Code retains one reference per entry, plus three imports,
             // even when entries share an ELF module. Pool aliases may first
             // appear after an earlier prompt chunk has already completed.
-            bytes(&[
-                (model.image().program_aliases() as usize
+            (model.image().program_aliases() as usize
                     + model.image().tensors.maps() as usize
                     + model.image().controls().maps() as usize
                     + model.prompt().kernels() as usize + 3
@@ -177,16 +168,10 @@ impl<'a> CompositionLayout<'a> {
                     + modelos_core::model::activation::ACCEPTANCE_MAPS
                     + 2 // C7 preparation RAM and descriptor VRAM backings
                     + modelos_core::model::MAX_CACHE_CHUNKS
-                    + modelos_core::memory::tier::POOL_CHUNKS) as u64,
-                core::mem::size_of::<&Mapping>() as u64,
-            ]),
+                    + modelos_core::memory::tier::POOL_CHUNKS) as u64 * core::mem::size_of::<&Mapping>() as u64,
             (u64::from(g.layers) + 2) * 4,
-            bytes(&[u64::from(g.layers), u64::from(g.experts), 4]),
-            bytes(&[
-                state_rows,
-                u64::from(model.live().slots.count),
-                core::mem::size_of::<modelos_core::memory::access::StateCounter>() as u64,
-            ]),
+            u64::from(g.layers) * u64::from(g.experts) * 4,
+            state_rows * u64::from(model.live().slots.count) * core::mem::size_of::<modelos_core::memory::access::StateCounter>() as u64,
             core::mem::size_of::<super::PromptBody<'_>>() as u64
                 + u64::from(rows.div_ceil(64)) * 16,
             copy_bytes,

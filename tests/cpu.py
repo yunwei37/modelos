@@ -178,14 +178,6 @@ def gpu_management(host, cases, request, paths=()):
         ready = wait_state(host, "ready")
         checked = {}
         for path in paths or [None]:
-            if path is not None:
-                import urllib.request
-
-                command = urllib.request.Request(
-                    f"http://{host}:8000/modelos_gpu_path/{path}", data=b"", method="POST"
-                )
-                with urllib.request.urlopen(command, timeout=10) as reply:
-                    json.load(reply)
             rows = [request(host, case) for case in cases]
             exact_after_reload.extend(rows)
             checked[path or "default"] = rows

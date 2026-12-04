@@ -262,7 +262,7 @@ impl super::Model<'_> {
     ) -> Result<()> {
         let gamma = self.prompt().weights().tensor(p.layer, 21).map_err(|_| Error::Invalid)?.data;
         let g = self.prompt().weights().geometry();
-        let vectors = p.rows.checked_mul(g.heads).ok_or(Error::Bounds)?;
+        let vectors = p.rows * g.heads;
         let n = u64::from(vectors) * u64::from(g.head_dim) * 4;
         let qg = p.query_gate.head(n * 2);
         let positions = p.positions.head(u64::from(vectors) * 4);

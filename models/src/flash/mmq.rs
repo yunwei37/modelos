@@ -3,7 +3,6 @@
 //! No GPU implementation, placement policy, allocator, upload or host wait.
 use modelos_core::gpu::program::Recipe;
 use super::{
-    product,
     program::Command,
     Model, PromptMmq,
 };
@@ -93,12 +92,7 @@ impl<'image> Model<'image> {
             fixup = all % grid[0] != 0;
         }
         let fixup_bytes = if fixup {
-            product(&[
-                u64::from(grid[0]),
-                u64::from(entry.i),
-                u64::from(entry.j),
-                4,
-            ])?
+            u64::from(grid[0]) * u64::from(entry.i) * u64::from(entry.j) * 4
         } else {
             0
         };
@@ -122,11 +116,7 @@ impl<'image> Model<'image> {
             .map(|i| weights.block(i))
             .find(|b| b.kind == p.kind)
             .ok_or(gpu::Error::Unsupported)?;
-        let bytes = product(&[
-            u64::from(p.depth / block.elements),
-            u64::from(block.bytes),
-            u64::from(p.columns),
-        ])?;
+        let bytes = u64::from(p.depth / block.elements) * u64::from(block.bytes) * u64::from(p.columns);
         let plan = self.select_mmq_shape(p.kind, p.columns, p.rows, p.units)?;
         // Original SM120 Q8_0 configs fall through Blackwell to Ampere's
         // K_vram=MMQ_ITER_K=256. overread_bytes therefore needs only the
@@ -144,7 +134,7 @@ impl<'image> Model<'image> {
         let xq = p.buffers.quantized.head(q8_bytes(p.rows, p.depth)?);
         let bounds = p.buffers.bounds.head(8);
         let ids = p.buffers.identity.head(u64::from(p.rows) * 4);
-        let output_bytes = product(&[u64::from(p.rows), u64::from(p.columns), 4])?;
+        let output_bytes = u64::from(p.rows) * u64::from(p.columns) * 4;
         let out = p.buffers.output.head(output_bytes);
         let fixup = if plan.fixup {
             Some(

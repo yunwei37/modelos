@@ -79,9 +79,6 @@ pub enum Route {
     LoadOperation(u64),
     /// `GET /modelos_stats`.
     Stats,
-    /// `POST /modelos_profile/{reset,kernels}` and `POST /modelos_gpu_path/<mode>`:
-    /// the harness posts them and reads `{}`.
-    Ack,
     /// `POST /modelos/control/policy/<instance>/<name>`: select the policy this Instance runs,
     /// answering the name and the placement table it now holds.
     /// Original Image Programs for one forward/backward/optimizer update.
@@ -171,7 +168,6 @@ fn route_of(method: &str, path: &str) -> Option<Route> {
     let Some(control) = path.strip_prefix("/modelos/control/") else {
         return Some(match (method, path) {
             ("POST", "/generate") => Route::Generate(0),
-            ("POST", "/modelos_profile/reset" | "/modelos_profile/kernels") => Route::Ack,
             ("POST", "/flush_cache") => Route::FlushCache,
             ("GET", "/modelos_stats") => Route::Stats,
             ("GET", "/server_info") => Route::ServerInfo,
@@ -179,10 +175,7 @@ fn route_of(method: &str, path: &str) -> Option<Route> {
                 if let Some(id) = path.strip_prefix("/generate/") {
                     return Some(Route::Generate(ordinal(id.as_bytes())?));
                 }
-                match path.strip_prefix("/modelos_gpu_path/") {
-                    Some("auto" | "captured" | "native") => Route::Ack,
-                    _ => Route::Unknown,
-                }
+                Route::Unknown
             }
             _ => Route::Unknown,
         });

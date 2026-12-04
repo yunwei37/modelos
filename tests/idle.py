@@ -1,7 +1,6 @@
 """Host-side idle and first-token measurements in the existing VM suites."""
 
 import json
-import http.client
 import os
 from pathlib import Path
 import statistics
@@ -27,18 +26,8 @@ def measure(vm, root, cases, request, ticks, *, spin, cpu, paths=()):
     }
     result["host_clock_ticks_per_s"] = hz = os.sysconf("SC_CLK_TCK")
 
-    def select(path):
-        conn = http.client.HTTPConnection(vm.host, 8000, timeout=10)
-        try:
-            conn.request("POST", "/modelos_gpu_path/" + path, body=b"")
-            reply = conn.getresponse()
-            assert reply.status == 200 and json.loads(reply.read()) == {}
-        finally:
-            conn.close()
-
     try:
         if not cpu:
-            select("auto")
             result["first_token_path"] = "auto"
             with vm.client_affinity():
                 request(vm.host, cases[0])
@@ -78,7 +67,6 @@ def measure(vm, root, cases, request, ticks, *, spin, cpu, paths=()):
                 assert "ROLE_IDLE_RETAINED_WAKE_PASS" in log
         else:
             for selected in paths or ["auto"]:
-                select(selected)
                 for batch in (1, 64):
                     case = next(
                         c

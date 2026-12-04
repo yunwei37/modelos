@@ -76,13 +76,13 @@ impl Slice<'_, '_, '_> {
             "native_head_mix" => self.model.ordinary_calls(registry, op, 0, rows,
                 &o.iter().map(|v| v.value).collect::<Vec<_>>(), self.maps, &mut sink),
             "native_interleave" if rows == 1 => Ok(()),
-            "native_interleave" => native_mmvq::Interleave::new(
-                range(0).address(), range(1).address(),
-                o[2].value as u32, rows,
-            )
-            .and_then(|i| {
+            "native_interleave" => {
+                let i = native_mmvq::Interleave::new(
+                    range(0).address(), range(1).address(),
+                    o[2].value as u32, rows,
+                );
                 sink(Command::Kernel { role: (role(native_mmvq::INTERLEAVE_KEY), None, &[], &[]), parameters: (i.parameters()).bytes(), grid: [i.elements.div_ceil(256), 1, 1], block: [256, 1, 1], shared: 0 })
-            }),
+            },
             "native_mmvq" => {
                 assert_eq!(o[4].value, 1, "head uses the typed global matrix");
                 self.model.native_mmvq_calls(registry,

@@ -130,9 +130,9 @@ pub mod draft_buffer {
 /// vary with the retained batch, while geometry comes from the same Image.
 pub fn draft_facts(model: &Model<'_>, capacity: u32, units: u32) -> Result<[[u8; 4]; 9]> {
     let g = model.prompt().weights().geometry();
-    let wide = g.n.checked_mul(g.hc).ok_or(Error::Capacity)?;
-    let kv = g.kv_heads.checked_mul(g.head_dim).ok_or(Error::Capacity)?;
-    let streams = capacity.checked_mul(g.hc).ok_or(Error::Capacity)?;
+    let wide = g.n * g.hc;
+    let kv = g.kv_heads * g.head_dim;
+    let streams = capacity * g.hc;
     let quantized = super::mmq::q8_bytes(streams, g.n).map_err(|_| Error::Capacity)?;
     Ok([capacity, g.n, g.hc, wide, g.lr, kv,
         u32::try_from(quantized).map_err(|_| Error::Capacity)?, streams, units].map(u32::to_le_bytes))

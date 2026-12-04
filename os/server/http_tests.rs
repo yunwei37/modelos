@@ -186,14 +186,6 @@ fn the_harness_routes_and_unknown_paths() {
     assert_eq!(http::route(b"GET /modelos_stats HTTP/1.1"), Route::Stats);
     assert_eq!(http::route(b"POST /generate HTTP/1.1"), Route::Generate(0));
     assert_eq!(http::route(b"POST /generate/5 HTTP/1.1"), Route::Generate(5));
-    for line in [
-        b"POST /modelos_profile/reset HTTP/1.1".as_slice(),
-        b"POST /modelos_profile/kernels HTTP/1.1",
-        b"POST /modelos_gpu_path/auto HTTP/1.1",
-        b"POST /modelos_gpu_path/native HTTP/1.1",
-    ] {
-        assert_eq!(http::route(line), Route::Ack);
-    }
     // The wrong method, a bad operand and a path nobody serves are Unknown,
     // which the owner answers 404 to.
     for line in [
@@ -201,6 +193,11 @@ fn the_harness_routes_and_unknown_paths() {
         b"GET /flush_cache HTTP/1.1",
         b"GET /generate HTTP/1.1",
         b"POST /generate/x HTTP/1.1",
+        b"POST /modelos_profile/reset HTTP/1.1",
+        b"POST /modelos_profile/kernels HTTP/1.1",
+        b"POST /modelos_gpu_path/auto HTTP/1.1",
+        b"POST /modelos_gpu_path/captured HTTP/1.1",
+        b"POST /modelos_gpu_path/native HTTP/1.1",
         b"POST /modelos_gpu_path/sideways HTTP/1.1",
         b"GET /nowhere HTTP/1.1",
         b"POST /modelos/control/drain HTTP/1.1",

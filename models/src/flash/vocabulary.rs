@@ -18,7 +18,7 @@ use super::{
     mtp,
     program::{Command, Registry},
     qsa::PositionRows, native_qsa,
-    product, Model,
+    Model,
 };
 use modelos_core::image::{retained_range, BankBinding};
 use modelos_core::memory::state::transfer::MappedRange;
@@ -464,7 +464,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
             "native_expert_input" => {
                 if let Some(cpu) = exchange.filter(|_| !self.plans[layer as usize].resident) {
                     let g = self.model.prompt().weights().geometry();
-                    let bytes = product(&[u64::from(rows), u64::from(g.n), 4])?;
+                    let bytes = u64::from(rows) * u64::from(g.n) * 4;
                     sequence.copy(
                         range(0)?.address(),
                         cpu.input.address(),
@@ -501,7 +501,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
             "native_interleave" => {
                 let i = super::native_mmvq::Interleave::new(
                     range(0)?.address(), range(1)?.address(), scalar(2), rows,
-                )?;
+                );
                 sink(Command::Kernel { role: (role(super::native_mmvq::INTERLEAVE_KEY)?, None, &[], &[]), parameters: (i.parameters()).bytes(), grid: [i.elements.div_ceil(256), 1, 1], block: [256, 1, 1], shared: 0 })
             }
             "native_mmvq" => self.model.native_mmvq_calls(self.registry,
@@ -898,7 +898,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     .map_err(|_| gpu::Error::Invalid)?[0]
                     .ok_or(gpu::Error::Missing)?;
                 let input = range(4)?
-                    .head(crate::flash::product(&[u64::from(rows), u64::from(g.n), 4])?);
+                    .head(u64::from(rows) * u64::from(g.n) * 4);
                 let quantized = buffers.quantized.head(super::mmq::q8_bytes(rows, g.n)?);
 
                 // Original quantize(x, nullptr, ..., Q8_0, N, N, rows), including
@@ -1030,34 +1030,29 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let index = state.running;
                 let kv = state.pool;
                 let cap = g.index_capacity().ok_or(gpu::Error::Bounds)?;
-                let steps = self.positions.ok_or(gpu::Error::Missing)?.mapped.head(product(&[u64::from(rows), 16])?);
+                let steps = self.positions.ok_or(gpu::Error::Missing)?.mapped.head(u64::from(rows) * 16);
                 let row = u64::from(rows);
                 let qz = g.heads * g.head_dim;
                 let kvw = g.kv_heads * g.head_dim;
                 let iq = g.idx_heads * g.idx_dim;
                 let matrix =
-                    |r, cols, bytes| Ok::<_, gpu::Error>(MappedRange::head(r, product(&[row, u64::from(cols), bytes])?));
-                let mixed = matrix(range(0)?, g.n, 2)?;
-                let mixed_bf = matrix(range(1)?, g.n, 2)?;
-                let low = Some(matrix(range(2)?, g.n, 2)?);
-                let kc = matrix(range(3)?, kvw, 4)?;
-                let vc = matrix(range(4)?, kvw, 4)?;
-                let qf = matrix(range(5)?, 2 * qz, 4)?;
-                let q = matrix(range(6)?, qz, 4)?;
-                let idx = matrix(range(7)?, g.idx_dim, 4)?;
-                let qi = matrix(range(8)?, iq, 4)?;
+                    |r, cols, bytes| MappedRange::head(r, row * u64::from(cols) * bytes);
+                let mixed = matrix(range(0)?, g.n, 2);
+                let mixed_bf = matrix(range(1)?, g.n, 2);
+                let low = Some(matrix(range(2)?, g.n, 2));
+                let kc = matrix(range(3)?, kvw, 4);
+                let vc = matrix(range(4)?, kvw, 4);
+                let qf = matrix(range(5)?, 2 * qz, 4);
+                let q = matrix(range(6)?, qz, 4);
+                let idx = matrix(range(7)?, g.idx_dim, 4);
+                let qi = matrix(range(8)?, iq, 4);
                 let scores = range(9)?
-                    .head(product(&[256, u64::from(index.pooled_rows), 4])?);
-                let ids = matrix(range(10)?, cap, 4)?;
-                let attn = matrix(range(11)?, qz, 4)?;
-                let ah = matrix(range(12)?, qz, 2)?;
-                let out = matrix(range(13)?, g.n, 4)?;
-                let pool_bytes = product(&[
-                    u64::from(kv.physical_slots),
-                    u64::from(kv.page_size),
-                    u64::from(g.kv_heads),
-                    u64::from(g.head_dim),
-                ])?;
+                    .head(256 * u64::from(index.pooled_rows) * 4);
+                let ids = matrix(range(10)?, cap, 4);
+                let attn = matrix(range(11)?, qz, 4);
+                let ah = matrix(range(12)?, qz, 2);
+                let out = matrix(range(13)?, g.n, 4);
+                let pool_bytes = u64::from(kv.physical_slots) * u64::from(kv.page_size) * u64::from(g.kv_heads) * u64::from(g.head_dim);
                 let pool = [
                     bank.range(kv.key, pool_bytes).map_err(|_| gpu::Error::Invalid)?,
                     bank.range(kv.value, pool_bytes).map_err(|_| gpu::Error::Invalid)?,
@@ -1066,7 +1061,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     bank.range(index.dead, u64::from(g.idx_dim) * 4).map_err(|_| gpu::Error::Invalid)?,
                     bank.range(
                         index.pooled,
-                        product(&[u64::from(index.pooled_rows), u64::from(g.idx_dim), 4])?,
+                        u64::from(index.pooled_rows) * u64::from(g.idx_dim) * 4,
                     ).map_err(|_| gpu::Error::Invalid)?,
                 ];
                 let pages = bank.range(kv.page_table_va, u64::from(kv.logical_pages) * 4).map_err(|_| gpu::Error::Invalid)?;
@@ -1328,8 +1323,8 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         .tensor(next.layer, 0)
                         .map_err(|_| gpu::Error::Invalid)?;
                     let norm = modelos_core::image::retained_range(operands, w.data, u64::from(d) * 4)?;
-                    let scales = next.scales.head(product(&[rows, u64::from(g.hc), 4])?);
-                    let normalized = next.normalized.head(product(&[rows, u64::from(d), 2])?);
+                    let scales = next.scales.head(rows * u64::from(g.hc) * 4);
+                    let normalized = next.normalized.head(rows * u64::from(d) * 2);
 
                     let a = Recipe::arguments::<256>([
                         (8, routed.address()), (8, slots.address()), (8, weights.address()), (8, shared.address()),
@@ -1339,11 +1334,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     ]);
                     sink(Command::Kernel { role: (model.entry(registry, 22)?, None, &[], &[]), parameters: a.bytes(), grid: [active_rows, 1, 1], block: [256, 1, 1], shared: 0 })
                 } else {
-                    let out = intermediate.ok_or(gpu::Error::Missing)?.head(product(&[
-                        rows,
-                        u64::from(g.n),
-                        4,
-                    ])?);
+                    let out = intermediate.ok_or(gpu::Error::Missing)?.head(rows * u64::from(g.n) * 4);
 
                     let a = Recipe::arguments::<256>([
                         (8, routed.address()), (8, slots.address()), (8, weights.address()), (8, shared.address()),

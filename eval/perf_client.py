@@ -147,7 +147,6 @@ try:
     shapes = [tuple(x) for x in cfg.get("closed_shapes", shapes)]
     import urllib.request
 
-    current_path = None
     paths = cfg.get("gpu_paths") or [None]
     if any(path not in (None, "auto", "captured", "native") for path in paths):
         raise ValueError("Unknown GPU path")
@@ -164,20 +163,6 @@ try:
                 values[name] = float(value)
         return values
 
-    def select_path(path):
-        global current_path
-        if path == current_path:
-            return
-        request = urllib.request.Request(
-            base + "/modelos_gpu_path/" + path, method="POST", data=b""
-        )
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
-            request, timeout=10
-        ) as reply:
-            if reply.status != 200 or json.load(reply) != {}:
-                raise ValueError("GPU path selection failed")
-        current_path = path
-
     def capture_phase(label):
         if cfg.get("timeline_capture"):
             (job / "kernel-capture/phase").write_text(label)
@@ -188,7 +173,6 @@ try:
         for s, b in shapes
         for r in range(cfg.get("closed_repeats", 5))
     ]:
-        select_path(gpu_path)
         assert len(pools.get(shape, [])) >= batch, ("Missing exact-length corpus", shape, batch)
         input_len, output_len = map(int, shape.split("/"))
         group = [c for c in pools[shape] if c.get("batch", batch) == batch][:batch]
@@ -416,12 +400,6 @@ try:
         if engine == "modelos" and cfg.get("component_profiles"):
             profile = dict(boundary="same open arrival window plus response drain; aggregate owner/compose/submit/device elapsed intervals, not a per-request additive P99 partition")
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-            try:
-                request = urllib.request.Request(base + "/modelos_profile/reset", method="POST", data=b"")
-                with opener.open(request, timeout=10) as reply:
-                    profile["reset_status"] = reply.status
-            except (OSError, ValueError) as error:
-                profile["reset_error"] = repr(error)
         subprocess.run([str(job / "loadgen"), str(path)], check=True)
         row = json.loads(Path(config["output"]).read_text())
         if profile is not None:
@@ -440,7 +418,6 @@ try:
         for path in paths
         for shape in cfg.get("open_shapes", [cfg.get("open_shape", "128/128")])
     ] if rates else []:
-        select_path(gpu_path)
         for rate in rates:
             load.update(rate=rate, shape=shape)
             tag = f"{gpu_path or engine}-" + shape.replace("/", "-") + f"-{rate}"
@@ -475,7 +452,6 @@ try:
             ["128/128",batch] for batch in cfg.get("component_batches",[1,64])
         ])
         for gpu_path in paths:
-            select_path(gpu_path)
             repeats = {}
             for shape,batch in diagnostic_shapes:
                 key = (shape, batch)
@@ -498,16 +474,7 @@ try:
                      dict(gpu_path=gpu_path, batch=batch, qualified=warm_ok,
                           actual_ids=warm_outputs, expected_ids=[c["output_ids"] for c in expected],
                           boundary="untimed shape qualification/warmup, excluded from latency populations"))
-                # kernel_times also stamps every native kernel's completion
-                # (ROLE_NATIVE_KERNEL lines in the guest log); a diagnostic.
-                request = urllib.request.Request(
-                    base + ("/modelos_profile/kernels" if cfg.get("kernel_times") else "/modelos_profile/reset"),
-                    method="POST", data=b"",
-                )
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-                with opener.open(request, timeout=10) as reply:
-                    if reply.status != 200:
-                        raise ValueError("Component counter reset failed")
                 measured, outputs = measure(
                     base,
                     expected,

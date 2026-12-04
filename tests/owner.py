@@ -797,7 +797,6 @@ try:
         )
         save(job / "open-config.json", load)
         requests.post(base + "/flush_cache", timeout=30).raise_for_status()
-        requests.post(base + "/modelos_profile/reset", timeout=30).raise_for_status()
         subprocess.run([cfg["loadgen"], str(job / "open-config.json")], check=True)
         result["open"] = json.loads((job / "open.json").read_text())
         result["open_policy"] = require_owner_trace(result["open"])

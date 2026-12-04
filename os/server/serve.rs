@@ -776,7 +776,6 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
             }
             json.write_str("}")
         }
-        Route::Ack => json.write_str("{}"),
         _ => json.write_str("{\"control_plane\":true}"),
     }
 }

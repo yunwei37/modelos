@@ -4,7 +4,6 @@
 use crate::flash::program::Command;
 use modelos_core::gpu::program::Recipe;
 use super::{
-    product,
     program,
     Model,
 };
@@ -41,12 +40,12 @@ impl<'image> Model<'image> {
         sink: &mut dyn FnMut(program::Command<'_>) -> Result<()>,
     ) -> Result<()> {
         let g = self.prompt().weights().geometry();
-        let d = g.n.checked_mul(g.hc).ok_or(gpu::Error::Bounds)?;
+        let d = g.n * g.hc;
         let extent =
-            |columns: u32, bytes: u64| product(&[u64::from(p.rows), u64::from(columns), bytes]);
-        let residual = p.residual.head(extent(d, 4)?);
-        let value = p.value.head(extent(g.n, 4)?);
-        let inject = p.injection.head(extent(8, 4)?);
+            |columns: u32, bytes: u64| u64::from(p.rows) * u64::from(columns) * bytes;
+        let residual = p.residual.head(extent(d, 4));
+        let value = p.value.head(extent(g.n, 4));
+        let inject = p.injection.head(extent(8, 4));
         let base = [(8, residual.address()), (8, value.address()), (8, inject.address()), (8, 8)];
 
         let (args, index, grid) = if let Some(next) = &p.next {
@@ -60,18 +59,17 @@ impl<'image> Model<'image> {
                 .tensor(next.layer, role)
                 .map_err(|_| gpu::Error::Invalid)?;
             let norm = modelos_core::image::retained_range(operands, norm.data, u64::from(d) * 4)?;
-            let scales = next.scales.head(extent(g.hc, 4)?);
-            let normalized = next.normalized.head(extent(d, 2)?);
+            let scales = next.scales.head(extent(g.hc, 4));
+            let normalized = next.normalized.head(extent(d, 2));
 
             let args = Recipe::arguments::<256>(base.into_iter().chain([
                 (8, norm.address()), (4, u64::from(g.eps.to_bits())), (8, scales.address()),
                 (8, normalized.address()), (8, 0), (8, u64::from(d)), (4, 0),
             ]));
-            (args, 5, p.rows.checked_mul(g.hc).ok_or(gpu::Error::Bounds)?)
+            (args, 5, p.rows * g.hc)
         } else {
             (Recipe::arguments::<256>(base.into_iter().chain([(8, u64::from(p.rows))])), 4,
-                u32::try_from((u64::from(p.rows) * u64::from(d)).div_ceil(256))
-                    .map_err(|_| gpu::Error::Bounds)?)
+                (u64::from(p.rows) * u64::from(d)).div_ceil(256) as u32)
         };
         sink(Command::Kernel { role: (self.entry(registry, index)?, None, &[], &[]), parameters: args.bytes(), grid: [grid, 1, 1], block: [256, 1, 1], shared: 0 })
     }

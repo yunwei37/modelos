@@ -48,13 +48,6 @@ pub use weights::{
     Weights,
 };
 
-/// The byte size of a buffer: the product of its terms, refused on overflow.
-fn product(parts: &[u64]) -> modelos_core::gpu::Result<u64> {
-    parts
-        .iter()
-        .try_fold(1u64, |a, &b| a.checked_mul(b).ok_or(modelos_core::gpu::Error::Bounds))
-}
-
 mod live;
 pub use live::{Draft, DraftAppend, Live, Plan, Residency, Role};
 mod experts_catalogue;

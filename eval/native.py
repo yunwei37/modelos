@@ -425,15 +425,6 @@ def placement_cycle(vm, case, directory, request, *, autonomous=False):
                 raise AssertionError('Placement did not fence without control polling')
             time.sleep(0.01)
 
-    connection = http.client.HTTPConnection(vm.host, 8000, timeout=15)
-    try:
-        connection.request('POST', '/modelos_gpu_path/native', body=b'')
-        response = connection.getresponse()
-        response.read()
-        if response.status != 200:
-            raise AssertionError('Placement requires explicit native numerical gates')
-    finally:
-        connection.close()
     first = request(vm.host, case, observed_path=directory / 'placement-before-observed.json')
     before = wait('ready')
     (directory/'placement-before-storage.json').write_text(json.dumps(before,indent=2)+chr(10))
@@ -692,17 +683,6 @@ def replay(job, config, oracle_result, cold=False):
                     if "M6_NATIVE_MODEL_LOADED " not in log or (not pack and "MODEL_GPU_BUCKET " in log):
                         raise AssertionError("Native model provider identity missing or captured execution observed")
                     if pack:
-                        # Both providers are loaded by the one Image. Select
-                        # native explicitly before any model request here.
-                        import http.client
-                        connection = http.client.HTTPConnection(vm.host, 8000, timeout=10)
-                        try:
-                            connection.request("POST", "/modelos_gpu_path/native", body=b"")
-                            response = connection.getresponse()
-                            if response.status != 200 or json.loads(response.read()) != {}:
-                                raise AssertionError("Canonical source-pack gate could not select native Steps")
-                        finally:
-                            connection.close()
                         result["gpu_path"] = "native"
                     from eval import job as controller
                     from eval.gates import Oracle

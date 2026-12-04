@@ -3036,7 +3036,7 @@ with memory.Admission(memory.build_need,'child') as admission:
                      kv_idle_vram_bytes=256,kv_reserved_va_bytes=4096)
         ready['instance_profiles']=[dict(instance=1,storage_status=0,storage=storage)]
         retained['instance_profiles']=[dict(instance=1,storage_status=0,storage={k:storage[k] if k in ('owner','kv_idle_vram_bytes','kv_reserved_va_bytes') else 8192 if k=='weights_ram_bytes' else 0 for k in storage})]
-        responses = [{}, ready, {}, retained, {}, ready]
+        responses = [ready, {}, retained, {}, ready]
         for mismatch in (False, True):
             with tempfile.TemporaryDirectory() as temporary, patch.object(
                 job, "ORACLE", None
@@ -3098,7 +3098,7 @@ with memory.Admission(memory.build_need,'child') as admission:
                                 stream.write("M5_NATIVE_PLACEMENT_PASS step=2 resident="+str(target)+" weights_tier="+str(target)+" private_kv=0 kv_tier=0 copy_fenced=1 mmu_fenced=1"+chr(10))
                             pending.clear()
                 connection = http.return_value; connection.request.side_effect = send
-                responses = [{}, ready, {}, retained, {}, ready]
+                responses = [ready, {}, retained, {}, ready]
                 connection.getresponse.side_effect = [SimpleNamespace(status=200, read=lambda row=row:json.dumps(row).encode()) for row in responses]
                 exact = Mock(return_value=dict(exact_tokens=True, exact_text=True))
                 vm = SimpleNamespace(host="guest", poll=lambda:1)
@@ -3109,7 +3109,7 @@ with memory.Admission(memory.build_need,'child') as admission:
                 else:
                     with self.assertRaisesRegex(AssertionError, "without control polling"):
                         native.placement_cycle(vm, {}, directory, exact, autonomous=True)
-                    self.assertEqual(requests, ["/modelos_gpu_path/native", "/modelos/control/stats", "/modelos/control/park"])
+                    self.assertEqual(requests, ["/modelos/control/stats", "/modelos/control/park"])
                     self.assertFalse((directory / "placement-cycle.json").exists())
 
     def test_placement_steps_cannot_hide_serving_demotions_or_unfenced_work(self):
