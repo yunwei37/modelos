@@ -98,10 +98,10 @@ impl<'a, R> StepTicket<'a, R> {
         &mut self,
         devices: &mut [&mut dyn Device],
     ) -> Result<()> {
-        if !self.step.is_drained() {
-            self.step.post_ready(devices)?;
+        if self.step.is_drained() {
+            return Ok(());
         }
-        if !self.step.is_drained() && self.step.has_posted_work() {
+        if self.step.has_posted_work() {
             for device in devices.iter_mut() {
                 let collected = device.poll().and_then(|completion| match completion {
                     Some(completion) => {
@@ -115,7 +115,7 @@ impl<'a, R> StepTicket<'a, R> {
                 }
             }
         }
-        Ok(())
+        self.step.post_ready(devices).map(|_| ())
     }
 
     /// Collect the exact Step after its devices and continuation have drained.

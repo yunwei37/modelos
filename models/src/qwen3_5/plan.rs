@@ -67,7 +67,7 @@ pub fn decode_chunk_size(
     low
 }
 impl Configuration {
-    /// Encode the owner's retained sequences into its charged tables.
+    /// Encode active entries; the caller clears padding up to its launch grid.
     pub fn stage(&self, sequences: &[Sequence], t: Tables<'_>) -> Summary {
         let mut maximum = 0u64;
         let (mut row, mut index, mut block, mut partial) = (0usize, 0usize, 0usize, 0u32);
@@ -104,7 +104,6 @@ impl Configuration {
             t.output_indptr[request + 1] = partial;
         }
         t.valid[..block].fill(1);
-        t.valid[block..].fill(0);
         // The original prefill entry computes num_kv_chunks even on its
         // direct path. Keep its divisor positive: direct attention is one
         // complete-context chunk rather than a zero chunk-size sentinel.
@@ -154,7 +153,7 @@ mod tests {
                 kv_tiles: [9; 16],
                 output_indptr: [9; 4],
                 merge_indptr: [9; 8],
-                valid: [1; 16],
+                valid: [9; 16],
                 chunk_size: 0,
                 total_rows: 0,
             }
@@ -199,9 +198,9 @@ mod tests {
         assert_eq!(s.requests[..6], [0, 0, 1, 1, 1, 1]);
         assert_eq!(s.query_tiles[..6], [0, 1, 0, 1, 2, 3]);
         assert_eq!(s.kv_tiles[..6], [0; 6]);
-        // Stale validity from the previous Step is cleared past the new blocks.
+        // Capacity beyond the active blocks is left to the launch's padding.
         assert_eq!(s.valid[..6], [1; 6]);
-        assert_eq!(s.valid[6..], [0; 10]);
+        assert_eq!(s.valid[6..], [9; 10]);
         // Direct attention is one complete-context chunk: the longest length.
         assert_eq!((s.chunk_size, s.total_rows), (19, 3));
     }
@@ -221,7 +220,7 @@ mod tests {
         assert_eq!(s.kv_tiles[..8], [0, 1, 2, 0, 1, 2, 0, 1]);
         assert_eq!(s.query_tiles[..8], [0, 0, 0, 1, 1, 1, 0, 0]);
         assert_eq!(s.valid[..14], [1; 14]);
-        assert_eq!(s.valid[14..], [0; 2]);
+        assert_eq!(s.valid[14..], [9; 2]);
         assert_eq!((s.chunk_size, s.total_rows), (8, 3));
     }
 }

@@ -255,8 +255,9 @@ stages this before its first state reader; it does not publish a Version.
 coherent sampled-output range; neither has a second workspace allocation.
 Target publication patches five COPY ports: padded input IDs, store positions,
 MRope planes, one fixed table island and the used KV list. The table island
-includes GDN chunk/verification tables and the full launched attention validity
-mask; one CE release/acquire covers the island instead of one per field. Draft
+includes GDN chunk/verification tables and ends at the padded attention grid's
+validity mask; unused mask capacity is neither cleared nor uploaded. One CE
+release/acquire covers the island instead of one per field. Draft
 variants share each Request's published KV list. Constructors establish no device readiness. The shared activation/runtime binding is described below.
 
 `Model::bind_inline` reads the explicit CPU-readable RAW view inside the

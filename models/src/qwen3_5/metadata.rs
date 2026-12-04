@@ -106,7 +106,6 @@ impl Layout {
             (Field::KvTiles, blocks, 4),
             (Field::OutputIndptr, f.batch as u64 + 1, 4),
             (Field::MergeIndptr, rows as u64 + 1, 4),
-            (Field::Valid, blocks, 1),
             (Field::Chunk, 1, 4),
             (Field::Total, 1, 4),
             (Field::HasInitial, f.batch as u64, 1),
@@ -118,6 +117,7 @@ impl Layout {
                 4,
             ),
             (Field::Accepted, f.batch as u64, 4),
+            (Field::Valid, blocks, 1),
             (
                 Field::StateRequests,
                 f.batch as u64,
@@ -148,6 +148,7 @@ pub struct Round<'a, C = fn(u32) -> Option<u32>> {
 #[derive(Clone, Copy)]
 pub struct Written {
     pub summary: plan::Summary,
+    pub(crate) launch_blocks: u32,
     pub physical_rows: u32,
     pub prompt: Option<prompt_tables::Plan>,
     pub initial_count: u32,
@@ -242,11 +243,6 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                 .for_each(|plane| plane[logical as usize * width..].fill(0));
         }
         let ptr = out.as_mut_ptr();
-        let valid = if chunk.is_some() {
-            rows as u32 * l.splits * (l.heads / l.kv_heads).div_ceil(configuration.query_tile)
-        } else {
-            (rows as u32 * (l.heads / l.kv_heads)).div_ceil(configuration.query_tile) + sequences.len() as u32 - 1
-        };
         let summary = unsafe {
             configuration.stage(
                 sequences,
@@ -261,13 +257,21 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                     merge_indptr: words(ptr, span(Field::MergeIndptr)),
                     valid: slice::from_raw_parts_mut(
                         ptr.add(span(Field::Valid).offset as usize),
-                        valid as usize,
+                        span(Field::Valid).bytes as usize,
                     ),
                     chunk_size: &mut *ptr.add(span(Field::Chunk).offset as usize).cast(),
                     total_rows: &mut *ptr.add(span(Field::Total).offset as usize).cast(),
                 },
             )
         };
+        let launch_blocks = if drafting {
+            (rows as u32 * (l.heads / l.kv_heads)).div_ceil(configuration.query_tile)
+                * if summary.partition { l.splits } else { 1 }
+        } else if summary.partition {
+            summary.blocks.next_power_of_two().min(rows as u32 * l.splits * (l.heads / l.kv_heads).div_ceil(configuration.query_tile))
+        } else { summary.blocks };
+        let valid = span(Field::Valid).offset as usize;
+        out[valid + summary.blocks as usize..valid + launch_blocks as usize].fill(0);
         // Decode dummy rows retain negative state indices and immutable KV0.
         for i in live..sequences.len() {
             put(out, span(Field::Gdn), i, u32::MAX);
@@ -355,6 +359,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         put(out, span(Field::Expert), 0, rows as u32);
         Ok(Written {
             summary,
+            launch_blocks,
             physical_rows: rows as u32,
             prompt: gdn,
             initial_count,
@@ -374,16 +379,15 @@ pub struct Bound<'a> {
 impl Written {
     /// Publish token planes at their live sizes, with one COPY
     /// for the fixed table island. Per-field CE release/acquire pairs otherwise
-    /// serialize many tiny transfers; padding and the full valid mask stay in
-    /// that island, before the same Program's first reader.
+    /// serialize many tiny transfers; the island ends at the padded launch's
+    /// valid mask, before the same Program's first reader.
     pub fn uploads<'l>(&self, l: &'l Layout, source: u64, destination: u64) -> impl Iterator<Item = modelos_core::gpu::program::CopyOperands> + 'l {
         let r = self.physical_rows;
         let first = l.spans[Field::Gdn as usize].offset;
-        let last = l.spans[if self.verification { Field::Accepted }
-            else if self.prompt.is_some() { Field::ChunkOffsets } else { Field::Total } as usize];
+        let last = l.spans[Field::Valid as usize];
         [
             (Field::Ids, r * 8), (Field::Store, r * 8), (Field::Positions, r * 24),
-            (Field::Gdn, (last.offset + last.bytes - first) as u32),
+            (Field::Gdn, (last.offset + self.launch_blocks as u64 - first) as u32),
         ].into_iter().map(move |(field, bytes)| {
             let offset = l.spans[field as usize].offset;
             modelos_core::gpu::program::CopyOperands { source: source + offset, destination: destination + offset, bytes }

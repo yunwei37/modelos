@@ -93,7 +93,7 @@ fn uneven_requests_stage_exact_query_kv_tile_partial_and_merge_tables() {
     assert_eq!(&o.requests[..7], &[0, 0, 0, 1, 1, 1, 1]);
     assert_eq!(&o.qt[..7], &[0, 0, 0, 0, 0, 1, 1]);
     assert_eq!(&o.kt[..7], &[0, 1, 2, 0, 1, 0, 1]);
-    assert_eq!(o.valid, [1, 1, 1, 1, 1, 1, 1, 0]);
+    assert_eq!(o.valid, [1, 1, 1, 1, 1, 1, 1, 99]);
     assert_eq!((o.chunk, o.total), (4, 5));
 }
 #[test]
@@ -164,5 +164,5 @@ fn original_decode_129_tokens_publishes_two_partials_and_merge_indices() {
     assert_eq!(&o.merge[..2], &[0, 2]);
     assert_eq!(&o.output[..2], &[0, 2]);
     assert_eq!(&o.kt[..2], &[0, 1]);
-    assert_eq!(&o.valid[..3], &[1, 1, 0]);
+    assert_eq!(&o.valid[..3], &[1, 1, 99]);
 }

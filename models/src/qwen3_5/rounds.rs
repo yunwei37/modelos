@@ -127,16 +127,8 @@ impl<'a> Rounds<'a> {
             initialize_slots: if draft.is_some() { &[] } else { b.initial_slots },
             round,
         };
-        // Device-selected draft lengths share a fixed grid and validity mask.
         if draft.is_some() { wave.inputs.summary.rows = wave.scratch.layout.rows(); }
-        if wave.inputs.summary.partition {
-            let capacity = wave.scratch.layout.rows() * f.attention_maximum * (f.query_heads / f.kv_heads).div_ceil(tile);
-            wave.inputs.summary.blocks = if window {
-                (wave.scratch.layout.rows() * (f.query_heads / f.kv_heads)).div_ceil(tile) * f.attention_maximum
-            } else { wave.inputs.summary.blocks.next_power_of_two().min(capacity) };
-        } else if draft.is_some() {
-            wave.inputs.summary.blocks = (wave.scratch.layout.rows() * (f.query_heads / f.kv_heads)).div_ceil(tile);
-        }
+        wave.inputs.summary.blocks = b.written.launch_blocks;
         Ok((wave, b.written))
     }
 }

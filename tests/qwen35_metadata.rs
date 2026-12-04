@@ -564,7 +564,10 @@ fn one_prompt_token_keeps_extend_tables_while_a_real_decode_uses_decode_tables()
     let (p, d, s) = input();
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    for (position, decode) in [(0, false), (124, false), (125, true)] {
+    for (position, decode, split, draft_rows) in [
+        (0, false, None, None), (124, false, None, None), (125, true, None, None),
+        (125, true, Some(48), None), (125, true, None, Some(16)), (125, true, Some(48), Some(16)),
+    ] {
         let geometry = state::Layout::for_tokens(&schema, 4096).unwrap();
         let layout = Layout::for_model(&schema, 4096).unwrap();
         let mut owner = support::Owner::new();
@@ -618,29 +621,24 @@ fn one_prompt_token_keeps_extend_tables_while_a_real_decode_uses_decode_tables()
         };
         let written = Round {
             common,
-            chunk: |_| None,
+            chunk: |_| split,
         }
-        .write(&schema.recipe, &layout, &mut out, None, None)
+        .write(&schema.recipe, &layout, &mut out, None, draft_rows.map(|rows| Draft { known: &[], next: 901, rows }))
         .unwrap();
         let published = upload(&layout, written, &out);
         let bound = unsafe { written.bind(&layout, &out, dest) };
-        assert_eq!(
-            bound.prompt.is_some(),
-            !decode,
-            "position={position} decode_rows={} cannot be replaced by count>1",
-            u32::from(decode)
-        );
-        assert_eq!(written.physical_rows, if decode { 1 } else { 128 });
+        assert_eq!(bound.prompt.is_some(), !decode, "position={position} decode_rows={}", u32::from(decode));
+        let mask = (bound.inputs.tables.valid.address() - dest.address()) as usize;
+        let tail = mask + bound.inputs.tables.valid.bytes() as usize;
+        let copy = written.uploads(&layout, 0, 0).last().unwrap();
+        let grid = (copy.destination + u64::from(copy.bytes)) as usize - mask;
+        assert!(out[mask..tail].iter().enumerate().all(|(i, &v)| v == if i < written.summary.blocks as usize { 1 } else if i < grid { 0 } else { 0xa5 }));
+        assert_eq!(published[mask..tail], out[mask..tail]);
+        assert_eq!(written.physical_rows, draft_rows.unwrap_or(if decode { 1 } else { 128 }));
         assert_eq!(written.summary.rows, 1);
         let at = (bound.inputs.ids.address() - dest.address()) as usize;
-        assert_eq!(
-            u64::from_le_bytes(published[at..at + 8].try_into().unwrap()),
-            u64::from(if decode {
-                901
-            } else {
-                words[2 * stride + position as usize]
-            })
-        );
+        let expected = if decode { 901 } else { words[2 * stride + position as usize] };
+        assert_eq!(u64::from_le_bytes(published[at..at + 8].try_into().unwrap()), u64::from(expected));
         if let Some((plan, tables)) = bound.prompt.as_ref() {
             assert_eq!(
                 (

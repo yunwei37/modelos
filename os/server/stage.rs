@@ -241,19 +241,21 @@ impl Live {
 /// Called from the booting core only, after the registry is populated.
 pub unsafe fn pass_once(live: &mut Live, now: u64) -> bool {
     #[cfg(all(feature = "kernel", not(test)))]
-    {
-        let deferred = crate::net::take_deferred_syns();
-        let images = crate::engine::owner::registry::entries()
-            .filter_map(|(_, _, instance)| instance)
-            .map(|instance| (instance.image().bounds().max_batch, instance.event_capacity()));
-        let _ = live.grow(images, deferred, crate::server::text_binding::reserve, |slots| crate::net::grow(slots));
-    }
-    #[cfg(all(feature = "kernel", not(test)))]
     let served = serve(live, now);
     #[cfg(not(all(feature = "kernel", not(test))))]
     let served = false;
     let pass = crate::engine::pass_once(&mut live.engine, now);
     let done = match &pass { Ok(pass) | Err((_, pass)) => pass };
+    #[cfg(all(feature = "kernel", not(test)))]
+    {
+        let deferred = crate::net::take_deferred_syns();
+        if done.activation || deferred != 0 {
+            let images = crate::engine::owner::registry::entries()
+                .filter_map(|(_, _, instance)| instance)
+                .map(|instance| (instance.image().bounds().max_batch, instance.event_capacity()));
+            let _ = live.grow(images, deferred, crate::server::text_binding::reserve, |slots| crate::net::grow(slots));
+        }
+    }
     let events = live.engine.published(done);
     #[cfg(all(feature = "kernel", not(test)))]
     let drained = crate::server::serve::drain(

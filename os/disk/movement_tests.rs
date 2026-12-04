@@ -181,7 +181,7 @@ fn flush_publishes_one_object_then_restores_at_different_ram_address() {
         let mut j = job(q.clone());
         j.as_mut().begin(&mut m, id, &mut None, Tier::Disk, 512, None, 31).unwrap();
         assert_eq!(j.as_mut().poll(&mut m).unwrap(), MoveStatus::Pending);
-        for _ in 0..3 {
+        for _ in 0..4 {
             q.0.borrow_mut().ready = true;
             assert_eq!(j.as_mut().poll(&mut m).unwrap(), MoveStatus::Pending);
         }
@@ -235,7 +235,7 @@ fn cancel_and_fenced_failure_abort_only_after_the_real_terminal_fence() {
         let mut j = job(q.clone());
         j.as_mut().begin(&mut m, id, &mut None, Tier::Disk, 512, None, 3).unwrap();
         j.as_mut().poll(&mut m).unwrap();
-        for _ in 0..3 {
+        for _ in 0..4 {
             q.0.borrow_mut().ready = true;
             assert_eq!(j.as_mut().poll(&mut m).unwrap(), MoveStatus::Pending);
         }
@@ -274,7 +274,7 @@ fn the_handed_off_frame_pin_covers_flush_and_readback_into_a_different_ram_exten
         assert!(source.is_none());
         assert_eq!(m.pin(id).unwrap_err(), memory::Error::Busy);
         assert_eq!(j.as_mut().poll(&mut m).unwrap(), MoveStatus::Pending);
-        for _ in 0..3 {
+        for _ in 0..4 {
             q.0.borrow_mut().ready = true;
             assert_eq!(j.as_mut().poll(&mut m).unwrap(), MoveStatus::Pending);
         }

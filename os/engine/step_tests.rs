@@ -583,8 +583,8 @@ fn one_ticket_drains_and_reuses_resources_and_graph_storage() {
     let step = Step::new(19, &[gpu_node(), Node { after: 1, ..gpu_node() }], &[]).unwrap();
     let mut task = crate::model::program::StepTicket::new(step, alloc::vec![19u64], None);
     let mut queue = Queue::default();
-    unsafe { task.poll(&mut [&mut queue]) }.unwrap();
-    assert!(unsafe { task.retirement() }.is_none(), "the prepared successor has not fenced");
+    for _ in 0..2 { unsafe { task.poll(&mut [&mut queue]) }.unwrap(); }
+    assert!(unsafe { task.retirement() }.is_none() && queue.ticket.is_some_and(|t| t.op == 1), "the newly ready successor posts before the next owner pass");
     let addresses = (task.step.nodes.as_ptr(), task.step.states.as_ptr());
     unsafe { task.poll(&mut [&mut queue]) }.unwrap();
     assert!(unsafe { task.retirement() }.unwrap().succeeded());
