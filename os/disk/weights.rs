@@ -488,7 +488,9 @@ mod tests {
             assert!(!reader.read(FileRange { offset: 100, bytes: 512 }, &target, 1024, 3).unwrap());
             assert!(reader.read(FileRange { offset: 100, bytes: 512 }, &target, 3072, 3).unwrap());
             let task = reader.step.as_mut().unwrap();
-            task.poll(&mut [a, b, c]).unwrap();
+            for _ in 0..2 {
+                task.poll(&mut [a, b, c]).unwrap();
+            }
             assert_eq!(reader.lanes.landed(&task.step), Ok(Some((3, 512))));
             assert_eq!(&bytes[2560..3072], &[2; 512], "padding retains the previous payload");
             a.ready = true;
@@ -505,7 +507,9 @@ mod tests {
             assert!(reader.read(FileRange { offset: 100, bytes: 512 }, &target, 512, 4).unwrap());
             let task = reader.step.as_mut().unwrap();
             assert_eq!(task.step.id(), 2);
-            task.poll(&mut [a, b, c]).unwrap();
+            for _ in 0..2 {
+                task.poll(&mut [a, b, c]).unwrap();
+            }
             assert_eq!(reader.lanes.landed(&task.step), Err(Error::Engine));
             assert!(reader.lanes.busy(), "uncertain destinations remain retained without a tag");
         }

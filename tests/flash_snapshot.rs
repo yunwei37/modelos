@@ -63,15 +63,7 @@ fn frame(schema: &[u64], position: u64) -> modelos_core::memory::state::abi::Fra
     })
     .unwrap()
 }
-fn setup() -> (
-    ObjectMemory<8, 8>,
-    ObjectId,
-    ObjectId,
-    Version,
-    Vec<u64>,
-    Vec<u8>,
-    Ticket,
-) {
+fn setup() -> (ObjectMemory<8, 8>, ObjectId, Version, Vec<u64>, Vec<u8>, Ticket) {
     let schema = schema();
     let version = Version {
 
@@ -94,15 +86,10 @@ fn setup() -> (
     let object = memory
         .allocate(Kind::Program, Tier::Ram, bytes, 4096)
         .unwrap();
-    let owner = ObjectId {
-        namespace: 31,
-        slot: 7,
-    };
     let prefix = vec![0; schema.len() * 8];
     (
         memory,
         object,
-        owner,
         version,
         schema,
         prefix,
@@ -121,7 +108,10 @@ fn completed(m: &mut ObjectMemory<8, 8>, resources: (Snapshot, Lease), ticket: T
     }
     let step = Step::new(ticket.step, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]).unwrap();
     let mut copy = StepTicket::new(step, resources, None);
-    unsafe { copy.poll(&mut [&mut CopyDevice(result, None)]) }.unwrap();
+    let mut device = CopyDevice(result, None);
+    for _ in 0..2 {
+        unsafe { copy.poll(&mut [&mut device]) }.unwrap();
+    }
     assert_eq!(unsafe { copy.retirement() }.unwrap().succeeded(), result.is_ok());
     let ((snapshot, lease), _) = copy.retire().ok().unwrap();
     m.unpin(lease);
@@ -130,7 +120,7 @@ fn completed(m: &mut ObjectMemory<8, 8>, resources: (Snapshot, Lease), ticket: T
 #[test]
 fn model_schema_and_exact_step_completion_preserve_save_and_restore() {
     unsafe {
-        let (mut m, id, owner, v, schema, mut prefix, ticket) = setup();
+        let (mut m, id, v, schema, mut prefix, ticket) = setup();
         let save = Snapshot::prepare_save(&mut m, id, v, raw(&schema), &mut prefix)
         .unwrap();
         assert_eq!(m.free(id), Err(MemoryError::Busy));
@@ -147,7 +137,7 @@ fn model_schema_and_exact_step_completion_preserve_save_and_restore() {
 #[test]
 fn device_failure_preserves_the_snapshot_through_disk_placement() {
     unsafe {
-        let (mut m, id, owner, v, schema, mut prefix, ticket) = setup();
+        let (mut m, id, v, schema, mut prefix, ticket) = setup();
         let save = Snapshot::prepare_save(&mut m, id, v, raw(&schema), &mut prefix)
         .unwrap();
         let snapshot = completed(&mut m, save, ticket, Ok(()));

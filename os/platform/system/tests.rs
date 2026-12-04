@@ -98,7 +98,9 @@ fn metadata_steps_dma_directly_to_retained_buffers_then_handoff_the_same_queue()
             let source = system.source_pin.as_ref().unwrap().object();
             assert!(system.take_parts(u32::MAX).is_err());
             for phase in 0..4 {
-                assert_eq!(system.poll(phase * 10), Ok(false));
+                for _ in 0..2 {
+                    assert_eq!(system.poll(phase * 10), Ok(false));
+                }
                 let expected = match phase {
                     0 | 2 => system.block.as_ref().unwrap().address() + 4096,
                     1 => system.arrays.as_ref().unwrap().address(),
@@ -140,7 +142,9 @@ fn failed_reads_retain_the_step_and_original_dma_owners() {
             let wire = Rc::new(RefCell::new(Wire::default()));
             let queue = Queue { wire: wire.clone(), bytes: vec![0; 32768] };
             let mut system = System::open(queue, 32768, 512, 0);
-            assert_eq!(system.poll(0), Ok(false));
+            for _ in 0..2 {
+                assert_eq!(system.poll(0), Ok(false));
+            }
             let destination = system.block.as_ref().unwrap().object();
             let source = system.source_pin.as_ref().unwrap().object();
             wire.borrow_mut().uncertain = failure == 1;

@@ -220,7 +220,7 @@ fn owned_pieces_and_alias_arenas_drain_only_their_exact_step_and_preserve_payloa
         body.finish_fenced(5).unwrap();
         body.append_ready().unwrap();
         assert_eq!(body.appended, 5, "four pieces append before any disk fence");
-        body.step_pass().unwrap();
+        for _ in 0..2 { body.step_pass().unwrap(); }
         assert!(pending.borrow().iter().all(Option::is_some));
         assert!(body.disk_in_flight() || body.weight_disk.as_ref().unwrap().progress().1 == 4);
         assert_eq!(body.current, 1);
