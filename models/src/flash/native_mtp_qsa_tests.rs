@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
 use super::*;
-use crate::flash::{self, native_qsa, state};
+use crate::flash::{self, native_qsa, Model, vocabulary as v};
+use modelos_core::{gpu::page_tables::Mapping, image::BankBinding, model::graph::Resolved};
 use modelos_core::image::Part;
 use std::vec::Vec;
 #[path = "../../../tests/support/flash_catalogue.rs"]
@@ -105,36 +106,6 @@ fn weights(model: &Model<'_>, owner: &mut Owner, states: &[Mapping]) -> Vec<Mapp
         .map(|(lo, hi)| owner.map(lo, hi - lo))
         .collect()
 }
-fn buffers<'a, 'b>(
-    model: &Model<'_>,
-    capacity: u32,
-    bank: &'b BankBinding<'a>,
-    arena: &'a Mapping,
-) -> Buffers<'a, 'b> {
-    let g = model.prompt().weights().geometry();
-    let n = u64::from(g.heads) * u64::from(g.head_dim) * 4;
-    let mut off = 0;
-    let mut take = |bytes| {
-        let r = MappedRange::new(arena, off, bytes);
-        off = (off + bytes).next_multiple_of(256);
-        r
-    };
-    Buffers {
-        capacity,
-        bank,
-        query_gate: take(n * 2),
-        positions: take(u64::from(g.heads) * 4),
-        query: take(n),
-        steps: take(16),
-        ids: take(u64::from(capacity) * 4),
-        scratch: take(
-            native_qsa::attention_scratch_floats(g.heads, g.head_dim, capacity).unwrap() * 4,
-        ),
-        attention: take(n),
-        output: take(n),
-    }
-}
-use crate::flash::runtime::tests::{ObservedCall as Observed, observe_call as observe};
 
 
 #[test]
@@ -160,17 +131,22 @@ fn mtp_attention_keeps_original_dense_source_operands() {
                 let mut maps = state_refs.clone();
                 maps.extend(weight_maps.iter());
                 maps.push(&arena);
-                let p = buffers(&model, 8192, &bank, &arena);
-                let mut calls = Vec::new();
-                model
-                    .native_mtp_attention_calls(registry, &p, &maps, &mut |c| {
-            let crate::flash::program::Command::Kernel { role: (_, cluster, ..), parameters, grid, block, shared } = c else { panic!("kernel") };
-                        assert!(cluster.is_none());
-                        assert_eq!(shared, 0);
-                        calls.push(observe(&model, c));
-                        Ok(())
-                    })
-                    .unwrap();
+                let g = model.prompt().weights().geometry();
+                let n = u64::from(g.heads) * u64::from(g.head_dim) * 4;
+                let mut operands = std::vec![Resolved { kind: 0, value: 8192, bytes: 0 }];
+                let mut offset = 0;
+                operands.extend([n * 2, u64::from(g.heads) * 4, n, 16, 8192 * 4,
+                    native_qsa::attention_scratch_floats(g.heads, g.head_dim, 8192).unwrap() * 4, n, n]
+                    .map(|bytes| {
+                        let operand = Resolved { kind: 0, value: arena.virtual_address() + offset, bytes };
+                        offset = (offset + bytes).next_multiple_of(256); operand
+                    }));
+                let groups = [v::BankGroup::new(&bank, 0, 1)];
+                let calls = v::tests::observe(&v::Vocabulary { model: &model, registry, operands: &maps,
+                    banks: v::BankGroups::new(&groups, 1), plans: &[], positions: None, input: None, patch_copies: false },
+                    "native_mtp_attention", 0, 1, &operands, native_qsa::norm_rope_key(true));
+                assert!(calls.iter().all(|call| call.cluster.is_none() && call.shared == model.entry(registry, call.role)
+                    .unwrap().resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                 assert_eq!(calls.len(), 6);
                 let mut groups = 0;
                 for group in source().as_array().unwrap() {

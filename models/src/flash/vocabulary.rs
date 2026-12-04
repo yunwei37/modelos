@@ -17,7 +17,7 @@ use super::{
     mmq::{Dense, ProductBuffers},
     mtp,
     program::{Command, Registry},
-    qsa::{Buffers as QsaBuffers, PositionRows, Qsa},
+    qsa::PositionRows, native_qsa,
     product, Model,
 };
 use modelos_core::image::{retained_range, BankBinding};
@@ -392,41 +392,72 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 )
             }
             "native_mtp_attention" => {
-                self.model.native_mtp_attention_calls(self.registry,
-                    &super::native_mtp_qsa::Buffers {
-                        capacity: scalar(0),
-                        bank: self.banks.primary(),
-                        query_gate: range(1)?,
-                        positions: range(2)?,
-                        query: range(3)?,
-                        steps: range(4)?,
-                        ids: range(5)?,
-                        scratch: range(6)?,
-                        attention: range(7)?,
-                        output: range(8)?,
-                    },
-                    self.operands,
-                    &mut sink,
+                let w = self.model.prompt().weights();
+                let g = self.model.prompt().weights().geometry();
+                let options = w.draft_options().ok_or(gpu::Error::Missing)?;
+                let s = self.model.state().draft_pool();
+                let n = u64::from(g.heads) * u64::from(g.head_dim) * 4;
+                let query_gate = range(1)?.head(n * 2);
+                let positions = range(2)?.head(u64::from(g.heads) * 4);
+                let query = range(3)?.head(n);
+                // Every entry is resolved before any descriptor is emitted.
+                let norm_role = role(native_qsa::norm_rope_key(true))?;
+                let chunk_role = role(native_qsa::chunks_key(1)?)?;
+                let merge_role = role(native_qsa::MERGE_KEY)?;
+                let gate_role = role(native_qsa::GATE_KEY)?;
+                let fwht_role = if options.rotate_cache {
+                    Some(role(native_qsa::FWHT_KEY)?)
+                } else {
+                    None
+                };
+                let weight = w.draft_tensor(super::mtp::tensor::QUERY_NORM).map_err(|_| gpu::Error::Invalid)?;
+                let norm = self.model.native_qsa_norm(weight.data, g.heads, 2 * g.head_dim,
+                    [query_gate.address(), query.address(), positions.address()], self.operands)?;
+                sink(Command::Kernel { role: (norm_role, None, &[], &[]), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
+                if let Some(role) = fwht_role {
+                    let a = self.model.recipe.launch_frame::<256>(self.model.recipe.entry(b"qsa_fwht")?,
+                        &[i64::from(g.heads)], &[query.address(), query.address()])?;
+                    sink(Command::Kernel { role: (role, None, &[], &[]), parameters: a.bytes(), grid: a.grid, block: a.block, shared: a.shared })?;
+                }
+                self.model.native_qsa_attention_calls(
+                    s, [BankGroup::new(self.banks.primary(), 0, 1)], scalar(0),
+                    [query, query_gate, range(4)?, range(5)?, range(6)?, range(7)?, range(8)?],
+                    [chunk_role, merge_role, gate_role], fwht_role, &mut sink,
                 )
             }
-            "native_mtp_head_tail" => self.model.native_mtp_head_tail_calls(self.registry,
-                &super::native_mtp_head::Tail {
-                    rows,
-                    draft: scalar(0),
-                    logits: range(1)?,
-                    ids: range(2)?,
-                    probabilities: range(3)?,
-                    scratch: range(4)?,
-                    residual: range(5)?,
-                    row: range(6)?,
-                    next_residual: range(7)?,
-                    next_token: range(8)?,
-                    output: range(9)?,
-                    output_probability: range(10)?,
-                },
-                self.operands,
-                &mut sink,
-            ),
+            "native_mtp_head_tail" => {
+                // map_ids_kernel uses only threadIdx.x, with 64 threads and no loop.
+                let weights = self.model.prompt().weights();
+                let g = weights.geometry();
+                let vocab = weights
+                    .global(6 + super::mtp::tensor::FRONT_COUNT * u32::from(weights.draft_options().is_some()))
+                    .map_err(|_| gpu::Error::Invalid)?;
+                let vocabulary = modelos_core::image::retained_range(self.operands, vocab.data, u64::from(vocab.ne0) * 4)?;
+                let stride = u64::from(g.n) * u64::from(g.hc);
+
+                let roles = [
+                    self.model.entry(self.registry, super::native_mtp_head::PROBABILITY_KEY)?,
+                    self.model.entry(self.registry, super::native_mtp_head::MAP_KEY)?,
+                    self.model.entry(self.registry, super::native_mtp_head::SELECT_KEY)?,
+                ];
+                let probability = Recipe::arguments::<40>([
+                    (8, range(1)?.address()), (4, u64::from(vocab.ne0)), (8, range(2)?.address()),
+                    (8, range(3)?.address()), (8, range(4)?.address()),
+                ]);
+                let map = Recipe::arguments::<20>([
+                    (8, range(2)?.address()), (8, vocabulary.address()), (4, u64::from(rows)),
+                ]);
+                let select = Recipe::arguments::<80>([
+                    (8, range(5)?.address()), (8, stride), (8, range(2)?.address()), (8, range(6)?.address()),
+                    (8, range(7)?.address()), (8, range(8)?.address()), (8, range(9)?.address()),
+                    (4, u64::from(scalar(0))), (8, range(3)?.address()), (8, range(10)?.address()),
+                ]);
+                sink(
+                    Command::Kernel { role: (roles[0], None, &[], &[]), parameters: probability.bytes(), grid: [8, rows, 1], block: [128, 1, 1], shared: 0 },
+                )?;
+                sink(Command::Kernel { role: (roles[1], None, &[], &[]), parameters: map.bytes(), grid: [1, 1, 1], block: [64, 1, 1], shared: 0 })?;
+                sink(Command::Kernel { role: (roles[2], None, &[], &[]), parameters: select.bytes(), grid: [1, 1, 1], block: [256, 1, 1], shared: 0 })
+            }
             "native_expert_input" => {
                 if let Some(cpu) = exchange.filter(|_| !self.plans[layer as usize].resident) {
                     let g = self.model.prompt().weights().geometry();
@@ -967,7 +998,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     let state = u32::from_le_bytes(role[4..].try_into().unwrap());
                     let offset = [state.wrapping_sub(1) as usize];
                     let bindings = [(bank, 0, 0, &offset[..])];
-                    sink(Command::Kernel { role: (self.model.entry(self.registry, index)?, None, &bindings[..usize::from(state != 0)], &[]), parameters: parameters, grid: grid, block: block, shared: shared })
+                    sink(Command::Kernel { role: (self.model.entry(self.registry, index)?, None, &bindings[..usize::from(state != 0)], &[]), parameters: parameters, grid: grid, block: block, shared })
                 })
             }
             "projection" => {
@@ -986,40 +1017,157 @@ impl<'a> Vocabulary<'_, 'a, '_> {
             }
 
             "qsa" => {
-                let p = Qsa {
-                    layer,
-                    rows,
-                    head_positions: range(15)?,
-                    bank: self.banks.primary(),
-                    positions: self.positions.ok_or(gpu::Error::Missing)?,
-                    buffers: QsaBuffers {
-                        mixed_f16: range(0)?,
-                        mixed_bf16: range(1)?,
-                        mixed_low: Some(range(2)?),
-                        key: range(3)?,
-                        value: range(4)?,
-                        query_gate: range(5)?,
-                        query: range(6)?,
-                        index_key: range(7)?,
-                        index_query: range(8)?,
-                        scores: range(9)?,
-                        ids: range(10)?,
-                        attention: range(11)?,
-                        attention_f16: range(12)?,
-                        output: range(13)?,
-                        scratch: range(14)?,
+                let bank = self.banks.primary();
+                let head_positions = range(15)?;
+                let g = self.model.prompt().weights().geometry();
+                // Shapes come from this Image's admitted geometry and original
+                // kernel registry. Operand extents below are checked against the same
+                // state schema and retained mappings, without a model-size whitelist.
+                let state = self.model.state().qsa_layer(layer / g.attention_interval);
+                let index = state.running;
+                let kv = state.pool;
+                let cap = g.index_capacity().ok_or(gpu::Error::Bounds)?;
+                let steps = self.positions.ok_or(gpu::Error::Missing)?.mapped.head(product(&[u64::from(rows), 16])?);
+                let row = u64::from(rows);
+                let qz = g.heads * g.head_dim;
+                let kvw = g.kv_heads * g.head_dim;
+                let iq = g.idx_heads * g.idx_dim;
+                let matrix =
+                    |r, cols, bytes| Ok::<_, gpu::Error>(MappedRange::head(r, product(&[row, u64::from(cols), bytes])?));
+                let mixed = matrix(range(0)?, g.n, 2)?;
+                let mixed_bf = matrix(range(1)?, g.n, 2)?;
+                let low = Some(matrix(range(2)?, g.n, 2)?);
+                let kc = matrix(range(3)?, kvw, 4)?;
+                let vc = matrix(range(4)?, kvw, 4)?;
+                let qf = matrix(range(5)?, 2 * qz, 4)?;
+                let q = matrix(range(6)?, qz, 4)?;
+                let idx = matrix(range(7)?, g.idx_dim, 4)?;
+                let qi = matrix(range(8)?, iq, 4)?;
+                let scores = range(9)?
+                    .head(product(&[256, u64::from(index.pooled_rows), 4])?);
+                let ids = matrix(range(10)?, cap, 4)?;
+                let attn = matrix(range(11)?, qz, 4)?;
+                let ah = matrix(range(12)?, qz, 2)?;
+                let out = matrix(range(13)?, g.n, 4)?;
+                let pool_bytes = product(&[
+                    u64::from(kv.physical_slots),
+                    u64::from(kv.page_size),
+                    u64::from(g.kv_heads),
+                    u64::from(g.head_dim),
+                ])?;
+                let pool = [
+                    bank.range(kv.key, pool_bytes).map_err(|_| gpu::Error::Invalid)?,
+                    bank.range(kv.value, pool_bytes).map_err(|_| gpu::Error::Invalid)?,
+                    bank.range(kv.key_scale, pool_bytes / 32).map_err(|_| gpu::Error::Invalid)?,
+                    bank.range(kv.value_scale, pool_bytes / 32).map_err(|_| gpu::Error::Invalid)?,
+                    bank.range(index.dead, u64::from(g.idx_dim) * 4).map_err(|_| gpu::Error::Invalid)?,
+                    bank.range(
+                        index.pooled,
+                        product(&[u64::from(index.pooled_rows), u64::from(g.idx_dim), 4])?,
+                    ).map_err(|_| gpu::Error::Invalid)?,
+                ];
+                let pages = bank.range(kv.page_table_va, u64::from(kv.logical_pages) * 4).map_err(|_| gpu::Error::Invalid)?;
+                let projection = |role, k, n, input, output| Projection {
+                    weight: WeightId::Layer {
+                        layer,
+                        role,
                     },
+                    rows,
+                    input_stride: k,
+                    output_stride: n,
+                    input,
+                    output,
                 };
-                self.model
-                    .qsa_calls(self.registry, &p, self.operands, &mut sink)
+                let scratch = range(14)?;
+                let native = |input| Input::QuantizedF16 {
+                    input,
+                    scratch,
+                };
+                let bf = || Input::Bf16 {
+                    high: mixed_bf,
+                    low,
+                };
+                for proj in [
+                    projection(18, g.n, kvw, native(mixed), kc),
+                    projection(19, g.n, kvw, native(mixed), vc),
+                    projection(17, g.n, 2 * qz, native(mixed), qf),
+                    projection(23, g.n, g.idx_dim, bf(), idx),
+                    projection(24, g.n, iq, bf(), qi),
+                ] {
+                    self.model.projection_calls(self.registry, &proj, &mut sink)?;
+                }
+                let capacity = head_positions.bytes() / (u64::from(g.heads + g.kv_heads + g.idx_heads) * 4);
+                let query_positions = head_positions.head(capacity * u64::from(g.heads) * 4);
+                let key_offset = query_positions.bytes();
+                let key_positions = head_positions.sub(key_offset, capacity * u64::from(g.kv_heads) * 4);
+                let index_positions = head_positions.sub(key_offset + key_positions.bytes(), capacity * u64::from(g.idx_heads) * 4);
+                let norm = role(native_qsa::norm_rope_key(true))?;
+                let fwht_role = role(native_qsa::FWHT_KEY)?;
+                self.model.native_qsa_kv_calls(&native_qsa::KvInput {
+                    rows, key: kc, value: vc, positions: key_positions, steps,
+                }, kv, self.model.prompt().weights().tensor(layer, 22).map_err(|_| gpu::Error::Invalid)?.data,
+                    [BankGroup::new(bank, 0, rows)],
+                    [norm, role(native_qsa::kv_append_key(true))?], Some(fwht_role), self.operands, &mut sink)?;
+                self.model.native_qsa_query_calls(&native_qsa::QueryInput {
+                    layer, rows, query_gate: qf, positions: query_positions, output: q,
+                }, [norm, fwht_role], self.operands, &mut sink)?;
+                self.model.native_qsa_index_calls(&native_qsa::IndexInput {
+                    layer, rows, key: idx, query: qi, steps,
+                    positions: index_positions, snapshot: scratch, scores, ids,
+                }, [BankGroup::new(bank, 0, rows)],
+                    [role(native_qsa::SNAPSHOT_KEY)?, role(native_qsa::index_append_key(true))?, norm], self.operands, &mut sink)?;
+                for t0 in (0..rows).step_by(256) {
+                    let nq = (rows - t0).min(256);
+                    let query = qi.address() + u64::from(t0) * u64::from(iq) * 4;
+                    let table = steps.address() + u64::from(t0) * 16;
+                    let ids = ids.address() + u64::from(t0) * u64::from(cap) * 4;
+                    let reach = index.pooled_rows;
+                    let shared = (16 * (iq + 4) + 32 * (g.idx_dim + 4)) * 4;
+                    let a = Recipe::arguments::<256>([
+                        (8, pool[5].address()), (8, query), (8, table), (8, u64::from(nq)),
+                        (8, u64::from(index.pooled_rows)), (8, u64::from(reach)), (8, scores.address()),
+                    ]);
+                    sink(Command::Kernel { role: (self.model.entry(self.registry, 40)?, None, &[(bank, 0, 0, &[0])], &[]), parameters: a.bytes(), grid: [reach.div_ceil(128), nq.div_ceil(16), 1], block: [128, 1, 1], shared })?;
+                    let a = Recipe::arguments::<256>([
+                        (8, pool[4].address()), (8, query), (8, table), (8, u64::from(index.pooled_rows)),
+                        (8, scores.address()),
+                    ]);
+                    sink(Command::Kernel { role: (self.model.entry(self.registry, 41)?, None, &[(bank, 0, 0, &[0])], &[]), parameters: a.bytes(), grid: [nq, 1, 1], block: [32, 1, 1], shared: 0 })?;
+                    let a = Recipe::arguments::<256>([
+                        (8, scores.address()), (8, table), (8, u64::from(index.pooled_rows)), (8, u64::from(cap)),
+                        (8, ids),
+                    ]);
+                    sink(Command::Kernel { role: (self.model.entry(self.registry, 42)?, None, &[], &[]), parameters: a.bytes(), grid: [nq, 1, 1], block: [1024, 1, 1], shared: 0 })?;
+                }
+                let a = Recipe::arguments::<256>([
+                    (8, q.address()), (8, 0), (8, 0), (8, pool[0].address()), (8, pool[1].address()),
+                    (8, pool[2].address()), (8, pool[3].address()), (8, 0), (8, 0), (8, pages.address()),
+                    (8, ids.address()), (8, steps.address()), (4, (g.kv_heads) as u64), (4, (kv.page_size) as u64),
+                    (4, (g.attn_scale) as u64), (8, attn.address()), (4, (cap) as u64),
+                ]);
+                sink(Command::Kernel { role: (self.model.entry(self.registry, 43)?, None, &[(bank, 0, 0, &[24, 32, 40, 48]), (bank, 0, 1, &[72])], &[]), parameters: a.bytes(), grid: [rows, g.kv_heads, 1], block: [128, 1, 1], shared: 25520 })?;
+                let fwht = self.model.recipe.launch_frame::<256>(self.model.recipe.entry(b"qsa_fwht")?,
+                    &[i64::from(rows * g.heads)], &[attn.address(), attn.address()])?;
+                sink(Command::Kernel { role: (fwht_role, None, &[], &[]), parameters: fwht.bytes(), grid: fwht.grid, block: fwht.block, shared: fwht.shared })?;
+                let a = Recipe::arguments::<256>([
+                    (8, attn.address()), (8, qf.address()), (8, ah.address()), (8, row), (8, u64::from(qz)),
+                ]);
+                sink(
+                    Command::Kernel { role: (self.model.entry(self.registry, 35)?, None, &[], &[]), parameters: a.bytes(), grid: [
+                            (row * u64::from(qz))
+                                .div_ceil(256)
+                                .try_into()
+                                .map_err(|_| gpu::Error::Bounds)?,
+                            1,
+                            1,
+                        ], block: [256, 1, 1], shared: 0 },
+                )?;
+                self.model.projection_calls(self.registry, &projection(20, qz, g.n, native(ah), out), &mut sink)
             }
             "router" => {
                 // Strata: `bf16_proj` of `ffn_gate_inp` over the mixed rows
                 // into the logits, then `route` for each row's top 10.
                 let g = self.model.prompt().weights().geometry();
-                if g.experts != 512 {
-                    return Err(gpu::Error::Unsupported);
-                }
                 let (logits, ids, weights) = (range(2)?, range(3)?, range(4)?);
                 let p = Projection {
                     weight: WeightId::Layer {
@@ -1066,9 +1214,6 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let scratch = range(7)?;
                 let weights = model.prompt().weights();
                 let g = model.prompt().weights().geometry();
-                if g.ff != 640 {
-                    return Err(gpu::Error::Unsupported);
-                } // original swiglu_pair binary
                 let row = u64::from(rows);
                 let w = weights
                     .tensor(layer, 28)

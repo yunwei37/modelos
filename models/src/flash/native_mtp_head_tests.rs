@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
 use super::*;
-use crate::flash;
+use crate::flash::{self, Model, vocabulary as v};
+use modelos_core::{memory::state::transfer::MappedRange, model::graph::Resolved};
 use std::vec::Vec;
 #[path = "../../../tests/support/flash_catalogue.rs"]
 mod catalogue;
@@ -45,16 +46,18 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
         model.prompt = flash::Prompt::parse(catalogue::load()).unwrap();
         flash::runtime::tests::with_entries(&model, |registry| {
             let (_weights, maps) = flash::runtime::tests::mapped_weights(&model);
-            let maps: Vec<_> = maps.iter().collect();
-            unsafe { model.prompt().weights().bind(&maps) };
+            let mut maps: Vec<_> = maps.iter().collect();
             let mut owner = support::Owner::new();
             let arena = owner.map(0xb800000000, 16 << 20);
             let r = |i: u64| MappedRange::new(&arena, i << 20, 1 << 20);
-            let mut tail = Tail {
-                rows: 1, draft: 0, logits: r(0), ids: r(1), probabilities: r(2), scratch: r(3),
-                residual: r(4), row: r(5), next_residual: r(6), next_token: r(7),
-                output: r(8), output_probability: r(9),
-            };
+            maps.push(&arena);
+            unsafe { model.prompt().weights().bind(&maps) };
+            let mut operands = [Resolved { kind: 0, value: 0, bytes: 0 }; 11];
+            for (i, operand) in operands[1..].iter_mut().enumerate() {
+                *operand = Resolved { kind: 0, value: r(i as u64).address(), bytes: r(i as u64).bytes() };
+            }
+            let vocabulary_calls = v::Vocabulary { model: &model, registry, operands: &maps,
+                banks: v::BankGroups::new(&[], 1), plans: &[], positions: None, input: None, patch_copies: false };
             let p = flash::Prompt::parse(catalogue::load()).unwrap();
             assert_eq!(TOP_ROW_BYTES, 144);
             let layouts: &[&[(u16, u16)]] = &[
@@ -82,11 +85,8 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
             for group in source().as_array().unwrap() {
                 let group = group.as_array().unwrap();
                 assert_eq!(group.len(), 3);
-                tail.draft = group[2]["values"][7].as_u64().unwrap() as u32;
-                let mut actual = Vec::new();
-                model.native_mtp_head_tail_calls(registry, &tail, &maps, &mut |call| {
-                    actual.push(flash::runtime::tests::observe_call(&model, call)); Ok(())
-                }).unwrap();
+                operands[0].value = group[2]["values"][7].as_u64().unwrap();
+                let actual = v::tests::observe(&vocabulary_calls, "native_mtp_head_tail", 0, 1, &operands, PROBABILITY_KEY);
                 assert_eq!(actual.len(), 3);
                 for (i, c) in group.iter().enumerate() {
                     assert!(c["name"].as_str().unwrap().ends_with(flash::runtime::tests::kernel_name(KEYS[i])));
@@ -94,10 +94,10 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
                     let mut raw: Vec<u8> = serde_json::from_value(c["parameters"].clone()).unwrap();
                     padding(i, &mut raw);
                     let pointers: &[(usize, u64)] = match i {
-                        0 => &[(0, tail.logits.address()), (16, tail.ids.address()), (24, tail.probabilities.address()), (32, tail.scratch.address())],
-                        1 => &[(0, tail.ids.address()), (8, vocabulary)],
-                        _ => &[(0, tail.residual.address()), (16, tail.ids.address()), (24, tail.row.address()), (32, tail.next_residual.address()),
-                            (40, tail.next_token.address()), (48, tail.output.address()), (64, tail.probabilities.address()), (72, tail.output_probability.address())],
+                        0 => &[(0, r(0).address()), (16, r(1).address()), (24, r(2).address()), (32, r(3).address())],
+                        1 => &[(0, r(1).address()), (8, vocabulary)],
+                        _ => &[(0, r(4).address()), (16, r(1).address()), (24, r(5).address()), (32, r(6).address()),
+                            (40, r(7).address()), (48, r(8).address()), (64, r(2).address()), (72, r(9).address())],
                     };
                     for &(at, address) in pointers {
                         assert_eq!(u64::from_le_bytes(actual[i].bytes[at..at + 8].try_into().unwrap()), address);

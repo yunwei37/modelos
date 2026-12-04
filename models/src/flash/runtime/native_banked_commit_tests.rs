@@ -187,7 +187,7 @@ pub(super) fn exercise(
         let mut maps = state.to_vec();
         maps.extend(weights.iter());
         maps.extend(code.iter());
-        maps.extend([native.host.mapping(), native.workspace.mapping(), &command, &local, &seed]);
+        maps.extend([native.host.mapping(), native.workspace.mapping(), &command, &local, &seed, &prompt_data]);
         // The production prompt QSA keeps its TC scorer for >8 rows and its
         // complete recording unchanged when the coherent positions advance.
         for rows in [3, 257] {
@@ -196,23 +196,16 @@ pub(super) fn exercise(
             let mut first = None;
             for position in [0, 33] {
                 crate::flash::qsa::PositionRows::write_iter(&mut positions, position..position + rows, g.idx_top_k, 4);
-                let mut calls = Vec::new();
-                model.qsa_calls(registry, &crate::flash::qsa::Qsa {
-                    layer: g.attention_interval - 1, rows, bank: &banks[0],
-                    positions: unsafe { crate::flash::qsa::PositionRows::after_upload(&positions, chunk(0)) },
-                    head_positions: MappedRange::new(&prompt_data, 1 << 20,
-                        512 * u64::from(g.heads + g.kv_heads + g.idx_heads) * 4),
-                    buffers: crate::flash::qsa::Buffers {
-                        mixed_f16: chunk(1), mixed_bf16: chunk(2), mixed_low: None,
-                        key: chunk(3), value: chunk(4), query_gate: chunk(5), query: chunk(6),
-                        index_key: chunk(7), index_query: chunk(8), scores: chunk(9), ids: chunk(10),
-                        attention: chunk(11), attention_f16: chunk(12), output: chunk(13), scratch: chunk(14),
-                    },
-                }, &maps, &mut |call| {
-            let crate::flash::program::Command::Kernel { role: (_, cluster, ..), parameters, grid, block, shared } = call else { panic!("kernel") };
-                    calls.push((crate::flash::runtime::tests::call_index(model, &call), parameters.to_vec(), grid, block, shared));
-                    Ok(())
-                }).unwrap();
+                let mut operands: Vec<_> = [1, 2, 15, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(chunk)
+                    .into_iter().map(|r| modelos_core::model::graph::Resolved { kind: 0, value: r.address(), bytes: r.bytes() }).collect();
+                operands.push(modelos_core::model::graph::Resolved { kind: 0, value: prompt_data.virtual_address() + (1 << 20),
+                    bytes: 512 * u64::from(g.heads + g.kv_heads + g.idx_heads) * 4 });
+                let prompt_groups = [v::BankGroup::new(&banks[0], 0, rows)];
+                let calls: Vec<_> = v::tests::observe(&v::Vocabulary { model, registry, operands: &maps,
+                    banks: v::BankGroups::new(&prompt_groups, rows), plans: &[],
+                    positions: Some(unsafe { crate::flash::qsa::PositionRows::after_upload(&positions, chunk(0)) }),
+                    input: None, patch_copies: false }, "qsa", g.attention_interval - 1, rows, &operands, 40)
+                    .into_iter().map(|c| (c.role, c.bytes, c.grid, c.block, c.shared)).collect();
                 assert_eq!(calls.iter().filter(|call| call.0 == 40).count(), rows.div_ceil(256) as usize);
                 if let Some(first) = &first { assert_eq!(&calls, first); } else { first = Some(calls); }
             }

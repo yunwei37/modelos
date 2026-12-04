@@ -51,7 +51,6 @@ pub(crate) fn observe(
     operands: &[Resolved], key: u32,
 ) -> Vec<super::super::runtime::tests::ObservedCall> {
     use gpu::{entry::DriverWindows, launch::LocalStorage};
-    let entry = vocabulary.model.entry(vocabulary.registry, key).unwrap().resources();
     let windows = DriverWindows { shared: 0x5000000000, local: 0x5800000000 };
     let local = LocalStorage { address: 0x6000000000, bytes: 1 << 30, bytes_per_thread: 1 << 20, tpc_slots: 512 };
     let mut bytes = std::vec![0; 1 << 20];
@@ -64,7 +63,15 @@ pub(crate) fn observe(
     let mut end: usize = 0;
     (0..program.recording.kernels).map(|_| {
         let bank = end.next_multiple_of(256);
-        let qmd = (bank + entry.constant0_bytes).next_multiple_of(256);
+        let (key, entry, qmd) = core::iter::once(key).chain(0..vocabulary.model.prompt().kernels()).find_map(|key| {
+            let entry = vocabulary.model.entry(vocabulary.registry, key).ok()?.resources();
+            let qmd = (bank + entry.constant0_bytes).next_multiple_of(256);
+            let raw = program.descriptors.get(qmd + 128..qmd + 136)?;
+            let lo = u32::from_le_bytes(raw[..4].try_into().unwrap());
+            let hi = u32::from_le_bytes(raw[4..].try_into().unwrap());
+            (((u64::from(lo) << 4) | (u64::from(hi & 0x1fffff) << 36)) == entry.program)
+                .then_some((key, entry, qmd))
+        }).unwrap();
         let word = |i: usize| u32::from_le_bytes(program.descriptors[qmd + i * 4..qmd + i * 4 + 4].try_into().unwrap());
         assert_eq!((u64::from(word(32)) << 4) | (u64::from(word(33) & 0x1fffff) << 36), entry.program);
         end = qmd + 384;
@@ -76,7 +83,7 @@ pub(crate) fn observe(
             role: key, bytes: program.descriptors[start..start + entry.parameter_bytes as usize].to_vec(),
             grid: core::array::from_fn(|axis| [word(39), word(40) & 0xffff, word(41) & 0xffff][axis]
                 * cluster.map_or(1, |c| c.dimensions[axis])),
-            block: [word(34) & 0xffff, word(34) >> 16, word(35) & 0xff], shared: 0, cluster,
+            block: [word(34) & 0xffff, word(34) >> 16, word(35) & 0xff], shared: (word(36) & 0x7ff) << 7, cluster,
         }
     }).collect()
 }

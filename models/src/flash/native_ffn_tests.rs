@@ -64,7 +64,7 @@ fn expert_input_quantizer_keeps_original_i64_abi_and_separate_image() {
                     assert_eq!(args[2], u64::from(rows) * 2560);
                     assert_eq!(call.grid, [rows * 10, 1, 1]);
                     assert_eq!(call.block, [256, 1, 1]);
-                    assert_eq!((call.role, call.cluster, call.shared), (EXPERT_QUANTIZE_KEY, None, 0));
+                    assert_eq!((call.role, call.cluster, call.shared), (EXPERT_QUANTIZE_KEY, None, 1024));
                 }
             });
         })
