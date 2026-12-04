@@ -104,6 +104,8 @@ The three 27B MTP controls run on lab without unused Flash disk dependencies,
 keeping all 18 labelled windows. W2 vLLM uses the original 8192-token MTP
 launcher rather than the 262144-token W1 wrapper; the largest offered W2
 input plus output is 550 tokens. MTP, precision, requests and SLOs are retained.
+The vLLM launcher uses CUDA 13 from its declared environment, including NVCC,
+rather than an undeclared `/workspaces/build/perf/cuda` installation.
 RQ2 selects Flash sessions 1/2/4 independently, preserving the same source turns,
 tool gaps and observation windows. Closed batches report batch TTFT and
 first-to-final token time with their own boundaries; they do not report full
