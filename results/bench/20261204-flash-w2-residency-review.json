@@ -1,0 +1,369 @@
+{
+  "recorded_at": "2026-12-04T19:27:02.636200+00:00",
+  "execution_commit": "ff3072634820d7fce9d90e5092130896d8d8812e",
+  "source": "results/bench/20261204T160011Z-ff3072634-modelos-g485.json",
+  "raw_archive": "/workspaces/.agent-state/coordinator/analysis/t-1640-lab-perf-flash-w2-3700ms-prefill/47371009858.zip",
+  "observations": {
+    "points": 18,
+    "requests_per_point": 1,
+    "fresh_guest_activation_per_point": true,
+    "case_id": "sharegpt-0",
+    "prefix_group": "",
+    "first_submit_position": 0,
+    "ttft_ms": [
+      3630.135212,
+      4781.199463
+    ],
+    "prefill_s": [
+      3.607355719,
+      4.756613794
+    ],
+    "retained_prefixes_or_experts_between_points": false,
+    "first_request_input_tokens": [
+      46,
+      92
+    ],
+    "prefix_reuse_between_these_points": "Each point has its own guest activation and one request. Position 0 in every first TRACE_SUBMIT records full-prompt prefill in that guest.",
+    "first_touch_followup": "Main already contains 848717e42, which preserves large pages for first-touch input aliases; these 16:00 receipts execute ff3072634 before that change."
+  },
+  "prefix_path": {
+    "lookup": "os/memory/tier/prefix.rs:Store::start_restore -> scoped radix acquire_prefix",
+    "skip": "os/engine/objects.rs:accept_prefix_restore sets Request.position from receipt.consumed; Flash program_facts consumes from that position",
+    "save": "Flash recurrent snapshots copy committed running state, consumed Q8 pages and page maps; scheduler leaves the final prompt input for identical-prompt reuse",
+    "reset": "Flash reset only applies when the reservation has no valid committed Version and no preceding round; fenced restore sets that Version",
+    "disk": "PLE rows use original disk reads each Step; Expert misses use retained RAM slots. No cache survives a fresh guest."
+  },
+  "fix": {
+    "path": "os/memory/tier.rs:RamTier::victim",
+    "before": "Random draws for unused slots, random draws for released slots, then scans for both classes. A missed unused-slot draw may evict a released warm Expert first.",
+    "after": "Each class finishes its draw and scan before the next class. Preserve pinned, kept and unavailable slots, original source request order and replacement policy.",
+    "regression": {
+      "pool_slots": 256,
+      "valid_clock_prefix": [
+        1,
+        1,
+        0
+      ],
+      "unavailable_suffix": 253,
+      "request_seed": 3,
+      "baseline_victim": 1,
+      "fixed_victim": 2
+    },
+    "expected_effect": "Avoid that unnecessary warm-Expert eviction and its later three-part disk refill. Device TTFT/TPOT effect is not measured here.",
+    "production_delta": -5,
+    "test_delta": 0
+  },
+  "validation": {
+    "baseline_tier_tests_passed": 33,
+    "baseline_regression_exitcode": 101,
+    "changed_tier_and_source_tests_passed": 34,
+    "device_slot": "Next existing scheduled frozen Flash W2/AgentX slot; no new GPU dispatch",
+    "os_lib_tests_ordinary_and_kernel": 34,
+    "flash_route_tests_ordinary_and_kernel": 6,
+    "host_compile_modes": [
+      "os plain",
+      "os kernel",
+      "models plain",
+      "models kernel"
+    ],
+    "checks": [
+      {
+        "name": "compile-os-plain",
+        "exitcode": 0,
+        "seconds": 7.11692921599024
+      },
+      {
+        "name": "compile-os-kernel",
+        "exitcode": 0,
+        "seconds": 15.880973783991067
+      },
+      {
+        "name": "compile-models-plain",
+        "exitcode": 0,
+        "seconds": 34.899612408014946
+      },
+      {
+        "name": "compile-models-kernel",
+        "exitcode": 0,
+        "seconds": 36.930210399994394
+      },
+      {
+        "name": "focused-os-kernel",
+        "exitcode": 0,
+        "seconds": 0.08664460500585847
+      },
+      {
+        "name": "focused-flash-plain",
+        "exitcode": 0,
+        "seconds": 0.0638561760133598
+      },
+      {
+        "name": "focused-flash-kernel",
+        "exitcode": 0,
+        "seconds": 0.060586392995901406
+      },
+      {
+        "name": "role",
+        "exitcode": 0,
+        "seconds": 61.06026446199394
+      }
+    ],
+    "real_x86_64_unknown_none_role_release_build": "passed",
+    "new_selected_failures": 0,
+    "total_focused_rust_passes": 80
+  },
+  "points": [
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400013084127708",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3662.945264,
+      "tpot_ms": 11.691921406374503,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 447
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400118503704883",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3758.295912,
+      "tpot_ms": 11.834227944223109,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400165543404048",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3846.099882,
+      "tpot_ms": 11.607592836653387,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 448
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400208795023219",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3974.586537,
+      "tpot_ms": 12.019478928286853,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400250425575057",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3913.940813,
+      "tpot_ms": 11.95571838247012,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400291671111653",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3683.942266,
+      "tpot_ms": 11.802822111553786,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400331582148286",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 92,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 4342.987049,
+      "tpot_ms": 11.886399601593626,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 91,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400386255060761",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 92,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3925.904466,
+      "tpot_ms": 12.004553478087649,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 91,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400433630677865",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 92,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 3952.935981,
+      "tpot_ms": 11.91933950996016,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 91,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400476229177201",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 92,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 4103.882484,
+      "tpot_ms": 12.0480686812749,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 91,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400529914335153",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 92,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 4781.199463,
+      "tpot_ms": 12.097892338645417,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 91,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400575271114769",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 92,
+      "output_tokens": 252,
+      "cached_input_tokens": null,
+      "ttft_ms": 4211.592586,
+      "tpot_ms": 12.82804880876494,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 91,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400621621911021",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 504,
+      "cached_input_tokens": null,
+      "ttft_ms": 3907.111091,
+      "tpot_ms": 11.907651777335984,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400686616763407",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 504,
+      "cached_input_tokens": null,
+      "ttft_ms": 4059.823262,
+      "tpot_ms": 13.39428579920477,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400743744194928",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 504,
+      "cached_input_tokens": null,
+      "ttft_ms": 3675.289672,
+      "tpot_ms": 11.834027347912524,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400794801879855",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 504,
+      "cached_input_tokens": null,
+      "ttft_ms": 3810.57779,
+      "tpot_ms": 12.410303093439364,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400847172818916",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 504,
+      "cached_input_tokens": null,
+      "ttft_ms": 4535.925247,
+      "tpot_ms": 15.455238387673957,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 449
+    },
+    {
+      "receipt": "bench-agentx-flash-modelos-sample20-1796400900004172669",
+      "case_id": "sharegpt-0",
+      "prefix_group": "",
+      "input_tokens": 46,
+      "output_tokens": 504,
+      "cached_input_tokens": null,
+      "ttft_ms": 3630.135212,
+      "tpot_ms": 11.870033894632206,
+      "fresh_activation": true,
+      "first_submit_position": 0,
+      "first_submit_rows": 45,
+      "fault_packets_in_first_90260_log_bytes": 448
+    }
+  ]
+}

@@ -21,8 +21,10 @@ these owner-maintained facts instead of observing every Expert again.
 Assignment claims the fitting Expert prefix once, fixing its retained atomic
 slot table and required reads before publishing the source request. Capacity
 leaves that prefix pinned; completion or drained cancellation releases the same
-table. Keep handling counts usable and kept slots in one clock traversal,
-sharing those counts between cursor limiting and surplus return.
+table. Replacement exhausts unused slots by draw and scan before considering
+released blobs, so a missed random draw cannot discard a warm Expert while an
+empty slot remains. Keep handling shares one usable/kept clock count between
+cursor limiting and surplus return.
 Ranked seed keys use Source's ordinary multi-lane requests, including across
 layers. Only complete requests set KEPT, within the current keep budget; stopped
 requests retain their slot ownership until accepted I/O drains, leaving complete

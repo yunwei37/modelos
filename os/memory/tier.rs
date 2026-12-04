@@ -587,14 +587,9 @@ impl RamTier {
                     return Some(at);
                 }
             }
-        }
-        // The `lru` policy takes the coldest slot in cursor order: unused,
-        // then released. A bounded random draw can miss the last available
-        // slot, especially in a partially allocated chunk whose suffix is
-        // unavailable(3); this scan finds a remaining unpinned slot before
-        // exhaustion is reported. Class 2 is pinned by the current
-        // assignment and is never a replacement destination.
-        for want in 0..2u8 {
+            // Exhaust this class before trying released blobs: random draws
+            // can miss the last unused slot in a partially allocated chunk.
+            // The same scan implements cursor-order replacement for `lru`.
             for offset in 0..slots {
                 let at = (h.wrapping_add(offset) % slots) as usize;
                 if clock[at] == want && sizing.slot_bytes(at) >= bytes {
@@ -698,7 +693,6 @@ mod tests {
         unsafe {
             let tier = RamTier::new();
             let free = objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes);
-            // A minimum larger than available RAM cannot leak unpublished pins.
             let sizing = Sizing {
                 blobs: [4096; MAX_LAYERS],
                 layers: 64,
@@ -712,8 +706,11 @@ mod tests {
             assert!(tier.slot_address(0).is_none());
             let (admitted, mut pins) = grant(Sizing { minimum_slots: 3, ..sizing }, 0);
             assert_eq!(tier.adopt(&admitted, &mut pins), Some(POOL_CHUNK as u32));
+            let mut clock = [3; POOL_CHUNK];
+            clock[..3].copy_from_slice(&[1, 1, 0]);
+            tier.reshuffle(3); // These draws miss the last unused slot.
+            assert_eq!(tier.victim(&mut clock, 4096), Some(2));
             tier.reshuffle(1);
-            // Capacity returns the actually pinned prefix, retained until release.
             let entries = [500, 501, 502, 503];
             let claimed = [const { AtomicU32::new(0) }; 4];
             let mut missing = [0; 4];
@@ -759,8 +756,6 @@ mod tests {
             }
             tier.retire().unwrap();
             assert_eq!(objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes), free);
-            // A prompt can miss all 512 Experts. In particular entry 511
-            // must identify its own slot on failure, without u8 truncation.
             let (admitted, mut pins) = grant(Sizing { minimum_slots: 512, ..sizing }, 0);
             assert!(tier.adopt(&admitted, &mut pins).unwrap() >= 512);
             let entries = core::array::from_fn::<_, 512, _>(|i| i as u32);
