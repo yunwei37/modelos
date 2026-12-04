@@ -557,9 +557,9 @@ fn true_target_rows_keep_their_workspace_offset_across_draft_shape_changes() {
     let saved = maximum.view(range, B::MtpTarget);
     assert_eq!(
         saved.bytes(),
-        u64::from(schema.facts().rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS)) * u64::from(schema.facts().hidden) * 2
+        u64::from(schema.facts().rows.min(schema.recipe.rows(b"gdn_prompt").max().unwrap())) * u64::from(schema.facts().hidden) * 2
     );
-    let prompt_rows = schema.facts().rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS);
+    let prompt_rows = schema.facts().rows.min(schema.recipe.rows(b"gdn_prompt").max().unwrap());
     let chunk = schema.program.fact(0);
     for layout in [
         Layout::for_shape(&schema, &graph, 1, None).unwrap(),

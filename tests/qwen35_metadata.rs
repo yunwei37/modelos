@@ -95,7 +95,7 @@ fn sixteen_actual_reservations_stage_cold_then_mixed_known_input_waves() {
         },
         chunk: |_| None,
     };
-    let written = round(&work, 0).write(&layout, &mut out, None, None).unwrap();
+    let written = round(&work, 0).write(&schema.recipe, &layout, &mut out, None, None).unwrap();
     assert_eq!(
         (
             written.summary.rows,
@@ -135,7 +135,7 @@ fn sixteen_actual_reservations_stage_cold_then_mixed_known_input_waves() {
         warm[i].token = 901 + i as u32;
     }
     let work = warm;
-    let written = round(&work, 8).write(&layout, &mut out, None, None).unwrap();
+    let written = round(&work, 8).write(&schema.recipe, &layout, &mut out, None, None).unwrap();
     assert_eq!(
         (
             written.summary.indices,
@@ -172,7 +172,7 @@ fn sixteen_actual_reservations_stage_cold_then_mixed_known_input_waves() {
         .map(|_| std::cell::UnsafeCell::new(0u8))
         .collect();
     let port = modelos_models::qwen3_5::metadata::Port::new(layout, dest, whole(&map), whole(&source).sub(0, 4096));
-    let bound = unsafe { port.prepare(&cells, round(&work, 8).common, |_| None, None, None) }.unwrap();
+    let bound = unsafe { port.prepare(&schema.recipe, &cells, round(&work, 8).common, |_| None, None, None) }.unwrap();
     assert!(bound.initial_slots.is_empty());
     assert_eq!(
         bound.inputs.ids.mapping().object(),
@@ -245,7 +245,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
         },
         chunk: |_| None,
     }
-    .write(&layout, &mut out, None, None)
+    .write(&schema.recipe, &layout, &mut out, None, None)
     .unwrap();
     assert_eq!(
         (
@@ -313,7 +313,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
         },
         chunk: |_| Some(2),
     }
-    .write(&layout, &mut out, None, None)
+    .write(&schema.recipe, &layout, &mut out, None, None)
     .unwrap();
     assert_eq!(written.physical_rows, 16);
     assert_eq!(written.summary.rows, 16);
@@ -457,7 +457,7 @@ fn parallel_prompt_metadata_uses_exact_reservations_ragged_chunks_and_physical_p
             common: common(&work),
             chunk: |_| None,
         }
-        .write(&layout, &mut out, None, None)
+        .write(&schema.recipe, &layout, &mut out, None, None)
         .unwrap();
         let published = upload(&layout, written, &out);
         let bound = unsafe { written.bind(&layout, &out, dest) };
@@ -620,7 +620,7 @@ fn one_prompt_token_keeps_extend_tables_while_a_real_decode_uses_decode_tables()
             common,
             chunk: |_| None,
         }
-        .write(&layout, &mut out, None, None)
+        .write(&schema.recipe, &layout, &mut out, None, None)
         .unwrap();
         let published = upload(&layout, written, &out);
         let bound = unsafe { written.bind(&layout, &out, dest) };
@@ -729,6 +729,7 @@ fn verification_packs_candidate_rows_and_keeps_state_columns_with_the_lease() {
     let candidates = [101, 102, 103, 201, 202];
     let written = round
         .write(
+            &schema.recipe,
             &layout,
             &mut out,
             Some(Verification {
@@ -804,6 +805,7 @@ fn verification_packs_candidate_rows_and_keeps_state_columns_with_the_lease() {
     round.chunk = |_| Some(2);
     let split = round
         .write(
+            &schema.recipe,
             &layout,
             &mut out,
             Some(Verification {
@@ -885,7 +887,7 @@ fn shifted_draft_ids_keep_target_positions_and_the_same_parent_writer() {
     let shifted_ids = [102, 103, 201];
     let known = shifted_ids.map(std::cell::UnsafeCell::new);
     let written = round
-        .write(&layout, &mut out, None, Some(Draft { known: &known[..2], next: 201, rows: 16 }))
+        .write(&schema.recipe, &layout, &mut out, None, Some(Draft { known: &known[..2], next: 201, rows: 16 }))
         .unwrap();
     let bound = unsafe { written.bind(&layout, &out, dest) };
     assert_eq!((written.summary.rows, written.physical_rows), (3, 16));
@@ -929,7 +931,7 @@ fn shifted_draft_ids_keep_target_positions_and_the_same_parent_writer() {
         ..round
     };
     let next = round
-        .write(&layout, &mut out, None, Some(Draft { known: &[], next: 202, rows: 1 }))
+        .write(&schema.recipe, &layout, &mut out, None, Some(Draft { known: &[], next: 202, rows: 1 }))
         .unwrap();
     assert_eq!((next.summary.rows, next.physical_rows), (1, 1));
     assert_eq!(reservation.writer(), Some(77));
@@ -1024,6 +1026,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
     let mut out = vec![0xa5; layout.bytes() as usize];
     let written = round
         .write(
+            &schema.recipe,
             &layout,
             &mut out,
             Some(Verification {
@@ -1056,7 +1059,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
     assert_eq!(word(bound.inputs.tables.kv_indptr, 1), 262144);
     assert_eq!(reservation.writer(), None);
     drop(bound);
-    let draft = round.write(&layout, &mut out, None, Some(Draft { known: &[std::cell::UnsafeCell::new(102), std::cell::UnsafeCell::new(103)], next: 104, rows: 16 })).unwrap();
+    let draft = round.write(&schema.recipe, &layout, &mut out, None, Some(Draft { known: &[std::cell::UnsafeCell::new(102), std::cell::UnsafeCell::new(103)], next: 104, rows: 16 })).unwrap();
     assert_eq!((draft.summary, draft.physical_rows), (written.summary, 16));
     let ordinary_work = [Work {
         count: 1,
@@ -1079,7 +1082,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
         },
         chunk: |_| Some(chunk),
     }
-    .write(&layout, &mut out, None, None)
+    .write(&schema.recipe, &layout, &mut out, None, None)
     .unwrap();
     assert_eq!((ordinary.summary.rows, ordinary.physical_rows), (1, 1));
     assert!(ordinary.summary.partial_rows > 64);

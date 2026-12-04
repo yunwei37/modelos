@@ -478,7 +478,7 @@ impl<'a> Binding<'a> {
             for (i, passes) in intent.request_passes().enumerate() {
                 for pass in &passes[1..] {
                     let (prime, shape_rows) = (pass.pass == 1, pass.target_rows);
-                    let shape_rows = if shape_rows > 16 { qwen3_5::workspace::prompt_rows(shape_rows)? } else { qwen3_5::workspace::padded_rows(shape_rows)? };
+                    let shape_rows = rounds.model.schema().recipe.physical_rows(b"embedding", shape_rows)?;
                     let variants = if round.verify { round.work[i].count } else { 1 };
                     let first = METADATA * 8 + snapshots * stride;
                     let mut prepared = None;

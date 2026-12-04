@@ -463,7 +463,7 @@ fn a_hybrid_kv_in_extents_apart_initializes_and_binds_over_every_extent() {
             prompt_stride: schema.facts().sequence,
             reservations: &assignments, kv,
         };
-        let bound = unsafe { port.prepare(&cells, common(), |_| None, None, None) }.unwrap();
+        let bound = unsafe { port.prepare(&schema.recipe, &cells, common(), |_| None, None, None) }.unwrap();
         assert_eq!(bound.inputs.requests.len(), work.len());
     }
     owner.retire(destination);

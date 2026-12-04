@@ -217,6 +217,18 @@ impl<'a> Recipe<'a> {
         Ok(Self::named(&self.entries, name)? as u32)
     }
 
+    /// Physical row specializations recorded after a stage's name.
+    pub fn rows<'s>(&'s self, name: &'s [u8]) -> impl Iterator<Item = u32> + 's {
+        self.stages.iter().filter_map(move |stage| {
+            let suffix = stage.record.name().strip_prefix(name)?;
+            Some(u32::from_le_bytes(suffix.try_into().ok()?))
+        })
+    }
+    /// Smallest recorded specialization that holds the live rows.
+    pub fn physical_rows(&self, name: &[u8], live: u32) -> Result<u32> {
+        self.rows(name).filter(|&rows| live != 0 && rows >= live).min().ok_or(Error::Bounds)
+    }
+
     /// Check invocation arity and evaluate into a frame sized for the caller's ABI.
     pub fn launch_frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64]) -> Result<Launch<N>> {
         let e = self.entries.get(entry as usize).ok_or(Error::Invalid)?;

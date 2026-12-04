@@ -19,7 +19,7 @@ use modelos_models::qwen3_5::{
     prompt,
     prompt_tables::{Plan, Request, Tables},
     state,
-    workspace::{prompt_rows, Buffer as B, Layout},
+    workspace::{Buffer as B, Layout},
     Op,
 };
 #[path = "support/hybrid_input.rs"]
@@ -132,10 +132,6 @@ fn ragged_chunk_tables_follow_each_live_sequence() {
     assert_eq!(initial, [1, 0, 1]);
     assert_eq!(offsets, [0, 2, 3, 5]);
     assert_eq!(chunks, [0, 0, 0, 1, 1, 0, 2, 0, 2, 1]);
-    assert_eq!(
-        (prompt_rows(125).unwrap(), prompt_rows(193).unwrap()),
-        (128, 2048)
-    );
     // A prepared recipe retains values after a caller's temporary table dies.
     let retained = {
         let temporary = [Request {
@@ -294,7 +290,7 @@ fn exercise(record: bool, whole: bool) {
             chunk_indices: &mut chunk_indices,
             chunk_offsets: &mut offsets,
         });
-        let rows = prompt_rows(tokens).unwrap();
+        let rows = model.schema().recipe.physical_rows(b"gdn_prompt", tokens).unwrap();
         let layout = Layout::for_shape(model.schema(), &model.architecture(), rows, Some((requests, shape.chunks))).unwrap();
         let scratch = Scratch::bind(layout, MappedRange::new(&workspace, 0, layout.bytes()), at(0, 4096), at(261120, 128));
         let head_rows = layout.sample_rows();

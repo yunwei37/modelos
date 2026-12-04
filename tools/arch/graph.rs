@@ -110,7 +110,7 @@ pub fn hybrid(model: &Model<'_, Schema<'_>>, source: &Source<'_>) -> Vec<u8> {
         let b = unsafe { core::mem::transmute::<usize, Buffer>(index) };
         use Buffer::*;
         let (element, dims) = match b {
-            MtpTarget => (2, [Term::constant(f.rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS)), Term::constant(h), one]),
+            MtpTarget => (2, [Term::constant(f.rows.min(schema.recipe.rows(b"gdn_prompt").max().unwrap())), Term::constant(h), one]),
             Residual | Hidden => (2, [r, Term::constant(h), one]),
             Packed => (2, [r, Term::constant((channels + v).max(2 * q + 2 * k)), one]),
             QuantFp8 => (1, [r, Term::constant(h.max(q).max(v)), one]),
@@ -236,10 +236,9 @@ pub fn hybrid(model: &Model<'_, Schema<'_>>, source: &Source<'_>) -> Vec<u8> {
     stage("sample", "sample", seg::DECODE_SAMPLE, layers-1, &l);
     stage("sample", "sample", seg::PROMPT_SAMPLE, layers-1, &l);
     let out = w.finish();
-    let maximum = Layout::for_shape(schema, &Graph::parse(&out).unwrap(), f.rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS),
-        Some((f.batch, f.rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS).div_ceil(chunk) + f.batch - 1))).unwrap();
+    let maximum = Layout::maximum(schema, &Graph::parse(&out).unwrap()).unwrap();
     let staging = hybrid_staging(model, maximum.bytes(), chunk).unwrap();
-    let slots = 16;
+    let slots = schema.recipe.rows(b"sample").max().unwrap();
     let has_mtp = modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1).unwrap().has_mtp();
     for (class, rows, mtp) in [(1, slots, true), (2, slots, false), (3, maximum.rows(), true), (4, maximum.rows(), false)] {
         if mtp && !has_mtp { continue; }
@@ -281,6 +280,7 @@ pub fn hybrid_program(directory: modelos_core::image::NativeDirectory<'_>, sourc
 // Command envelopes are published with the recipes, never inferred at runtime.
 fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u32) -> Result<StagingLayout> {
     let bank = 0;
+    let schema = model.schema();
     let target = {
         let f = model.schema().facts();
         let state = modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1)?;
@@ -291,14 +291,14 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
             + zero_copies(0, 0, recurrent, 4096).count()) * counts[0] as usize)
             * f.batch as usize);
         let [_, vh, _, vd, _] = model.schema().linear_geometry();
-        let matrix = (((u64::from(f.rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS))
+        let matrix = (((u64::from(f.rows.min(schema.recipe.rows(b"gdn_prompt").max().unwrap()))
             * u64::from(vh))
             * u64::from(chunk))
             * 2);
         let resets = zero_copies(0, 0, matrix, 4096).count();
         let columns = (f.query_heads as u64 * f.head_dim as u64).max(vh as u64 * vd as u64);
         let tails =
-            (zero_copies(0, 0, f.rows.min(modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS) as u64 * columns * 2, 4096).count()
+            (zero_copies(0, 0, f.rows.min(schema.recipe.rows(b"gdn_prompt").max().unwrap()) as u64 * columns * 2, 4096).count()
                 * f.layers as usize);
         let copies = ((((((clears + resets)
             + (counts[0] as usize + counts[1] as usize) * 2)
@@ -313,7 +313,7 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
         let mut projections = 0;
         for weight in modelos_models::qwen3_5::mtp::Weight::ALL {
             let mut maximum = 0;
-            for rows in [1, 16, modelos_models::qwen3_5::workspace::PROMPT_WAVE_ROWS] {
+            for rows in schema.recipe.rows(b"embedding") {
                 let p = descriptor.projection(weight, rows)?;
                 maximum = maximum.max(if matches!(p.mode, 2 | 3) { 2 } else { 1 });
             }

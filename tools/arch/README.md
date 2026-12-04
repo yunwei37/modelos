@@ -177,3 +177,8 @@ it holds the original template and specialization records for subsequent builds.
 Publication replaces the private metadata in the sole Image and clears its former
 template/specialization tail. The runtime accepts only the deployed schema and
 reads launch policy from Recipe/Program. Raw captures and input generation stay.
+
+Hybrid physical row selection and maximum scratch rows come from the existing
+Recipe stage names, whose suffix is the row count as a little-endian u32.
+Metadata, the planner and workspace sizing query the same declarations; kernel
+ABI restrictions remain in their original recipes.

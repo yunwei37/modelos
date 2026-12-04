@@ -381,8 +381,9 @@ These bytes grant no row lease, state visibility or Version publication.
 
 `modelos.arch` declares buffer shapes, sizes and order; `Graph::layout` places
 them at the kernels’ original 256-byte alignment. The workspace supplies only
-dynamic row/chunk counts and recipe-selected workspaces. It separates physical matrix rows (128/2,048),
-live Requests and padded head rows (1/16). FP32 gating/cumulative values, dense
+dynamic row/chunk counts and recipe-selected workspaces. Physical matrix and
+sample rows come from the Image Recipe stage declarations; padded rows own
+no Request/state slot. FP32 gating/cumulative values, dense
 Q/K/V, chunk intermediates and BF16 history blocks share the owner's one
 scratch Mapping. Logits and sampler storage scale with head rows. The current
 prompt layout reserves direct-attention intermediates only; a partitioned

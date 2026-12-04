@@ -103,7 +103,7 @@ impl<'a> Rounds<'a> {
                 self.device.compute_units,
             ))
         };
-        let b = self.metadata.prepare(cpu, common, chunk, verification, draft)?;
+        let b = self.metadata.prepare(&self.model.schema().recipe, cpu, common, chunk, verification, draft)?;
         let prompt = if draft.is_some() {
             // One next token uses the draft's selected tail, including padded decode.
             (b.written.physical_rows > 1).then_some((1, 1))

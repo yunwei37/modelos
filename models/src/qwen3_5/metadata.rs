@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Hybrid wave metadata from the same Qwen prompt arena/Memory reservations.
 //! Frozen Work and retained assignments write the kernel operands directly.
-use super::{forward, image::Schema, plan, prompt, prompt_tables, state, workspace};
+use super::{forward, image::Schema, plan, prompt, prompt_tables, state};
 use crate::qwen3::native::metadata as common;
 use core::{cell::UnsafeCell, slice};
 use modelos_core::gpu::{Error, Result};
@@ -56,7 +56,7 @@ pub struct Layout {
 impl Layout {
     pub fn for_model(schema: &Schema<'_>, tokens: u32) -> Result<Self> {
         let f = schema.facts();
-        let rows = f.rows.min(workspace::PROMPT_WAVE_ROWS);
+        let rows = f.rows.min(schema.recipe.rows(b"gdn_prompt").max().ok_or(Error::Missing)?);
         let state = state::Layout::for_tokens(schema, tokens)?;
         let chunk = schema.program.fact(0);
         let conv_tokens = schema.program.fact(1);
@@ -184,6 +184,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
     /// activation owns the immutable sink zeros.
     pub fn write(
         &self,
+        recipe: &modelos_core::gpu::program::Recipe<'_>,
         l: &Layout,
         out: &mut [u8],
         verification: Option<Verification<'_>>,
@@ -200,9 +201,9 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         let rows = if let Some(d) = draft {
             d.rows
         } else if parallel {
-            workspace::prompt_rows(logical)?
+            recipe.physical_rows(b"gdn_prompt", logical)?
         } else {
-            workspace::padded_rows(if verifying { logical } else { live as u32 })?
+            recipe.physical_rows(b"sample", if verifying { logical } else { live as u32 })?
         } as usize;
         let sequences = if parallel || verifying || drafting {
             live
@@ -480,6 +481,7 @@ impl<'a> Port<'a> {
     /// through that round's real fence; serialized indices do not retain pins.
     pub unsafe fn prepare(
         &self,
+        recipe: &modelos_core::gpu::program::Recipe<'_>,
         cpu: &'a [core::cell::UnsafeCell<u8>],
         common: common::Metadata<'_>,
         chunk: impl Fn(u32) -> Option<u32>,
@@ -491,7 +493,7 @@ impl<'a> Port<'a> {
         let written = Round {
             common,
             chunk,
-        }.write(&self.layout, out, verification, draft)?;
+        }.write(recipe, &self.layout, out, verification, draft)?;
         core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
         Ok(written.bind(&self.layout, out, self.destination))
     }

@@ -60,25 +60,6 @@ pub enum Buffer {
     MtpWorkspace,
 }
 pub const COUNT: usize = Buffer::MtpWorkspace as usize + 1;
-/// Original available matrix shapes. Padded rows own no Request/state slot;
-/// metadata supplies the source kernels' negative GDN index and KV sink0.
-pub fn padded_rows(live: u32) -> Result<u32> {
-    match live {
-        1 => Ok(1),
-        2..=16 => Ok(16),
-        _ => Err(Error::Bounds),
-    }
-}
-/// Largest original prompt matrix specialization. Logical Step rows may
-/// span several fenced waves through the same charged scratch arena.
-pub const PROMPT_WAVE_ROWS: u32 = 2048;
-pub fn prompt_rows(tokens: u32) -> Result<u32> {
-    match tokens {
-        1..=128 => Ok(128),
-        129..=2048 => Ok(2048),
-        _ => Err(Error::Bounds),
-    }
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Layout {
     rows: u32,
@@ -99,14 +80,14 @@ impl Layout {
     pub fn maximum(schema: &Schema<'_>, graph: &Graph<'_>) -> Result<Self> {
         let f = schema.facts();
         let chunk = schema.program.fact(0);
-        Self::for_shape(schema, graph, f.rows.min(PROMPT_WAVE_ROWS),
-            Some((f.batch, f.rows.min(PROMPT_WAVE_ROWS).div_ceil(chunk) + f.batch - 1)))
+        let rows = schema.recipe.rows(b"gdn_prompt").max().ok_or(Error::Missing)?.min(f.rows);
+        Self::for_shape(schema, graph, rows, Some((f.batch, rows.div_ceil(chunk) + f.batch - 1)))
     }
     /// Original matrix rows, with a prompt's live Requests and chunk count.
     pub fn for_shape(schema: &Schema<'_>, graph: &Graph<'_>, rows: u32, prompt: Option<(u32, u32)>) -> Result<Self> {
         let (requests, chunks) = prompt.unwrap_or((rows, 0));
         let prompt = prompt.is_some();
-        let sample_rows = if prompt { padded_rows(requests)? } else { rows };
+        let sample_rows = if prompt { schema.recipe.physical_rows(b"sample", requests)? } else { rows };
         let mut semaphores = u64::from(sample_rows) * 4;
         let mut workspace = 1;
         let mtp = schema.mtp();
@@ -156,26 +137,5 @@ impl Layout {
     pub fn view<'a>(&self, range: MappedRange<'a>, buffer: Buffer) -> MappedRange<'a> {
         let index = buffer as usize;
         range.sub(self.offsets[index], self.sizes[index])
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn decode_rows_pad_to_the_original_matrix_shapes() {
-        assert_eq!(padded_rows(1), Ok(1));
-        assert_eq!(padded_rows(2), Ok(16));
-        assert_eq!(padded_rows(16), Ok(16));
-        assert_eq!(padded_rows(0), Err(Error::Bounds));
-        assert_eq!(padded_rows(17), Err(Error::Bounds));
-    }
-    #[test]
-    fn prompt_rows_pick_the_smaller_specialization_that_fits() {
-        assert_eq!(prompt_rows(1), Ok(128));
-        assert_eq!(prompt_rows(128), Ok(128));
-        assert_eq!(prompt_rows(129), Ok(2048));
-        assert_eq!(prompt_rows(PROMPT_WAVE_ROWS), Ok(2048));
-        assert_eq!(prompt_rows(0), Err(Error::Bounds));
-        assert_eq!(prompt_rows(PROMPT_WAVE_ROWS + 1), Err(Error::Bounds));
     }
 }

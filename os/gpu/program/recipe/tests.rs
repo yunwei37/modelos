@@ -199,3 +199,25 @@ fn a_stage_runs_its_true_launches_in_order_over_inputs_and_operands() {
     assert_eq!(seen, [(b"first".to_vec(), 3, 0, 0), (std::vec![], 0, 0x80, 9)]);
     assert!(matches!(recipe.stage(b"none", 8, input, &[0x40], &mut |_, _| Ok(())), Err(Error::Missing)));
 }
+#[test]
+fn physical_rows_follow_the_image_stage_declarations() {
+    let mut words = std::vec![0, 0, 0, 0, 0, 7, 7, 5];
+    for (op, rows) in [(b"sample".as_slice(), 1u32), (b"sample", 16),
+        (b"gdn_prompt", 128), (b"gdn_prompt", 2048), (b"gdn_prompt", 4096)] {
+        let text = [op, &rows.to_le_bytes()].concat();
+        let mut record = std::vec![0, text.len() as u32, 0, 0, 0, 0, 0];
+        name(&mut record, &text);
+        record[0] = record.len() as u32;
+        words.extend(record);
+    }
+    let mut bytes = b"MOSRCP01".to_vec();
+    bytes.extend(words[2..].iter().flat_map(|w| w.to_le_bytes()));
+    let recipe = Recipe::parse(&bytes).unwrap();
+    for (op, live, expected) in [(b"sample".as_slice(), 1, 1), (b"sample", 2, 16),
+        (b"sample", 16, 16), (b"gdn_prompt", 1, 128), (b"gdn_prompt", 128, 128),
+        (b"gdn_prompt", 129, 2048), (b"gdn_prompt", 2048, 2048), (b"gdn_prompt", 2049, 4096)] {
+        assert_eq!(recipe.physical_rows(op, live), Ok(expected)); }
+    assert_eq!(recipe.rows(b"gdn_prompt").max(), Some(4096));
+    for (op, live) in [(b"sample".as_slice(), 0), (b"sample", 17), (b"gdn_prompt", 0), (b"gdn_prompt", 4097)] {
+        assert_eq!(recipe.physical_rows(op, live), Err(Error::Bounds)); }
+}

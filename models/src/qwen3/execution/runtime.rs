@@ -107,7 +107,10 @@ impl<'a> Runtime<'a> for Binding<'a> {
             graph.shape_class(class).ok_or(Error::Invalid)?
         } else { first };
         let passes = if hybrid { shape.passes().len() } else { 1 };
-        let ceiling = shape.passes().next().unwrap().rows;
+        let ceiling = if let Source::Hybrid(rounds) = self.model {
+            rounds.model.schema().recipe.rows(if phase == Phase::Prefill { b"gdn_prompt" } else { b"sample" })
+                .max().ok_or(Error::Invalid)?.min(shape.passes().next().unwrap().rows)
+        } else { shape.passes().next().unwrap().rows };
         let mut used = 0;
         for request in ready.iter_mut() {
             let w = request.work;
@@ -136,7 +139,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
         }
         for (index, (pass, limit)) in shape.passes().take(passes).zip(limits.iter_mut()).enumerate() {
             // Hybrid draft limits cover every admitted Request; target keeps its row ceiling.
-            let physical_rows = if hybrid && index != 0 { pass.rows.max(batch_slots) } else { pass.rows };
+            let physical_rows = if hybrid && index != 0 { pass.rows.max(batch_slots) } else { ceiling };
             *limit = PassLimit {
                 pass: pass.id, physical_rows,
                 query_work: if hybrid { u64::from(physical_rows) * u64::from(self.model.facts().sequence) } else { u64::from(ceiling) },
