@@ -5,7 +5,7 @@
 use super::*;
 use crate::flash::{
     expert::CpuExchange,
-    native_moe::{DeclaredGroups, GroupTables, GroupWork},
+    native_moe::GroupTables,
     vocabulary::{BankGroup, BankGroups, GroupPlan, JoinPolicy, PlanPlaces, Vocabulary},
     walk::MAX_LAYERS,
 };
@@ -348,7 +348,7 @@ impl<'a> FlashSlot<'a> {
                     pointers: c.host(HostBuffer::GroupPointers),
                 }
             }) };
-            let mut plans: [MaybeUninit<GroupPlan<'_, 'a, 'a>>; MAX_LAYERS] =
+            let mut plans: [MaybeUninit<GroupPlan<'_, 'a>>; MAX_LAYERS] =
                 [const { MaybeUninit::uninit() }; MAX_LAYERS];
             // Graphs without retained row layouts are placed once for this recording.
             let layout = |graph: &modelos_core::model::graph::Graph<'_>, rows| -> Result<_> {
@@ -370,15 +370,14 @@ impl<'a> FlashSlot<'a> {
                     },
                     None => (mixed.unwrap(), c.device(DeviceBuffer::QuantizedHidden)),
                 };
-                let work = GroupWork { mixed, hidden, output: routed, staged: false, sub16: true };
                 let [h, tables_ready, x_ready] = &workers[3*l..3*l+3] else { unreachable!() };
                 let (strategy, targets) = c.join_ranges(l as u32);
                 plans[l].write(GroupPlan {
                     resident: round.resident, device_plan: round.device_plan,
                     table: group_table, routed,
                     slots: c.host(HostBuffer::Slots),
-                    groups: unsafe { DeclaredGroups::new(model, l as u32, round.inputs.rows(), tables.unwrap()) },
-                    work,
+                    groups: tables.unwrap(),
+                    mixed, hidden,
                     exchange: Some(CpuExchange {
                         input: if round.window.is_some() { port(roles.x.va, roles.x.bytes)? } else { c.host(HostBuffer::Input) },
                         h,
@@ -389,7 +388,7 @@ impl<'a> FlashSlot<'a> {
                 });
             }
             let plans = unsafe {
-                core::slice::from_raw_parts(plans.as_ptr().cast::<GroupPlan<'_, 'a, 'a>>(), layers)
+                core::slice::from_raw_parts(plans.as_ptr().cast::<GroupPlan<'_, 'a>>(), layers)
             };
             let tensors = if round.fronts.iter().any(Option::is_some)
                 || round.native_tail.iter().any(|tail| tail.parts.iter().any(Option::is_some)) {

@@ -139,7 +139,7 @@ pub fn write_mtp_records(
 
 /// The plan and its membership arrays may be discarded after recording.
 /// Mappings and exchange flags retain their independent Program lifetime.
-pub struct GroupPlan<'plan, 'a, 'image> {
+pub struct GroupPlan<'plan, 'a> {
     /// Resident results stay in VRAM; windows also plan their groups there.
     pub resident: bool,
     pub device_plan: bool,
@@ -148,8 +148,11 @@ pub struct GroupPlan<'plan, 'a, 'image> {
     pub routed: MappedRange<'a>,
     pub slots: MappedRange<'a>,
     /// Original fused GU/Q81 + down over the owner's already-published tables.
-    pub groups: super::native_moe::DeclaredGroups<'a, 'image>,
-    pub work: super::native_moe::GroupWork<'a>,
+    /// The producer orders table writes before readers; retained sources and
+    /// immutable assignments remain alive until all readers drain.
+    pub groups: super::native_moe::GroupTables<'a>,
+    pub mixed: MappedRange<'a>,
+    pub hidden: MappedRange<'a>,
     /// Input download/H before SHARED; X wait before combine.
     pub exchange: Option<CpuExchange<'plan, 'a>>,
     /// The policy published at this group's declared Join point.
@@ -157,12 +160,12 @@ pub struct GroupPlan<'plan, 'a, 'image> {
 }
 
 #[derive(Clone, Copy)]
-pub struct PlanPlaces<'p, 'a, 'image> {
+pub struct PlanPlaces<'p, 'a> {
     places: &'p dyn Places,
     window: Option<(&'p super::runtime::NativeWindowFrame<'p>, super::runtime::Stage)>,
-    pub(super) plans: &'p [GroupPlan<'p, 'a, 'image>],
+    pub(super) plans: &'p [GroupPlan<'p, 'a>],
 }
-impl<'p> PlanPlaces<'p, 'p, 'p> {
+impl<'p> PlanPlaces<'p, 'p> {
     pub fn new(places: &'p dyn Places) -> Self {
         Self { places, window: None, plans: &[] }
     }
@@ -174,7 +177,7 @@ impl<'p> PlanPlaces<'p, 'p, 'p> {
         Self { window: Some((window, stage)), ..Self::new(places) }
     }
 }
-impl Places for PlanPlaces<'_, '_, '_> {
+impl Places for PlanPlaces<'_, '_> {
     fn weight(&self, layer: u32, role: u32) -> modelos_core::Result<(u64, u64)> {
         self.places.weight(layer, role)
     }
@@ -307,7 +310,7 @@ pub(super) struct Vocabulary<'plan, 'a, 'image> {
     pub(super) banks: BankGroups<'plan, 'a>,
     pub(super) operands: &'a [&'a Mapping],
     pub(super) registry: Registry<'a>,
-    pub(super) plans: &'plan [GroupPlan<'plan, 'a, 'image>],
+    pub(super) plans: &'plan [GroupPlan<'plan, 'a>],
     /// The round's QSA position records, published by the caller.
     pub(super) positions: Option<PositionRows<'a>>,
     pub(super) input: Option<MappedRange<'a>>,
@@ -386,7 +389,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     self.model.state().draft_pool(),
                     w.draft_tensor(mtp::tensor::KEY_NORM).map_err(|_| gpu::Error::Invalid)?.data,
                     [BankGroup::new(self.banks.primary(), 0, rows)],
-                    [role(qsa::norm_rope_key(true))?, role(qsa::kv_append_key(true))?],
+                    [role(qsa::NORM_ROPE_KEY)?, role(qsa::KV_APPEND_KEY)?],
                     if rotate { Some(role(qsa::FWHT_KEY)?) } else { None },
                     self.operands, &mut sink,
                 )
@@ -401,8 +404,8 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let positions = range(2)?.head(u64::from(g.heads) * 4);
                 let query = range(3)?.head(n);
                 // Every entry is resolved before any descriptor is emitted.
-                let norm_role = role(native_qsa::norm_rope_key(true))?;
-                let chunk_role = role(native_qsa::chunks_key(1)?)?;
+                let norm_role = role(native_qsa::NORM_ROPE_KEY)?;
+                let chunk_role = role(native_qsa::CHUNKS_KEY)?;
                 let merge_role = role(native_qsa::MERGE_KEY)?;
                 let gate_role = role(native_qsa::GATE_KEY)?;
                 let fwht_role = if options.rotate_cache {
@@ -644,7 +647,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     self.model.state().qsa_layer(layer / g.attention_interval).pool,
                     self.banks.iter_rows(), g.index_capacity().ok_or(gpu::Error::Bounds)?,
                     [range(0)?, range(1)?, range(2)?, range(3)?, range(4)?, range(5)?, range(6)?],
-                    [role(qsa::chunks_key(1)?)?, role(qsa::MERGE_KEY)?, role(qsa::GATE_KEY)?],
+                    [role(qsa::CHUNKS_KEY)?, role(qsa::MERGE_KEY)?, role(qsa::GATE_KEY)?],
                     Some(role(qsa::FWHT_KEY)?), &mut sink,
                 )
             }
@@ -658,7 +661,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     steps: range(2)?,
                     positions: range(3)?,
                 };
-                let roles = [role(qsa::norm_rope_key(true))?, role(qsa::kv_append_key(true))?];
+                let roles = [role(qsa::NORM_ROPE_KEY)?, role(qsa::KV_APPEND_KEY)?];
                 self.model.native_qsa_kv_calls(&input,
                     self.model.state().qsa_layer(layer / self.model.prompt().weights().geometry().attention_interval).pool,
                     self.model.prompt().weights().tensor(layer, 22).map_err(|_| gpu::Error::Invalid)?.data,
@@ -677,7 +680,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         positions: range(1)?,
                         output: range(2)?,
                     },
-                    [role(qsa::norm_rope_key(true))?, role(qsa::FWHT_KEY)?],
+                    [role(qsa::NORM_ROPE_KEY)?, role(qsa::FWHT_KEY)?],
                     self.operands,
                     &mut sink,
                 )
@@ -696,7 +699,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     ids: range(6)?,
                 };
                 self.model.native_qsa_index_calls(&input, self.banks.iter_rows(),
-                    [role(qsa::SNAPSHOT_KEY)?, role(qsa::index_append_key(true))?, role(qsa::norm_rope_key(true))?],
+                    [role(qsa::SNAPSHOT_KEY)?, role(qsa::INDEX_APPEND_KEY)?, role(qsa::NORM_ROPE_KEY)?],
                     self.operands, &mut sink)?;
                 let g = self.model.prompt().weights().geometry();
                 let ordinal = layer / g.attention_interval;
@@ -1101,13 +1104,13 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let key_offset = query_positions.bytes();
                 let key_positions = head_positions.sub(key_offset, capacity * u64::from(g.kv_heads) * 4);
                 let index_positions = head_positions.sub(key_offset + key_positions.bytes(), capacity * u64::from(g.idx_heads) * 4);
-                let norm = role(native_qsa::norm_rope_key(true))?;
+                let norm = role(native_qsa::NORM_ROPE_KEY)?;
                 let fwht_role = role(native_qsa::FWHT_KEY)?;
                 self.model.native_qsa_kv_calls(&native_qsa::KvInput {
                     rows, key: kc, value: vc, positions: key_positions, steps,
                 }, kv, self.model.prompt().weights().tensor(layer, 22).map_err(|_| gpu::Error::Invalid)?.data,
                     [BankGroup::new(bank, 0, rows)],
-                    [norm, role(native_qsa::kv_append_key(true))?], Some(fwht_role), self.operands, &mut sink)?;
+                    [norm, role(native_qsa::KV_APPEND_KEY)?], Some(fwht_role), self.operands, &mut sink)?;
                 self.model.native_qsa_query_calls(&native_qsa::QueryInput {
                     layer, rows, query_gate: qf, positions: query_positions, output: q,
                 }, [norm, fwht_role], self.operands, &mut sink)?;
@@ -1115,7 +1118,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     layer, rows, key: idx, query: qi, steps,
                     positions: index_positions, snapshot: scratch, scores, ids,
                 }, [BankGroup::new(bank, 0, rows)],
-                    [role(native_qsa::SNAPSHOT_KEY)?, role(native_qsa::index_append_key(true))?, norm], self.operands, &mut sink)?;
+                    [role(native_qsa::SNAPSHOT_KEY)?, role(native_qsa::INDEX_APPEND_KEY)?, norm], self.operands, &mut sink)?;
                 for t0 in (0..rows).step_by(256) {
                     let nq = (rows - t0).min(256);
                     let query = qi.address() + u64::from(t0) * u64::from(iq) * 4;
@@ -1198,7 +1201,30 @@ impl<'a> Vocabulary<'_, 'a, '_> {
 
             "expert_groups" => {
                 let p = &self.plans[layer as usize];
-                p.groups.native_grouped_calls(self.registry, &p.work, &mut sink)
+                use super::native_moe::{ExpertLayout, Grouped, grouped_gu_key, grouped_down_key};
+                let f = self.model.experts().format(layer).map_err(|_| gpu::Error::Invalid)?;
+                let layout = ExpertLayout::from_format(&f);
+                let grid_y = (rows * 10).min(super::walk::prompt::GROUP as u32);
+                let gu_role = self.model.entry(self.registry, grouped_gu_key(layout.gu_type)?)?;
+                let down_role = self.model.entry(self.registry, grouped_down_key(layout.down_type)?)?;
+                let args = Grouped {
+                    pointers: p.groups.pointers.address(),
+                    starts: p.groups.starts.address(),
+                    counts: p.groups.counts.address(),
+                    entries: p.groups.tokens.address(),
+                    input: p.mixed.address(),
+                    layout,
+                    output: p.hidden.address(),
+                };
+                sink(Command::Kernel { role: (gu_role, None, &[], &[]), parameters: args.parameters().bytes(), grid: [f.ff / 32, grid_y, 1], block: [512, 1, 1], shared: 0 })?;
+                let args = Grouped {
+                    entries: p.groups.destinations.address(),
+                    input: p.hidden.address(),
+                    output: p.routed.address(),
+                    ..args
+                };
+                let down_rows = if f.down_type == 20 { 32 } else { 16 };
+                sink(Command::Kernel { role: (down_role, None, &[], &[]), parameters: args.parameters().bytes(), grid: [f.n.div_ceil(down_rows), grid_y, 1], block: [256, 1, 1], shared: 0 })
             }
             "shared" => {
                 let model = self.model;

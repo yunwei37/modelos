@@ -27,7 +27,6 @@ fn facts(model: &Model<'_>, units: u32, capacity: u32) -> Result<[[u8; 4]; 4]> {
 pub struct NativeMtpLayout {
     pub units: u32,
     pub capacity: u32,
-    pub outputs: u32,
     pub host: Layout,
     pub device: Layout,
     facts: Span,
@@ -50,11 +49,8 @@ pub struct NativeMtpLayout {
     streams: u32,
 }
 impl NativeMtpLayout {
-    pub fn new(model: &Model<'_>, composition: &CompositionLayout, capacity: u32, outputs: u32) -> Result<Self> {
+    pub fn new(model: &Model<'_>, composition: &CompositionLayout, capacity: u32) -> Result<Self> {
         let units = composition.units;
-        if outputs == 0 || outputs > i32::MAX as u32 {
-            return Err(Error::Invalid);
-        }
         let g = model.prompt().weights().geometry();
         let declaration = model.native_mtp_graph?;
         let counter = declaration.fact(4);
@@ -72,8 +68,8 @@ impl NativeMtpLayout {
         bounds.bytes /= (2 * super::MAX_WINDOW) as u64;
         let row = append(&mut host, Layout::new::<i32>())?;
         let zero = append(&mut host, Layout::new::<u32>())?;
-        let proposals = append(&mut host, array::<i32>(u64::from(outputs))?)?;
-        let probabilities = append(&mut host, array::<f32>(u64::from(outputs))?)?;
+        let proposals = append(&mut host, array::<i32>(super::MAX_WINDOW as u64)?)?;
+        let probabilities = append(&mut host, array::<f32>(super::MAX_WINDOW as u64)?)?;
         let mut device = empty;
         let arena = append(
             &mut device,
@@ -88,7 +84,6 @@ impl NativeMtpLayout {
         Ok(Self {
             units,
             capacity,
-            outputs,
             host: host.pad_to_align(),
             device: device.pad_to_align(),
             facts,

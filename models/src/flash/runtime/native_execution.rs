@@ -66,7 +66,6 @@ impl<'a> NativeExecutionLayout<'a> {
                 model,
                 &composition,
                 context,
-                MAX_WINDOW as u32,
             )?)
         } else {
             None

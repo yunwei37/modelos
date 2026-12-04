@@ -6,8 +6,14 @@ use modelos_core::{
     gpu::{Error, Result},
     memory::state::transfer::MappedRange,
 };
-mod native_grouped;
-pub use native_grouped::{DeclaredGroups, GroupTables, GroupWork};
+#[derive(Clone, Copy)]
+pub struct GroupTables<'a> {
+    pub(crate) pointers: MappedRange<'a>,
+    pub(crate) starts: MappedRange<'a>,
+    pub(crate) counts: MappedRange<'a>,
+    pub(crate) tokens: MappedRange<'a>,
+    pub(crate) destinations: MappedRange<'a>,
+}
 pub(crate) fn router_key(rows: u32) -> Result<u32> {
     Ok(match rows {
         1 => 263,
@@ -89,27 +95,20 @@ impl Grouped {
         ])
     }
 }
-/// These booleans are original entry specializations, supplied as declaration
-/// data. They choose no partition, fill policy or alternative math kernel.
-pub(crate) fn grouped_gu_key(kind: u32, staged: bool) -> Result<u32> {
-    Ok(match (kind,staged) {
-        (18,false)=>267,
-        (18,true)=>268,
-        (21,false)=>269,
-        (21,true)=>270,
-        (22,false)=>271,
-        (22,true)=>272,
-        (23,false)=>273,
-        _=>return Err(Error::Unsupported),
+pub(crate) fn grouped_gu_key(kind: u32) -> Result<u32> {
+    Ok(match kind {
+        18 => 267,
+        21 => 269,
+        22 => 271,
+        23 => 273,
+        _ => return Err(Error::Unsupported),
     })
 }
-pub(crate) fn grouped_down_key(kind: u32, sub16: bool) -> Result<u32> {
-    Ok(match (kind,sub16) {
-        (20,false)=>274,
-        (20,true)=>275,
-        (42,false)=>276,
-        (42,true)=>277,
-        _=>return Err(Error::Unsupported),
+pub(crate) fn grouped_down_key(kind: u32) -> Result<u32> {
+    Ok(match kind {
+        20 => 275,
+        42 => 277,
+        _ => return Err(Error::Unsupported),
     })
 }
 

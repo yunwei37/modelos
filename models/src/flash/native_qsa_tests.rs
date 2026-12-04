@@ -111,29 +111,9 @@ fn native_qsa_arguments_retain_original_tables_pools_and_row_arrays() {
         .map(|v| v.as_str().unwrap())
         .collect();
     assert_eq!(registered.len(), 21);
-    for tab in [false, true] {
-        for key in [
-            norm_rope_key(tab),
-            index_append_key(tab),
-            kv_append_key(tab),
-        ] {
-            assert_eq!(
-                registered.iter().filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(key))).count(),
-                1,
-                "{key}"
-            );
-        }
+    for key in [242, NORM_ROPE_KEY, 244, INDEX_APPEND_KEY, 246, KV_APPEND_KEY, 248, CHUNKS_KEY, 250, 251] {
+        assert_eq!(registered.iter().filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(key))).count(), 1, "{key}");
     }
-    for mode in 0..4 {
-        assert_eq!(
-            registered
-                .iter()
-                .filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(chunks_key(mode).unwrap())))
-                .count(),
-            1
-        );
-    }
-    assert!(chunks_key(4).is_err());
     for key in [MERGE_KEY, SCORES_KEY, TOPK_KEY, GATE_KEY, SNAPSHOT_KEY] {
         assert_eq!(
             registered.iter().filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(key))).count(),
@@ -170,18 +150,18 @@ fn native_qsa_arguments_retain_original_tables_pools_and_row_arrays() {
                 &offsets.iter().map(|&at| wide(at)).collect::<Vec<_>>()).unwrap();
         let rows = call["rows"].as_i64().unwrap();
         let (key, encoded) = match kind {
-            "norm" => (norm_rope_key(true), recipe(b"qsa_norm",
+            "norm" => (NORM_ROPE_KEY, recipe(b"qsa_norm",
                 &[rows, word(8), word(32), word(44), word(48), word(52), word(56), word(60), word(64), word(104)],
                 &[0, 16, 24, 72, 88, 96])),
-            "index" => (index_append_key(true), recipe(b"qsa_index",
+            "index" => (INDEX_APPEND_KEY, recipe(b"qsa_index",
                 &[word(20), word(80), word(84), word(88), word(92), word(96), word(100), word(104), word(136)],
                 &[0, 8, 32, 48, 56, 64, 72, 120, 128])),
             "scores" => (SCORES_KEY, recipe(b"qsa_scores", &[word(32), wide(40) as i64, i64::from(raw[56]), word(192)],
                 &[0, 8, 16, 24, 48, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184])),
             "topk" => (TOPK_KEY, recipe(b"qsa_topk", &[rows, wide(16) as i64, wide(24) as i64], &[0, 8, 32])),
             "fwht" => (FWHT_KEY, recipe(b"qsa_fwht", &[wide(16) as i64], &[0, 8])),
-            "kv" => (kv_append_key(true), recipe(b"qsa_kv", &[rows, word(72)], &[0, 8, 16, 24, 32, 40, 48, 56])),
-            "chunks" => (chunks_key(1).unwrap(), recipe(b"qsa_chunks",
+            "kv" => (KV_APPEND_KEY, recipe(b"qsa_kv", &[rows, word(72)], &[0, 8, 16, 24, 32, 40, 48, 56])),
+            "chunks" => (CHUNKS_KEY, recipe(b"qsa_chunks",
                 &[rows, word(100), word(136), word(140), wide(144) as i64], &[0, 24, 32, 40, 48, 72, 80, 88, 112, 120, 128])),
             "merge" => (MERGE_KEY, recipe(b"qsa_merge", &[rows, word(24), wide(48) as i64], &[0, 8, 16, 32, 40])),
             "gate" => (GATE_KEY, recipe(b"qsa_gate", &[word(24)], &[0, 8, 16])),

@@ -8,7 +8,7 @@
 //! connected native graphs and owner ports are borrowed from the Image.
 //! Kernel ABI lowering remains in `flash::vocabulary`.
 use super::Model;
-use modelos_core::model::graph::{Operand, ShapeClassId};
+use modelos_core::model::graph::ShapeClassId;
 use modelos_core::{Error, Result};
 
 /// The Image's window, prefill and slots declarations over the same graph.
@@ -53,18 +53,6 @@ pub mod buffer {
     pub const EXPERT_Q81: u32 = 43;
 }
 
-pub(super) const fn b(index: u32) -> Operand {
-    Operand {
-        kind: Operand::BUFFER,
-        index,
-    }
-}
-pub(super) const fn c(value: u32) -> Operand {
-    Operand {
-        kind: Operand::CONSTANT,
-        index: value,
-    }
-}
 /// The segments of a prompt pass's layer: the attention half, then the
 /// feed-forward read and the router, whose result the host reads before the
 /// Experts' segment is composed.

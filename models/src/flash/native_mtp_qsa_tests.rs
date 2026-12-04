@@ -144,7 +144,7 @@ fn mtp_attention_keeps_original_dense_source_operands() {
                 let groups = [v::BankGroup::new(&bank, 0, 1)];
                 let calls = v::tests::observe(&v::Vocabulary { model: &model, registry, operands: &maps,
                     banks: v::BankGroups::new(&groups, 1), plans: &[], positions: None, input: None, patch_copies: false },
-                    "native_mtp_attention", 0, 1, &operands, native_qsa::norm_rope_key(true));
+                    "native_mtp_attention", 0, 1, &operands, native_qsa::NORM_ROPE_KEY);
                 assert!(calls.iter().all(|call| call.cluster.is_none() && call.shared == model.entry(registry, call.role)
                     .unwrap().resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                 assert_eq!(calls.len(), 6);
@@ -180,9 +180,9 @@ fn mtp_attention_keeps_original_dense_source_operands() {
                         assert_eq!(c["grid"], serde_json::json!(a.grid));
                         assert_eq!(c["block"], serde_json::json!(a.block));
                         let keys = [
-                            native_qsa::norm_rope_key(true),
+                            native_qsa::NORM_ROPE_KEY,
                             native_qsa::FWHT_KEY,
-                            native_qsa::chunks_key(1).unwrap(),
+                            native_qsa::CHUNKS_KEY,
                             native_qsa::MERGE_KEY,
                             native_qsa::FWHT_KEY,
                             native_qsa::GATE_KEY,

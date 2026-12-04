@@ -42,7 +42,7 @@ fn charged_mtp_records_dense_setup_and_chain_ports_use_original_conventions() {
             let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
             let composition = CompositionLayout::new(&model, &graph, 80, 512).unwrap();
             for (capacity, position) in [(64, 0), (64, 63), (8192, 4096)] {
-                let l = NativeMtpLayout::new(&model, &composition, capacity, 4).unwrap();
+                let l = NativeMtpLayout::new(&model, &composition, capacity).unwrap();
                 let allocation =
                     Layout::from_size_align(l.host.size().next_multiple_of(4096), 2 << 20).unwrap();
                 let cpu = unsafe { alloc(allocation) };

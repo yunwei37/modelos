@@ -11,24 +11,10 @@ pub const TOPK_KEY: u32 = 254;
 pub const MERGE_KEY: u32 = 252;
 pub const GATE_KEY: u32 = 255;
 pub const SNAPSHOT_KEY: u32 = 256;
-pub fn norm_rope_key(table: bool) -> u32 {
-    242 + u32::from(table)
-}
-pub fn index_append_key(table: bool) -> u32 {
-    244 + u32::from(table)
-}
-pub fn kv_append_key(multiple: bool) -> u32 {
-    246 + u32::from(multiple)
-}
-pub fn chunks_key(mode: u32) -> Result<u32> {
-    Ok(match mode {
-        0 => 248,
-        1 => 249,
-        2 => 250,
-        3 => 251,
-        _ => return Err(Error::Unsupported),
-    })
-}
+pub const NORM_ROPE_KEY: u32 = 243;
+pub const INDEX_APPEND_KEY: u32 = 245;
+pub const KV_APPEND_KEY: u32 = 247;
+pub const CHUNKS_KEY: u32 = 249;
 
 #[cfg(test)]
 #[path = "native_qsa_tests.rs"]

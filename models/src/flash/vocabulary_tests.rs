@@ -20,8 +20,8 @@ fn record_batches_leave_each_others_cells_and_padding_untouched() {
 pub(crate) fn record_graph<'a, 'p, 'image: 'p>(
     model: &'a Model<'image>,
     parts: impl IntoIterator<Item = &'p (core::ops::Range<u32>, u32,
-        modelos_core::model::graph::Fragment<'p, PlanPlaces<'p, 'p, 'p>, BankGroups<'p, 'a>>)>,
-    plans: &'p [GroupPlan<'p, 'a, 'image>], positions: Option<PositionRows<'a>>,
+        modelos_core::model::graph::Fragment<'p, PlanPlaces<'p, 'p>, BankGroups<'p, 'a>>)>,
+    plans: &'p [GroupPlan<'p, 'a>], positions: Option<PositionRows<'a>>,
     registry: Registry<'a>, sequence: &mut Sequence<'_>, operands: &'a [&'a Mapping],
     copied: Option<&gpu::program::CoherentFlag<'_>>,
 ) -> gpu::Result<Vec<CopySlot>> where 'a: 'p {
