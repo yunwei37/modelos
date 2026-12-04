@@ -32,10 +32,6 @@
    "immutable": false
   },
   {
-   "path": "{data:strata_pack}",
-   "immutable": true
-  },
-  {
    "path": "bench/scripts/vllm-27b-nvfp4.sh",
    "immutable": true
   },
@@ -45,10 +41,6 @@
   },
   {
    "path": "bench/scripts/vllm-27b-nvfp4-mtp.sh",
-   "immutable": true
-  },
-  {
-   "path": "bench/scripts/vllm-27b-nvfp4-mtp-agent.sh",
    "immutable": true
   },
   {
@@ -144,8 +136,7 @@
    "immutable": true
   }
  ],
- "server_script": "bench/scripts/vllm-27b-nvfp4-mtp-agent.sh",
- "disk": "{data:strata_pack}",
+ "server_script": "bench/scripts/vllm-27b-nvfp4-mtp.sh",
  "ready_timeout_s": 1020,
  "request_timeout_ms": 30000,
  "tokenizer_file": "{data:qwen38-27b-nvfp4}/tokenizer.json",
@@ -173,7 +164,7 @@
     "api": "completions",
     "argv": [
      "bash",
-     "bench/scripts/vllm-27b-nvfp4-mtp-agent.sh"
+     "bench/scripts/vllm-27b-nvfp4-mtp.sh"
     ],
     "env": {
      "MODELOS_SCENE_JOB": "{job}"
@@ -503,7 +494,7 @@
  "oracle_provenance": {
   "engine": "vllm-mtp",
   "diagnostic": true,
-  "boundary": "RQ4 W2: 18 labelled windows (1x/in2x/out2x at .125/.25/.5/1/2/4 rps), with exactly the native hourly two-second original source prefix and arrival scaling, complete original texts/lengths and per-model SLO. One existing engine deployment per fresh guest; consecutive windows share boot and cache. Every window keeps its own complete request/SLO receipt. Original precision, MTP/HiCache and request timeout retained."
+  "boundary": "RQ4 W2: 18 labelled windows (1x/in2x/out2x at .125/.25/.5/1/2/4 rps), with exactly the native hourly two-second original source prefix and arrival scaling, complete original texts/lengths and per-model SLO. One existing engine deployment per fresh guest; consecutive windows share boot and cache. Every window keeps its own complete request/SLO receipt. Original precision, MTP/HiCache and request timeout retained. W2 uses the original MTP launcher with its 8192-token context; the W1 agent wrapper requested 262144 at startup. The largest offered W2 input plus output is 550 tokens. All 18 original W2 requests, arrivals, deadlines, precision, MTP2 and SLO targets are unchanged."
  },
  "whole_run_timeout_s": 1740,
  "slo": {

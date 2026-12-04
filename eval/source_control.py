@@ -33,7 +33,7 @@ def execute(job, config):
     stock.prepare(root, external_roots=[config['inputs']['library']] if config['inputs'].get('library') else [])
     with launch(stock.payload(root), root, profile=config['inputs'].get('profile', 'small'), no_disk=True,
                 data_disks=[row['path'] for row in config['inputs'].get('data_disks', [])]) as vm:
-        vm.wait(timeout=600)
+        vm.wait()  # The suite owns the full job cap, including build and guest.
     log = (root/'eval-boot.log').read_text(errors='replace')
     if 'PERF_JOB_EXIT=0' not in log:
         raise RuntimeError('Original component did not complete: '+log[-4000:])

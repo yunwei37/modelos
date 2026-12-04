@@ -264,8 +264,8 @@ def hourly_jobs(batch, jobs, history):
                 core = not (name.startswith(('rq1-count-2-', 'rq1-count-8-', 'rq1-rate-0_125-', 'rq1-large-'))
                     and '-fixed-' not in name)
             elif part == 'RQ4':
-                core = (0 if item.get('vendor') and name.startswith('agentx-') else
-                        2 if name.startswith('rq4-') else 3 if name.startswith('w2-') else 1)
+                core = (0 if item.get('vendor') and name.startswith('w2-') else
+                        1 if item.get('vendor') and name.startswith('agentx-') else 2)
             elif part == 'RQ2':
                 # Reserve the full baseline cap before short native/session jobs.
                 core = (0 if item.get('vendor') and name.startswith('activation-27b-') else

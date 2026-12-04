@@ -73,7 +73,7 @@ class SourceControl(unittest.TestCase):
             class VM:
                 def __enter__(self): return self
                 def __exit__(self, *args): pass
-                def wait(self, timeout):
+                def wait(self, timeout=None):
                     self_timeout.append(timeout)
                     root = job/'source-control'
                     (root/'eval-boot.log').write_text('PERF_JOB_EXIT='+str(exit_code)+'\n')
@@ -87,7 +87,7 @@ class SourceControl(unittest.TestCase):
                 prepare.assert_called_once_with(job/'source-control', external_roots=['/sole/linux-image.so'])
                 launch.assert_called_once_with(['original-stock-boot'], job/'source-control',
                     profile='small', no_disk=True, data_disks=['/sole/image'])
-            self.assertEqual(self_timeout, [600])
+            self.assertEqual(self_timeout, [None])
             script = (job/'source-control/guest.sh').read_text()
             self.assertIn('modprobe virtio_blk', script)
             self.assertIn('LD_LIBRARY_PATH=/usr/lib', script)

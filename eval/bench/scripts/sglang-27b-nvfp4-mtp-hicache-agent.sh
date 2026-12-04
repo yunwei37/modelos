@@ -9,6 +9,6 @@ set -euo pipefail
 # draft auto resolved BF16 (job1795863016426955209). Pin both to documented
 # fp8_e4m3; keep compute BF16, original weights, MTP and full context.
 # https://docs.sglang.io/docs/advanced_features/server_arguments
-exec bash /workspaces/repository/eval/bench/scripts/sglang-27b-nvfp4-mtp-agent.sh \
+exec bash "${MODELOS_REPOSITORY}/eval/bench/scripts/sglang-27b-nvfp4-mtp-agent.sh" \
   --enable-hierarchical-cache --page-size 64 --enable-cache-report \
   --kv-cache-dtype fp8_e4m3 --speculative-draft-kv-cache-dtype fp8_e4m3 "$@"

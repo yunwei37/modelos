@@ -99,7 +99,11 @@ Hourly RQ4 runs each native W2 coordinate independently of the long W1 sample:
 300 seconds per 27B point and 420 per Flash point, inside the same slot. The
 five original W1 requests keep a separate 1740-second candidate.
 The full sessions20 replay and each original concurrency shape are independent
-candidates too. Missing W1 and concurrency points precede repeated W2 points.
+candidates too. Pending W2 controls precede W1 controls and repeated native points.
+The three 27B MTP controls run on lab without unused Flash disk dependencies,
+keeping all 18 labelled windows. W2 vLLM uses the original 8192-token MTP
+launcher rather than the 262144-token W1 wrapper; the largest offered W2
+input plus output is 550 tokens. MTP, precision, requests and SLOs are retained.
 RQ2 selects Flash sessions 1/2/4 independently, preserving the same source turns,
 tool gaps and observation windows. Closed batches report batch TTFT and
 first-to-final token time with their own boundaries; they do not report full
@@ -114,7 +118,10 @@ the chosen window across reports; a W2 baseline receipt never
 completes its native peer. RQ4 and RQ5 native 27B work runs on lab, Flash on g485.
 RQ5 native and same-Image Linux candidates each reserve 1740 seconds and rotate
 by missing data and last attempt, so a failed native attempt cannot permanently
-precede Linux. Both keep their original complete request corpus.
+precede Linux. Both keep their original complete request corpus. The Linux worker has no
+separate 600-second guest cutoff; the suite owns the complete job deadline,
+including compilation and boot. Its original per-request CPU cycle, thread
+and interrupt callbacks and kernel-text fields flow into the figure export.
 
 Pending controls retain their whole-run caps and can precede repeated native
 attempts. Candidates that do not fit remain in `deferred_jobs`, without consuming
@@ -214,6 +221,11 @@ park duration. Legacy scenes wrapped in a lone `lifecycle` block provision
 the same stock init/root/kernel as direct engine scenes. Submission logs mark
 the build/submission lease wait and the builder invocation before guest submission.
 
+RQ2 also schedules `activation-27b-sglang` on lab: the existing lifecycle
+backend stops and restarts SGLang for the native 448/16 AgentX wake request.
+Its boundary includes process restart, queue and HTTP/SSE; it does not claim
+in-process memory-release timing. It reserves the existing 1740-second slot
+and keeps the native 180-second request deadline.
 RQ2 also schedules the existing 27B sleep1/2 long-context scenes and Flash
 Strata sessions20 once in the supplemental campaign when they have no complete
 successful receipt. Strata serializes the same

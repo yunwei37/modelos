@@ -1,0 +1,66 @@
+{
+ "schema": "modelos-bench-scene-v1",
+ "kind": "perf",
+ "engine": "sglang-stock",
+ "python": "{data:venv_sglang}/bin/python",
+ "client_environment": "{data:venv_sglang}",
+ "served_model": "perf",
+ "port": 8000,
+ "corpus": "bench/corpora/agentx-wake-27b.jsonl",
+ "open_rates": [],
+ "closed_shapes": [],
+ "component_profiles": false,
+ "ready_timeout_s": 1020,
+ "request_timeout_ms": 180000,
+ "whole_run_timeout_s": 1740,
+ "lifecycle": {
+  "engine": "sglang-stock",
+  "recorded_replay": true,
+  "corpus": "bench/corpora/agentx-wake-27b.jsonl",
+  "closed_clients": true,
+  "think_s": 0,
+  "replay_time_scale": 1,
+  "models": [
+   {
+    "name": "Qwen3.8-27B-NVFP4",
+    "model_id": "qwen3.8-27b-nvfp4",
+    "engine": "sglang-stock",
+    "path": "{data:qwen38-27b-nvfp4}",
+    "port": 8000,
+    "served_model": "perf",
+    "argv": [
+     "bash",
+     "{repository}/eval/bench/scripts/sglang-27b-nvfp4-admission.sh"
+    ]
+   }
+  ]
+ },
+ "artifacts": [
+  {
+   "path": "{data:qwen38-27b-nvfp4}",
+   "immutable": true
+  },
+  {
+   "path": "{data:venv_sglang}",
+   "immutable": true
+  },
+  {
+   "path": "bench/corpora/agentx-wake-27b.jsonl",
+   "immutable": true
+  },
+  {
+   "path": "bench/scripts/sglang-27b-nvfp4-admission.sh",
+   "immutable": true
+  },
+  {
+   "path": "bench/scripts/sglang-27b-nvfp4.sh",
+   "immutable": true
+  }
+ ],
+ "boundary": "SGLang process stop/restart through the existing lifecycle backend, not an in-process memory-release API. Ready process is stopped before the original native AgentX wake request (448 input/16 output tokens, 180s request deadline). First-token latency includes queue, restart and HTTP/SSE; ready is the restart call duration. No Flash predecessor; original checkpoint, admission launcher and precision. Whole job stays in the existing 1740s RQ2 slot.",
+ "oracle_provenance": {
+  "engine": "sglang-stock",
+  "diagnostic": true,
+  "boundary": "SGLang process stop/restart through the existing lifecycle backend, not an in-process memory-release API. Ready process is stopped before the original native AgentX wake request (448 input/16 output tokens, 180s request deadline). First-token latency includes queue, restart and HTTP/SSE; ready is the restart call duration. No Flash predecessor; original checkpoint, admission launcher and precision. Whole job stays in the existing 1740s RQ2 slot."
+ }
+}

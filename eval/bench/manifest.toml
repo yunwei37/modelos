@@ -2550,6 +2550,7 @@ baseline_part = "RQ2"
 backs = "docs/osdi/experiments.md RQ2"
 
 [experiment.w2-27b-vllm-mtp]
+baseline_runner = "modelos-lab"
 claim = "RQ4: W2 Linux baseline rates and SLO"
 kind = "perf"
 case = "w2-27b-vllm-mtp"
@@ -2557,6 +2558,7 @@ baseline_part = "RQ4"
 backs = "docs/osdi/experiments.md RQ4"
 
 [experiment.w2-27b-sglang-mtp]
+baseline_runner = "modelos-lab"
 claim = "RQ4: W2 Linux baseline rates and SLO"
 kind = "perf"
 case = "w2-27b-sglang-mtp"
@@ -2564,6 +2566,7 @@ baseline_part = "RQ4"
 backs = "docs/osdi/experiments.md RQ4"
 
 [experiment.w2-27b-sglang-mtp-hicache]
+baseline_runner = "modelos-lab"
 claim = "RQ4: W2 Linux baseline rates and SLO"
 kind = "perf"
 case = "w2-27b-sglang-mtp-hicache"
@@ -2650,3 +2653,13 @@ case = "agentx-27b-sglang-sessions20"
 runtime = "Original whole-run cap; after native points in the existing hourly batch"
 tolerance = "Completion counts and original per-request timing; incomplete requests remain recorded"
 backs = "docs/osdi/experiments.md RQ4"
+
+[experiment.activation-27b-sglang]
+baseline_runner = "modelos-lab"
+baseline_part = "RQ2"
+claim = "RQ2: 27B SGLang restart activation"
+kind = "perf"
+case = "activation-27b-sglang"
+runtime = "existing RQ2 hourly slot; full 1740 second cap"
+tolerance = "report original request completion and measured restart/first-token boundaries"
+backs = "docs/osdi/experiments.md RQ2"
