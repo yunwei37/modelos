@@ -671,16 +671,16 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
             },
         ))
     }
-    /// Snapshot of the published placement. During a move it remains the old
+    /// Snapshot of the published placement, or Missing for an unknown Object. During a move it remains the old
     /// location, but pin() refuses new users until commit or fenced rollback.
     pub fn get(&self, id: ObjectId) -> Result<Object> {
-        Ok(self.entries[id.slot as usize].object.unwrap())
+        self.entries.get(id.slot as usize).and_then(|e| e.object).filter(|object| object.id == id).ok_or(Error::Missing)
     }
     pub fn objects(&self) -> impl Iterator<Item = Object> + '_ {
         self.entries.iter().filter_map(|e| e.object)
     }
     pub fn pin(&mut self, id: ObjectId) -> Result<Lease> {
-        let e = &mut self.entries[id.slot as usize];
+        let e = self.entries.get_mut(id.slot as usize).filter(|e| e.object.is_some_and(|object| object.id == id)).ok_or(Error::Missing)?;
         if e.pending {
             return Err(Error::Busy);
         }
@@ -702,8 +702,8 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
     }
     /// Release backing after all mapping, DMA and work owners have drained.
     pub fn free(&mut self, id: ObjectId) -> Result<()> {
+        let o = self.get(id)?;
         let at = self.releasable(id)?;
-        let o = self.entries[at].object.unwrap();
         self.pools[o.location.tier as usize].release(Range {
             address: o.location.address,
             bytes: o.bytes,
@@ -712,12 +712,12 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
         Ok(())
     }
     fn movable_with_pins(&self, id: ObjectId, pins: u32) -> Result<(usize, Object)> {
+        let object = self.get(id)?;
         let at = id.slot as usize;
         let e = self.entries[at];
         if e.pins != pins || e.pending {
             return Err(Error::Busy);
         }
-        let object = e.object.unwrap();
         Ok((at, object))
     }
     pub fn begin_move(&mut self, id: ObjectId, tier: Tier, alignment: u64) -> Result<Move> {

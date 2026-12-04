@@ -3,6 +3,8 @@
 `ObjectMemory` owns physical model allocations and their version
 pins. `RangeAllocator` and `AddressReservations` are the same range/ticket
 mechanism for backing bytes, GPU VA domains and logical KV token domains.
+Public Object lookup, pinning, release and relocation return `Missing` for absent or foreign IDs;
+device access observations use that lookup before updating the Object's counters.
 Logical reservations attach tickets to the allocator's sorted live ranges,
 without a second copy of each reserved range. First-fit inserts at the gap
 it finds; exact imports use the same allocation path bounded to that range.
