@@ -31,9 +31,10 @@ Builders resolve Image kernel roles to published Registry ordinals. Activation b
 Program sources, including the module extent and original symbol, in that same order.
 `models/flash/programs.py` fixes
 vocabulary ordinals before variable MMQ rows. Recording launches that Entry directly.
-CUTLASS matrices encode the shared GPU parameter frame; each caller binds the
-Registry entry directly into the common OS Step. State and row patches and
-cluster geometry stay attached at the shared Sequence recording point.
+CUTLASS BF16/F16 projections evaluate one Image matrix frame with caller geometry,
+row strides and accumulation. Rust binds the original Registry entry into the common
+OS Step; quantized weights retain their original dequantizers. State and row patches
+and cluster geometry stay attached at the shared Sequence recording point.
 H/X dependencies and the
 final Channel fence remain distinct results of the original Step.
 Prompt and native layer graphs declare the Expert input COPY and H publication
@@ -97,7 +98,9 @@ See `docs/reports/cpu-experts.md` for those exact boundaries.
 parses the same Image state declarations for captured and composed Programs.
 The composition producer declares unplaced pool/table spans alongside `Shape`;
 activation places those spans and constructs one `StateFrame` with the same reset
-COPY descriptors used for retained Image banks. Fresh declarations append the
+COPY descriptors used for retained Image banks. State reads borrow the current
+frame's `Shape`, with resolved addresses after placement; the owned fresh declaration
+retains its offsets. Fresh declarations append the
 bank stride, table stride and Bank rows to the schema; the high address bit marks
 metadata offsets until placement. Resident declarations retain their Image VAs. Getters and checkpoint planning
 read these retained records directly and emit Memory Regions plus opaque workspace sizes. Access
