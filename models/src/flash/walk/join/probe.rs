@@ -243,7 +243,7 @@ mod tests {
             let mut misses = keys;
             let mut fetched = std::vec::Vec::new();
             let (cpu, gpu) = unsafe { probe_rows(
-                Table::from_policy(Strategy::Probe, &targets, pcie, room),
+                Table { strategy: Strategy::Probe, split: &targets, pcie, room },
                 ProbeRows {
                     layer: 0, misses: &mut misses, room: 4, pending: &[], pending_state: &[], counts: &[0; 8],
                     resident: modelos_core::model::experts::resident::ResidentSources::after_activation(

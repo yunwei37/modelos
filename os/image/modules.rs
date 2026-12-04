@@ -89,15 +89,6 @@ pub struct Registry<'a> {
     pub entries: &'a [Entry<'a>],
 }
 
-impl<'a> Registry<'a> {
-    /// Largest constant bank among the dispatchable entries.
-    pub fn largest_constant_bank(&self) -> Option<usize> {
-        self.entries
-            .iter()
-            .map(|entry| entry.resources().constant0_bytes)
-            .max()
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +97,6 @@ mod tests {
         let registry = Registry {
             entries: &[],
         };
-        assert_eq!(registry.largest_constant_bank(), None);
+        assert_eq!(registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max(), None);
     }
 }

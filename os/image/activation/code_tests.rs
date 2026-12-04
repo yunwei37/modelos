@@ -259,12 +259,12 @@ fn registry_ordinals_retain_original_entry_and_mapping_owners() {
         let registry = Registry { entries: &entries[..2] };
         let found = &registry.entries[0];
         assert!(core::ptr::eq(found.code().unwrap(), &code_a));
-        assert_eq!(registry.largest_constant_bank(), Some(found.resources().constant0_bytes));
+        assert_eq!(registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max(), Some(found.resources().constant0_bytes));
 
         let registry = Registry { entries: &entries[1..] };
         let found = &registry.entries[0];
         assert!(core::ptr::eq(found, &entries[1]));
-        assert_eq!(Registry { entries: &[] }.largest_constant_bank(), None);
+        assert_eq!(Registry { entries: &[] }.entries.iter().map(|entry| entry.resources().constant0_bytes).max(), None);
     });
 }
 

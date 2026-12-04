@@ -573,9 +573,8 @@ impl<'a> crate::Instance<'a> {
     pub fn placement_request(&self) -> Option<PlacementRequest> {
         self.placement
     }
-    /// Finish a park only with the Image owner's final real retirement Step.
-    pub(crate) fn complete_model_park(&mut self, step: u64) -> Result<()> {
-        self.engine.serial = self.engine.serial.max(step);
+    /// Finish a park after the Image owner has fenced its final retirement Step.
+    pub(crate) fn complete_model_park(&mut self) -> Result<()> {
         self.placement = None;
         self.state = if self.state == crate::InstanceState::Parking {
             crate::InstanceState::Retained
@@ -600,7 +599,7 @@ impl<'a> crate::Instance<'a> {
         binding: &'a mut dyn Runtime<'a>,
         step: u64,
     ) -> core::result::Result<(), (Error, &'a mut dyn Runtime<'a>)> {
-        self.engine.serial = self.engine.serial.max(step);
+        self.engine.serial = step;
         self.engine.bind_model(binding)?;
         // The bound model reads its Instance's policy table from the first Step.
         self.restart_placement();

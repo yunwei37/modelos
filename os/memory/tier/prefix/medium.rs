@@ -538,7 +538,7 @@ impl Store {
             return Ok(pass);
         }
         if self.readback_slot().is_some() {
-            *serial = serial.checked_add(1).ok_or(Error::Capacity)?;
+            *serial = crate::model::program::next_id(*serial)?;
             match crate::platform::objects::with_memory(|m| medium.readback(self, m, None, *serial))
             {
                 Ok(()) => {
@@ -576,7 +576,7 @@ impl Store {
             pass.progress = true;
             return Ok(pass);
         }
-        let step = serial.checked_add(1).ok_or(Error::Capacity)?;
+        let step = crate::model::program::next_id(*serial)?;
         // Mapping retirement already joined the frame's device readers.
         let mut pin = Some(frame.buffer.take().ok_or(Error::State)?.into_lease());
         frame.planned = true;

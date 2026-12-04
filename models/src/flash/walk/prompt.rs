@@ -118,7 +118,7 @@ mod tests {
             identity: &mut identity,
         };
         let ids = [3, 1, 0, 3, 1, 2, 3, 0];
-        let s = t.build(&ids, 2, Table::from_policy(modelos_core::model::join::Strategy::Probe, &[Target::Resident, Target::Cpu, Target::Probe, Target::Resident], 256, 4), false).unwrap();
+        let s = t.build(&ids, 2, Table { strategy: modelos_core::model::join::Strategy::Probe, split: &[Target::Resident, Target::Cpu, Target::Probe, Target::Resident], pcie: 256, room: 4 }, false).unwrap();
         assert_eq!(s, Summary { experts: 4, gpu_experts: 3, gpu_rows: 6, cpu_rows: 2 });
         assert_eq!(t.counts, &[2, 2, 1, 3]);
         assert_eq!(t.offsets, &[0, 6, 2, 3, 8]);
@@ -126,29 +126,29 @@ mod tests {
         assert_eq!(t.slots, &[3, 6, 0, 4, 7, 2, 5, 1]);
         assert_eq!(t.source, &[1, 3, 2, 0, 1, 3, 0, 2]);
         assert_eq!(t.identity, &[0, 1, 2, 3, 4, 5, 6, 7]);
-        let s = t.build(&ids, 2, Table::from_policy(modelos_core::model::join::Strategy::Probe, &[Target::Resident, Target::Cpu, Target::Probe, Target::Resident], 256, 4), true).unwrap();
+        let s = t.build(&ids, 2, Table { strategy: modelos_core::model::join::Strategy::Probe, split: &[Target::Resident, Target::Cpu, Target::Probe, Target::Resident], pcie: 256, room: 4 }, true).unwrap();
         assert_eq!((s.gpu_rows, s.cpu_rows), (6, 2));
         assert_eq!((&t.order[..4], &t.offsets[..], &t.identity[..]), (&[3, 1, 0, 2][..], &[5, 3, 7, 0, 8][..], &[0, 3, 6, 1, 4, 2, 7, 5][..]));
         for (pcie, room, gpu, rows, expected) in [(128, 4, 2, 4, &[2, 3, 0, 1][..]), (256, 1, 1, 2, &[0, 1, 2, 3][..]), (0, 4, 0, 0, &[0, 1, 2, 3][..])] {
-            let s = t.build(&ids, 2, Table::from_policy(modelos_core::model::join::Strategy::Probe,
-                &[Target::Probe; 4], pcie, room), false).unwrap();
+            let s = t.build(&ids, 2, Table { strategy: modelos_core::model::join::Strategy::Probe,
+                split: &[Target::Probe; 4], pcie, room }, false).unwrap();
             assert_eq!(&t.order[..s.experts], expected);
             assert_eq!((t.order[..s.experts].partition_point(|&e| t.offsets[e as usize] < s.gpu_rows), s.gpu_rows), (gpu, rows));
             assert_eq!(s.gpu_rows + s.cpu_rows, ids.len() as u32);
         }
         // Rebuild the same storage for no GPU groups; no previous rows leak.
-        let s = t.build(&ids, 2, Table::from_policy(modelos_core::model::join::Strategy::Scan, &[Target::Cpu; 4], 0, 0), false).unwrap();
+        let s = t.build(&ids, 2, Table { strategy: modelos_core::model::join::Strategy::Scan, split: &[Target::Cpu; 4], pcie: 0, room: 0 }, false).unwrap();
         assert_eq!(s, Summary { experts: 4, gpu_experts: 0, gpu_rows: 0, cpu_rows: 8 });
         assert_eq!(t.slots, &[5, 2, 0, 6, 3, 4, 7, 1]);
         assert_eq!(&t.order[..s.experts], &[0, 1, 2, 3]);
         for captured in [false, true] {
-            let scan = Table::from_policy(Strategy::Scan, &[Target::Resident, Target::Cpu, Target::Probe, Target::Cpu], 256, 1);
+            let scan = Table { strategy: Strategy::Scan, split: &[Target::Resident, Target::Cpu, Target::Probe, Target::Cpu], pcie: 256, room: 1 };
             let s = t.build(&[0, 0], 2, scan, captured).unwrap();
             assert_eq!(&t.counts[..], &[2, 0, 0, 0]);
             if captured { assert_eq!(&t.order[..s.experts], &[0, 1, 2, 3]); }
             else { assert_eq!((&t.order[..s.experts], s.gpu_experts, s.gpu_rows, s.cpu_rows), (&[0, 2, 1, 3][..], 2, 2, 0)); }
         }
-        let s = t.build(&[], 2, Table::from_policy(Strategy::Scan, &[Target::Cpu; 4], 0, 0), false).unwrap();
+        let s = t.build(&[], 2, Table { strategy: Strategy::Scan, split: &[Target::Cpu; 4], pcie: 0, room: 0 }, false).unwrap();
         assert_eq!((s.experts, s.gpu_experts, s.gpu_rows, s.cpu_rows), (4, 0, 0, 0));
     }
     #[test]
@@ -163,7 +163,7 @@ mod tests {
             source: &mut source,
             identity: &mut identity,
         };
-        assert!(t.build(&[-1, 1], 2, Table::from_policy(modelos_core::model::join::Strategy::Resident, &[Target::Resident; 18], 0, 0), false).is_err());
-        assert!(t.build(&[18, 1], 2, Table::from_policy(modelos_core::model::join::Strategy::Resident, &[Target::Resident; 18], 0, 0), false).is_err());
+        assert!(t.build(&[-1, 1], 2, Table { strategy: modelos_core::model::join::Strategy::Resident, split: &[Target::Resident; 18], pcie: 0, room: 0 }, false).is_err());
+        assert!(t.build(&[18, 1], 2, Table { strategy: modelos_core::model::join::Strategy::Resident, split: &[Target::Resident; 18], pcie: 0, room: 0 }, false).is_err());
     }
 }

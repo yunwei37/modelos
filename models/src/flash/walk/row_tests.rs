@@ -20,9 +20,9 @@ fn prompt_cpu_batches_use_grouped_slots_and_full_expert_cardinality() {
             source: &mut source,
             identity: &mut identity,
         };
-        let table = modelos_core::model::join::Table::from_policy(
-            modelos_core::model::join::Strategy::Probe,
-            &[modelos_core::model::join::Target::Resident, modelos_core::model::join::Target::Probe, modelos_core::model::join::Target::Cpu], 256, 4);
+        let table = modelos_core::model::join::Table {
+            strategy: modelos_core::model::join::Strategy::Probe,
+            split: &[modelos_core::model::join::Target::Resident, modelos_core::model::join::Target::Probe, modelos_core::model::join::Target::Cpu], pcie: 256, room: 4 };
         for captured in [false, true] {
             let summary = tables.build(&ids, 2, table, captured).unwrap();
             assert_eq!(

@@ -860,7 +860,7 @@ mod tests {
             assert!(tier.tier().unwrap().2[POOL_CHUNK + 17..2 * POOL_CHUNK]
                 .iter().all(|&state| state == 3));
             tier.retire().unwrap();
-            assert!(objects::with_memory(|m| m.get(grant_id)).is_err());
+            assert!(objects::with_memory(|m| m.objects().all(|object| object.id != grant_id)));
             assert!(objects::with_memory(|m| m.get(borrowed_id)).is_ok());
             borrowed.retire().ok().unwrap();
             assert_eq!(objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes), free);

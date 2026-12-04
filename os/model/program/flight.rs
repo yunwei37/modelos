@@ -48,12 +48,11 @@ pub type ProgramStep<'a> = StepTicket<'a, BoundProgram<'a, 'a, 'a>>;
 
 /// Reserve a unique Step serial after the owner's last serial.
 pub fn next_id(floor: u64) -> Result<u64> {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let minimum = floor.checked_add(1).ok_or(Error::Capacity)?;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
-        next.max(minimum).checked_add(1)
+        next.max(floor).checked_add(1)
     })
-    .map(|next| next.max(minimum))
+    .map(|next| next.max(floor) + 1)
     .map_err(|_| Error::Capacity)
 }
 

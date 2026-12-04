@@ -49,15 +49,9 @@ pub struct Table<'a> {
     pub strategy: Strategy,
     pub pcie: u32,
     pub room: u32,
-    split: &'a [Target],
+    pub split: &'a [Target],
 }
 impl<'a> Table<'a> {
-    pub fn from_policy(strategy: Strategy, split: &'a [Target], pcie: u32, room: u32) -> Self {
-        Self {
-            strategy, pcie, room,
-            split,
-        }
-    }
     pub fn target(&self, key: u32) -> Target {
         self.split[key as usize]
     }
@@ -136,9 +130,11 @@ impl<'a> Bank<'a> {
                 .cast::<Target>(),
             self.entries as usize,
         );
-        Table::from_policy(strategy, targets,
-            self.strategies[self.layers as usize].get().read_volatile(),
-            self.strategies[self.layers as usize + 1].get().read_volatile())
+        Table {
+            strategy, split: targets,
+            pcie: self.strategies[self.layers as usize].get().read_volatile(),
+            room: self.strategies[self.layers as usize + 1].get().read_volatile(),
+        }
     }
 }
 
@@ -182,7 +178,7 @@ mod tests {
             Target::Cpu,
         ];
         for strategy in [Strategy::Resident, Strategy::Probe, Strategy::Scan] {
-            let table = Table::from_policy(strategy, &entries, 256, 4);
+            let table = Table { strategy, split: &entries, pcie: 256, room: 4 };
             assert_eq!(table.strategy, strategy);
             assert_eq!(table.target(1), Target::Probe);
             assert_eq!(table.target(2), Target::Cpu);

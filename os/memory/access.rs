@@ -69,7 +69,7 @@ pub unsafe fn observe<'a, const O: usize, const R: usize>(
     else {
         return Ok(None);
     };
-    let entry = &mut memory.entries[memory.index(mapping.owner().object())?];
+    let entry = &mut memory.entries[mapping.owner().object().slot as usize];
     let object = entry.object.unwrap();
     if object.kind != Kind::KvBlock {
         return Ok(None);

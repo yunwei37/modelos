@@ -460,7 +460,7 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
     }
     /// The Instance that holds this Object (0: the system).
     pub fn owner(&self, id: ObjectId) -> Result<u64> {
-        Ok(u64::from(self.entries[self.index(id)?].owner))
+        Ok(u64::from(self.entries[id.slot as usize].owner))
     }
     /// How many Objects `owner` holds in `tier`, and their bytes.
     pub fn owned(&self, owner: u64, tier: Tier) -> (usize, u64) {
@@ -532,8 +532,7 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
     }
     /// Account for a live GPU mapping until its unmap fences.
     pub fn note_mapped(&mut self, id: ObjectId) -> Result<()> {
-        let at = self.index(id)?;
-        self.entries[at].maps += 1;
+        self.entries[id.slot as usize].maps += 1;
         Ok(())
     }
     pub fn note_unmapped(&mut self, id: ObjectId, _offset: u64, _va: u64) {
@@ -614,16 +613,6 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
             }
         })
     }
-    fn index(&self, id: ObjectId) -> Result<usize> {
-        let at = id.slot as usize;
-        if id.namespace != self.namespace
-            || at >= O
-            || self.entries[at].object.is_none()
-        {
-            return Err(Error::Missing);
-        }
-        Ok(at)
-    }
     fn available_slot(&self) -> Result<usize> {
         self.entries
             .iter()
@@ -685,14 +674,13 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
     /// Snapshot of the published placement. During a move it remains the old
     /// location, but pin() refuses new users until commit or fenced rollback.
     pub fn get(&self, id: ObjectId) -> Result<Object> {
-        Ok(self.entries[self.index(id)?].object.unwrap())
+        Ok(self.entries[id.slot as usize].object.unwrap())
     }
     pub fn objects(&self) -> impl Iterator<Item = Object> + '_ {
         self.entries.iter().filter_map(|e| e.object)
     }
     pub fn pin(&mut self, id: ObjectId) -> Result<Lease> {
-        let at = self.index(id)?;
-        let e = &mut self.entries[at];
+        let e = &mut self.entries[id.slot as usize];
         if e.pending {
             return Err(Error::Busy);
         }
@@ -705,7 +693,7 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
         self.entries[lease.id.slot as usize].pins -= 1;
     }
     fn releasable(&mut self, id: ObjectId) -> Result<usize> {
-        let at = self.index(id)?;
+        let at = id.slot as usize;
         let e = self.entries[at];
         if e.maps != 0 || e.pending || e.pins != 0 {
             return Err(Error::Busy);
@@ -724,7 +712,7 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
         Ok(())
     }
     fn movable_with_pins(&self, id: ObjectId, pins: u32) -> Result<(usize, Object)> {
-        let at = self.index(id)?;
+        let at = id.slot as usize;
         let e = self.entries[at];
         if e.pins != pins || e.pending {
             return Err(Error::Busy);

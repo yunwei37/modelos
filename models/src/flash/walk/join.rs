@@ -90,7 +90,7 @@ mod tests {
         let mut output = [1.; 16];
         let (groups, entries, missed) = unsafe {
             resident_rows(
-                Table::from_policy(Strategy::Resident, &split, 0, 0),
+                Table { strategy: Strategy::Resident, split: &split, pcie: 0, room: 0 },
                 ResidentRows {
                     ids: &ids,
                     width: 2,

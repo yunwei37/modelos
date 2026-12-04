@@ -924,7 +924,7 @@ impl<'a> Instance<'a> {
         if self.state != from || self.holds_requests() || self.placement_request().is_some() {
             return Err(Error::State);
         }
-        self.engine.serial += 1;
+        self.engine.serial = crate::model::program::next_id(self.engine.serial)?;
         self.placement = Some(crate::step::PlacementRequest { ticket: self.engine.serial, resident: false });
         self.state = InstanceState::Parking;
         Ok(())
@@ -1049,7 +1049,7 @@ impl<'a> Instance<'a> {
             self.loaded.route(&self.tier),
             Some(crate::engine::policy::SELECT_CPU)
         );
-        self.engine.serial += 1;
+        self.engine.serial = crate::model::program::next_id(self.engine.serial)?;
         self.placement = Some(crate::step::PlacementRequest { ticket: self.engine.serial, resident });
         self.placement_order = PLACEMENTS.fetch_add(1, core::sync::atomic::Ordering::Relaxed) + 1;
         self.waiting_deadline = 0;
@@ -1487,7 +1487,7 @@ impl<'a> Instance<'a> {
     }
     fn poll_prefix_publications(&mut self) -> Result<bool> {
         let mut flight = self.flight.ok_or(Error::State)?;
-        let ticket = flight.publish_ticket.unwrap_or(self.engine.serial + 1);
+        let ticket = match flight.publish_ticket { Some(ticket) => ticket, None => crate::model::program::next_id(self.engine.serial)? };
         self.engine.prefix.set_capacity(crate::memory::Tier::Ram, self.host_limit()
             .saturating_sub(self.accounting.host.saturating_sub(self.prefix_charged)));
         while flight.publish_cursor < self.engine.posted_rows().len() {

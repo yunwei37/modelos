@@ -63,7 +63,7 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
             output_weight:tensor("self_attn.o_proj.weight").address,post_norm:tensor("post_attention_layernorm.weight").address,gate_up_weight:tensor("mlp.gate_up_proj.weight").address,down_weight:tensor("mlp.down_proj.weight").address }
     }).collect();
     let step_bytes = crate::activation::preparation::StepStorage::new::<model::ForwardConfig>().bytes;
-    let mut staging = model.architecture().shape_classes().next().unwrap().staging_layout(registry.largest_constant_bank().unwrap());
+    let mut staging = model.architecture().shape_classes().next().unwrap().staging_layout(registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max().unwrap());
     staging.push_words += 3 * CopySlot::WORDS;
     let layout = crate::activation::preparation::preparation_layout(
         staging,4096,3,

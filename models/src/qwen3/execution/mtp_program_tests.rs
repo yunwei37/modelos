@@ -167,7 +167,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let state_layout = model.state_layout(256).unwrap();
     let layout = model.preparation_layout(
         model.architecture().shape_class(qwen::arch::HYBRID_DECODE_CLASS).unwrap(), state_layout,
-        registry.largest_constant_bank().unwrap()).unwrap();
+        registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max().unwrap()).unwrap();
     let preparation_map = owner.map_in(Tier::Ram, 0xf100000000, preparation::capacity(layout));
     let alignment = preparation::alignment(layout);
     let mut preparation_cpu = vec![0u8; preparation_map.bytes() as usize + alignment];
@@ -555,7 +555,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
     let state_layout = model.state_layout(tokens).unwrap();
     let layout = model.preparation_layout(
         model.architecture().shape_class(qwen::arch::HYBRID_DECODE_CLASS).unwrap(), state_layout,
-        registry.largest_constant_bank().unwrap()).unwrap();
+        registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max().unwrap()).unwrap();
     let preparation_map = owner.map_in(Tier::Ram, 0xf100000000, preparation::capacity(layout));
     let alignment = preparation::alignment(layout);
     let mut preparation_cpu = vec![0u8; preparation_map.bytes() as usize + alignment];

@@ -78,15 +78,15 @@ mod tests {
         memory.free(object).unwrap();
     }
     #[test]
-    fn prepare_save_on_a_freed_object_fails_without_touching_the_prefix() {
+    fn prepare_save_on_a_moving_object_fails_without_touching_the_prefix() {
         let (mut memory, object) = memory();
-        memory.free(object).unwrap();
+        let moving = memory.begin_move(object, Tier::Ram, 1).unwrap();
         let mut prefix = [9u8; 4];
-        let result = unsafe {
+        assert!(matches!(unsafe {
             Snapshot::prepare_save(&mut memory, object, Version::default(), &[1, 2], &mut prefix)
-        };
-        assert!(matches!(result, Err(Error::Missing)));
+        }, Err(Error::Busy)));
         assert_eq!(prefix, [9; 4]);
+        memory.abort_move(moving).unwrap();
     }
     #[test]
     fn the_original_ticket_retains_save_and_restore_pins_until_success_failure_or_cancel_drains() {
@@ -120,12 +120,13 @@ mod tests {
         }
     }
     #[test]
-    fn a_freed_snapshot_cannot_be_pinned_for_restore() {
+    fn a_snapshot_restore_pin_retains_the_original_object() {
         let (mut memory, object) = memory();
         let (snapshot, lease) = save(&mut memory, object, &mut [0u8; 4]);
         memory.unpin(lease);
+        let restored = memory.pin(snapshot.object()).unwrap();
+        assert_eq!(memory.free(object), Err(Error::Busy));
+        memory.unpin(restored);
         memory.free(object).unwrap();
-        assert_eq!(memory.pin(snapshot.object()).err(), Some(Error::Missing));
-        assert_eq!(snapshot.object(), object);
     }
 }

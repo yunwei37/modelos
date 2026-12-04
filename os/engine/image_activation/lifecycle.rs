@@ -377,7 +377,7 @@ impl Resident {
         // RAM. Parking releases GPU state, never spends the retained RAM
         // again, and sheds it only after actual allocation pressure.
         let ready_begin = crate::platform::envelope::now_ns();
-        instance.complete_model_park(request.ticket)?;
+        instance.complete_model_park()?;
         let now = crate::platform::envelope::now_ns();
         let mut timing = self.park_timing.take().unwrap();
         timing.collect();

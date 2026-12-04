@@ -729,14 +729,14 @@ fn actual_image_projection(
     }
     // Synthetic geometry exercises the owner port; this is not a live SM count.
     let simulated_compute_units = 11;
-    let execution = os_model.execution_layout(registry.largest_constant_bank().unwrap(), simulated_compute_units).unwrap();
+    let execution = os_model.execution_layout(registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max().unwrap(), simulated_compute_units).unwrap();
     assert_eq!(execution.frame, recipe.frame);
     assert_eq!(execution.workspace_bytes, recipe.workspace_bytes);
     let mut preparation_layout = modelos_core::model::activation::Model::preparation_layout(
         os_model,
         qwen::arch::DENSE_SAMPLE_CLASS,
         limit,
-        registry.largest_constant_bank().unwrap(),
+        registry.entries.iter().map(|entry| entry.resources().constant0_bytes).max().unwrap(),
     )
     .unwrap()
     .expect("dense Factory declares its fixed Program preparation");

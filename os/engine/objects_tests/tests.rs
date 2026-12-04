@@ -28,9 +28,8 @@ impl core::ops::DerefMut for TestInstance {
 /// The Image owner finishing a park: it detaches the model once the park's
 /// placement is posted, then completes the placement with its final Step.
 pub(crate) fn finish_park(c: &mut TestInstance) {
-    let ticket = c.placement_request().unwrap().ticket;
     drop(c.engine.detach_model().unwrap().unwrap());
-    c.complete_model_park(ticket).unwrap();
+    c.complete_model_park().unwrap();
 }
 /// A wake: the resident placement is posted, then a fresh host model built
 /// under that placement's activation Step is bound.
@@ -486,7 +485,7 @@ fn a_park_posts_one_placement_and_the_wake_waits_for_its_fence() {
     // model is detached first, and the Step is not older than the ticket.
     assert!(!c.engine.detach_model().unwrap().unwrap().in_flight());
     assert_eq!(c.state(), InstanceState::Parking);
-    c.complete_model_park(ticket).unwrap();
+    c.complete_model_park().unwrap();
     assert_eq!(c.state(), InstanceState::Retained);
     assert_eq!(c.placement_request(), None);
     assert_eq!((c.accounting().host, c.accounting().device), (0, 0));

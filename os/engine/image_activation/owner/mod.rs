@@ -1244,7 +1244,9 @@ impl Owner {
             {
                 if resources.completed_step().is_ok() {
                     let execution = (|| {
-                        let bank = resources.registry().largest_constant_bank().ok_or(crate::Error::Invalid)?;
+                        let bank = resources.registry().entries.iter()
+                            .map(|entry| entry.resources().constant0_bytes)
+                            .max().ok_or(crate::Error::Invalid)?;
                         self.body.as_mut().and_then(|body| body.as_mut().ok()).ok_or(crate::Error::State)?
                             .execution_layout(resources.model, bank, resources.compute_units()?)
                     })();
@@ -1517,7 +1519,7 @@ mod cold_tests {
         if stage == Stage::Waking {
             instance.quiesce().unwrap();
             instance.park().unwrap();
-            instance.complete_model_park(instance.placement_request().unwrap().ticket).unwrap();
+            instance.complete_model_park().unwrap();
             instance.activate().unwrap();
             request = instance.placement_request().unwrap();
             assert_eq!(instance.state(), crate::InstanceState::Restoring);
@@ -1557,9 +1559,9 @@ mod cold_tests {
                 compute: None,
                 channel,
             }),
-            request, next: 2000 + source, state_tokens: tokens,
+            request, next: (2000 + source).max(request.ticket), state_tokens: tokens,
             growth: None, upload: None, body: None, code: None, resources: None,
-            ..Resident::deferred(image, source, id, 0, 2000 + source)
+            ..Resident::deferred(image, source, id, 0, (2000 + source).max(request.ticket))
         }
     }
 
