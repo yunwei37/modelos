@@ -18,7 +18,8 @@ keeps its private append suffix. Slot projection binary-searches the ordered
 prefix endpoints and uses the private span for the append suffix.
 Source release and radix eviction cannot recycle
 slots held by another Request. The pool reclaims drained leases on its next
-reserve, release or retirement. Slot
+reserve, release or retirement, and when Image detaches prefixes before park
+or final KV unmapping. Slot
 projection and drained release consume that constructed ownership without a
 second fallible adapter. `KvReservation::begin_write`
 records one append Step without publishing Version. Explicit unsafe fenced

@@ -65,7 +65,7 @@ fn actual_pool_object_private_spans_and_exact_pin_reuse() {
     assert_eq!(whole.slot(63), 64);
     pool.release(&mut m, whole);
     pool.retire(&mut m).ok().unwrap();
-    assert!(m.get(id).is_err());
+    assert!(m.objects().all(|object| object.id != id));
     let pool_backing = KvBacking::reserve(&mut m, Tier::Vram, 4096, 4096, 64, 16).unwrap();
     let reused = KvPool::<8>::from_backing(pool_backing).unwrap();
     reused.retire(&mut m).ok().unwrap();

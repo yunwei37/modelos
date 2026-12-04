@@ -193,6 +193,9 @@ impl<'c> Resources<'c> {
             return Ok(true);
         }
         if self.state_phase == Phase::Active {
+            if let Some(pool) = (&mut *self.pool).as_mut() {
+                objects::with_memory(|memory| pool.reclaim(memory));
+            }
             let plan = self.state_layout()?;
             if !plan.admit_backup(&mut self.backup)? {
                 return Ok(false);

@@ -1,0 +1,231 @@
+{
+  "date": "2026-12-04",
+  "base_commit": "f05ff2e3d8ceb511794092f76c68ab4389539d80",
+  "source_commit": "4222edb47531d2a283bc717c426ff3a1f0b432a9",
+  "scope": "RQ1 count-8 resident kvcached startup and rate-0_125 ModelOS unfinished requests; frozen scene settings unchanged",
+  "kvcached": {
+    "job": "/workspaces/modelos/jobs/bench-rq1-count-8-kvcached-1796410810431521866",
+    "outcome": "Lifecycle model-5 CUDA OOM before readiness; no replay started and no requests.json was produced",
+    "elapsed_s": 1124.765331029892,
+    "requested_allocation_bytes": 201326592,
+    "gpu_free_at_failure_bytes": 129171456,
+    "capacity": {
+      "models": [
+        {
+          "model_id": "rq1-m00",
+          "checkpoint": "/local-nvme/models/qwen3-0.6b/hf",
+          "stored_parameters": 751632384,
+          "tied_lm_head_parameters": 155582464,
+          "resident_bfloat16_weight_bytes": 1192099840
+        },
+        {
+          "model_id": "rq1-m01",
+          "checkpoint": "/local-nvme/models/qwen3-8b-hf",
+          "stored_parameters": 8190735360,
+          "tied_lm_head_parameters": 0,
+          "resident_bfloat16_weight_bytes": 16381470720
+        },
+        {
+          "model_id": "rq1-m02",
+          "checkpoint": "/local-nvme/models/fine-tunes/Qwen3Guard-Gen-0.6B",
+          "stored_parameters": 751632384,
+          "tied_lm_head_parameters": 155582464,
+          "resident_bfloat16_weight_bytes": 1192099840
+        },
+        {
+          "model_id": "rq1-m03",
+          "checkpoint": "/local-nvme/models/qwen3-0.6b/hf",
+          "stored_parameters": 751632384,
+          "tied_lm_head_parameters": 155582464,
+          "resident_bfloat16_weight_bytes": 1192099840
+        },
+        {
+          "model_id": "rq1-m04",
+          "checkpoint": "/local-nvme/models/fine-tunes/Qwen3Guard-Gen-0.6B",
+          "stored_parameters": 751632384,
+          "tied_lm_head_parameters": 155582464,
+          "resident_bfloat16_weight_bytes": 1192099840
+        },
+        {
+          "model_id": "rq1-m05",
+          "checkpoint": "/local-nvme/models/fine-tunes/Qwen3Guard-Gen-8B",
+          "stored_parameters": 8190735360,
+          "tied_lm_head_parameters": 0,
+          "resident_bfloat16_weight_bytes": 16381470720
+        },
+        {
+          "model_id": "rq1-m06",
+          "checkpoint": "/local-nvme/models/qwen3-0.6b/hf",
+          "stored_parameters": 751632384,
+          "tied_lm_head_parameters": 155582464,
+          "resident_bfloat16_weight_bytes": 1192099840
+        },
+        {
+          "model_id": "rq1-m07",
+          "checkpoint": "/local-nvme/models/fine-tunes/Qwen3Guard-Gen-0.6B",
+          "stored_parameters": 751632384,
+          "tied_lm_head_parameters": 155582464,
+          "resident_bfloat16_weight_bytes": 1192099840
+        }
+      ],
+      "resident_bfloat16_weight_bytes": 39915540480,
+      "gpu_capacity_bytes": 33766309888,
+      "minimum_weight_shortfall_bytes": 6149230592,
+      "excludes": "CUDA contexts, compiled graphs, temporary activations, KV, and all other non-weight backing"
+    },
+    "capacity_method": "Read existing safetensors headers and config.json; subtract lm_head parameters for tied embeddings. Eight independent processes retain private weights; no GPU execution or tensor-data hashing.",
+    "constraint_locations": [
+      "eval/bench/experiments/rq1/rq1-count-8-kvcached.json:17 (together=true)",
+      "eval/bench/scripts/kvcached-vllm.sh:17 (bfloat16)"
+    ],
+    "remaining": "An unchanged eight-process resident deployment exceeds this GPU even before runtime/KV allocations. No result or requests.json was synthesized; precision, model identities, weight offload and residency settings were kept.",
+    "worker_start": 1796410811.4481359,
+    "worker_end": 1796411936.213467
+  },
+  "modelos": {
+    "observations": {
+      "source_commit": "4222edb47531d2a283bc717c426ff3a1f0b432a9",
+      "evidence": "/workspaces/modelos/evidence/ci-device/47403626753-1-modelos-g485",
+      "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796411936580015716",
+      "requests": 31,
+      "complete": 25,
+      "failed_requests": [
+        {
+          "request_index": 6,
+          "case_id": "rq1-m05-00021",
+          "model_id": "rq1-m05",
+          "output_tokens": 0,
+          "error": "TimeoutError('timed out')"
+        },
+        {
+          "request_index": 12,
+          "case_id": "rq1-m05-00022",
+          "model_id": "rq1-m05",
+          "output_tokens": 0,
+          "error": "TimeoutError('timed out')"
+        },
+        {
+          "request_index": 22,
+          "case_id": "rq1-m03-00001",
+          "model_id": "rq1-m03",
+          "output_tokens": 0,
+          "error": "TimeoutError('timed out')"
+        },
+        {
+          "request_index": 26,
+          "case_id": "rq1-m05-00023",
+          "model_id": "rq1-m05",
+          "output_tokens": 0,
+          "error": "TimeoutError('timed out')"
+        },
+        {
+          "request_index": 29,
+          "case_id": "rq1-m02-00028",
+          "model_id": "rq1-m02",
+          "output_tokens": 0,
+          "error": "TimeoutError('timed out')"
+        },
+        {
+          "request_index": 30,
+          "case_id": "rq1-m05-00024",
+          "model_id": "rq1-m05",
+          "output_tokens": 0,
+          "error": "TimeoutError('timed out')"
+        }
+      ],
+      "ram_refusals": [
+        {
+          "instance": 4,
+          "need": 16399755192,
+          "free": 4645444712,
+          "held": 0
+        }
+      ],
+      "owner_engine_failure_lines": 157360,
+      "first_owner_engine_failure": "ROLE_INSTANCE_FAILED step=owner image_layout=0000000000000001 state=0000000000000007 live=0000000000000000 ticket=00000000000003dd error=0000000000000003 now_ns=000000066067c2a0",
+      "wake_copy_max": {
+        "instance": 2,
+        "park": 0,
+        "initial": 0,
+        "start_ns": 18359883114,
+        "end_ns": 20740100267,
+        "submit_ns": 351321,
+        "copy_ns": 8410437012,
+        "map_ns": 72469086,
+        "fence_ns": 0,
+        "ready_ns": 1224702,
+        "wake_profile": {
+          "wake_submit_ns": 351321,
+          "wake_copy_ns": 8410437012,
+          "wake_map_ns": 72469086,
+          "wake_fence_ns": 0,
+          "wake_ready_ns": 1224702,
+          "wake_ns": 2380217153
+        }
+      },
+      "wake_copy_boundary": "Sum of Step data Move Op busy_ns, including overlapping disk and CE intervals; distinct from wake wall",
+      "instance2_disk_lines": [
+        "ROLE_NATIVE_BODY disk_io_complete instance=0000000000000002 logical_transfer_bytes=00000003d1ada000 first_accepted_ns=000000013c517701 last_fenced_ns=00000001aae50f19 elapsed_ns=000000006e939818 read_steps_ns=000000006e91d1f3",
+        "ROLE_NATIVE_BODY disk_io_complete instance=0000000000000002 logical_transfer_bytes=00000003d1ada000 first_accepted_ns=00000004465feadd last_fenced_ns=00000004bd1f5977 elapsed_ns=0000000076bf6e9a read_steps_ns=0000000076b5513b"
+      ],
+      "instance2_dma_lines": [
+        "ROLE_NATIVE_UPLOAD dma_complete instance=0000000000000002 bytes=00000003d1ada000 first_post_ns=00000001491156b5 last_fenced_ns=00000001abebec2b elapsed_ns=0000000062da9576 disk_outstanding_at_posts=0000000000000001",
+        "ROLE_NATIVE_UPLOAD dma_complete instance=0000000000000002 bytes=00000003d06da000 first_post_ns=000000045fcc346e last_fenced_ns=00000004beb899a0 elapsed_ns=000000005eec6532 disk_outstanding_at_posts=0000000000000001"
+      ],
+      "metrics": {
+        "requests": 31,
+        "complete": 25,
+        "failed_or_short": 6,
+        "ttft_p50_ms": 735.017754,
+        "ttft_p99_ms": null,
+        "tpot_p50_ms": 16.231471034782608,
+        "tpot_p99_ms": 22.080778652173912,
+        "scaled_slo": {
+          "boundary": "each request against its own model's TTFT and time-a-token targets times the run's scale; a failed or short stream never meets them",
+          "requests": 31,
+          "met": 24,
+          "attainment": 0.7741935483870968,
+          "models": 8,
+          "models_at_90pct": 5,
+          "scale": 1.0
+        }
+      }
+    },
+    "ownership_defect": "KvPool::release reclaims only spans whose last reader has already gone. Dense prefix publication retains Rc<Span> after Request release. Gpu::detach_model invalidates those borrowed prefixes, but Resources previously unmaps/frees KV without another pool reclaim; its extent pins remain busy. Owner retirement then propagates Engine and repeats recovery.",
+    "change": "Both Resources::retire and Active park_state reclaim the original pool spans after detach, before unmapping. Reclaim retains shared spans and unpins uniquely owned spans; backing remains with its original Allocation owners.",
+    "cpu_regression": "Extend the existing split-extent reservation test: retain prefix through Request release, drop it as detach does, observe Busy on every extent, reclaim, then begin/abort a Move on every same extent. Existing failed-retirement and split-restoration checks remain.",
+    "device_boundary": "This is a code ownership diagnosis matched to the retained receipt, not a post-change device result. Original 25/31 completion, 77.4% SLO and all logs remain.",
+    "remaining": "Confirm 31/31, SLO and park/wake on the next already scheduled rate-0_125 rotation; no additional GPU slot requested."
+  },
+  "validation": {
+    "baseline_core": {
+      "commit": "792730f21",
+      "plain_passed": 16,
+      "kernel_passed": 16
+    },
+    "integration_baseline": "Unmodified 0ccd946fa: 8 passed, 1 existing failure in both modes; actual_pool_object_private_spans_and_exact_pin_reuse calls get on a freed Object although get now requires a live Object. Its assertion now checks the live Object iterator instead.",
+    "python": {
+      "suites": [
+        "tests.test_lifecycle_replay",
+        "tests.test_baseline_startup"
+      ],
+      "passed": 10
+    },
+    "final_core": {
+      "plain_passed": 19,
+      "kernel_passed": 19
+    },
+    "final_kv_reservations": {
+      "plain_passed": 9,
+      "kernel_passed": 9
+    },
+    "four_compile_modes": "Passed: os/models cargo test --no-run --lib --tests, ordinary and kernel features",
+    "production_rust_delta": 0,
+    "test_source_delta": 0,
+    "arch_release": "Passed",
+    "role_build": "Passed on retry with the same settings after the first standard-library core compiler process received SIGKILL",
+    "checked_base": "42987564c",
+    "task_patch_unchanged_after_integration": true,
+    "integrated_role_build": "Passed: release x86_64-unknown-none with build-std core,alloc,compiler_builtins on f05ff2e3d plus this unchanged patch"
+  }
+}

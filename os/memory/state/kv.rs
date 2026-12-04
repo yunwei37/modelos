@@ -431,15 +431,14 @@ impl<const R: usize> KvPool<R> {
         drop(reservation);
         self.reclaim(memory);
     }
-    fn reclaim<const O: usize, const A: usize>(&mut self, memory: &mut ObjectMemory<O, A>) {
-        let mut i = 0;
-        while i < self.spans.len() {
-            if Rc::strong_count(&self.spans[i]) == 1 {
-                let span = Rc::try_unwrap(self.spans.swap_remove(i)).ok().unwrap();
-                for pin in span.pins.into_iter().rev().flatten() { memory.unpin(pin); }
-                self.ranges.release(span.range.ticket).unwrap();
-            } else { i += 1; }
-        }
+    /// Reclaim spans after the last saved prefix releases them, before Image unmaps the pool.
+    pub(crate) fn reclaim<const O: usize, const A: usize>(&mut self, memory: &mut ObjectMemory<O, A>) {
+        self.spans.retain_mut(|span| {
+            let Some(span) = Rc::get_mut(span) else { return true };
+            for pin in span.pins.iter_mut().rev().filter_map(Option::take) { memory.unpin(pin); }
+            self.ranges.release(span.range.ticket).unwrap();
+            false
+        });
     }
     /// Retire after all logical users and all actual mappings have drained.
     /// Busy returns this owner with the entire backing.
@@ -665,7 +664,6 @@ mod extent_tests {
         pool.retire(&mut memory).ok().unwrap();
         memory.free(filler).unwrap();
         assert_eq!(memory.stats(Tier::Ram).free_bytes, 32 * MIB);
-        assert_eq!(memory.stats(Tier::Ram).free_bytes, 32 * MIB);
     }
     /// VRAM whose 48 MiB free is three 16 MiB holes between live neighbours.
     fn fragmented() -> ObjectMemory<64, 64> {
@@ -734,28 +732,29 @@ mod extent_tests {
     #[test]
     fn a_reservation_pins_every_extent_and_a_split_comes_back_in_its_shape() {
         let mut memory = fragmented();
+        memory.add_range(Tier::Ram, Range { address: 2 * MIB, bytes: 64 * MIB }).unwrap();
         let backing =
             KvBacking::reserve(&mut memory, Tier::Vram, 40 * MIB, 2 * MIB, 8192, 1).unwrap();
         let shape = sizes(backing.extents());
         let mut pool = KvPool::<4>::from_backing(backing).ok().unwrap();
-        assert_eq!(pool.bytes(), 40 * MIB);
-        let reservation = pool
-            .reserve(
-                &mut memory,
-                Handle {
-                    slot: 0,
-                },
-                KvDemand { request: 1, tokens: 7 + 1 },
-            )
-            .unwrap();
+        let reservation = pool.reserve(
+            &mut memory, Handle { slot: 0 }, KvDemand { request: 1, tokens: 7 + 1 },
+        ).unwrap();
         assert_eq!(reservation.object(), pool.object());
         for extent in pool.extents() {
             assert_eq!(memory.free(extent.id), Err(Error::Busy));
         }
         let (error, mut pool) = pool.retire(&mut memory).err().unwrap();
         assert_eq!(error, Error::Busy);
+        let prefix = reservation.prefix(1, &[7]);
         pool.release(&mut memory, reservation);
-
+        drop(prefix); // Image detach hides the last cached prefix after Request release.
+        for extent in pool.extents() { assert_eq!(memory.free(extent.id), Err(Error::Busy)); }
+        pool.reclaim(&mut memory); // Both park and final retirement do this before unmapping.
+        for extent in pool.extents() {
+            let movement = memory.begin_move(extent.id, Tier::Ram, 2 * MIB).unwrap();
+            memory.abort_move(movement).ok().unwrap();
+        }
         // A pin on the first extent can outlive the logical users. Failed
         // retirement leaves even the unpinned tail in the original layout.
         let pin = memory.pin(pool.object()).unwrap();

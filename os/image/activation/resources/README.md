@@ -87,9 +87,12 @@ Original templates/registry, windows and coherent host arenas remain charged;
 old model/broker/tensor views end before retirement. Wake maps fresh VRAM and
 copies the retained bytes back, then attaches fresh Model views after that
 actual restore Step. It neither rebuilds entries nor zero-initializes the pool.
-The logical broker starts empty because park permits no live Requests; prefix
-Snapshots retain their own Versions independently. Capacity growth keeps the
-original reserved-new-state path.
+The logical broker starts empty because park permits no live Requests. After
+detach hides borrowed prefixes, both park and final retirement reclaim the
+original pool spans before unmapping KV. A cached prefix may have been the last
+reader after Request release; dropping that reader alone does not return its
+extent pins. Copied prefix Snapshots retain their own Versions independently.
+Capacity growth keeps the original reserved-new-state path.
 
 The RAM state Object and its mapping stay owned by the same Resources across
 repeated parks/wakes (also while Ready), and are overwritten only after the

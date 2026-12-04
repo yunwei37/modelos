@@ -857,8 +857,6 @@ pub(crate) struct Resources<'c> {
     step: Option<Step<'static>>,
     /// The activation Step a joined native Resources took from the body
     /// once it fenced: the Instance's binding names it.
-    /// The fenced id of the activation Step a joined native Resources took
-    /// from the body, once every node fenced.
     activation: Option<u64>,
     /// Whether the initial copy is a node of the body's activation Step.
     appended: bool,
@@ -2150,11 +2148,7 @@ impl<'c> Resources<'c> {
     /// # Safety
     /// This original frame's slots are live.
     pub(crate) unsafe fn take_kept_kv(&mut self) -> [Option<memory::ObjectId>; KV_EXTENTS] {
-        let mut kept = [None; KV_EXTENTS];
-        for (k, id) in kept.iter_mut().enumerate() {
-            *id = (*self.slots.add(kv_slot(k))).kept.take();
-        }
-        kept
+        core::array::from_fn(|k| (*self.slots.add(kv_slot(k))).kept.take())
     }
     /// Retire original allocation/mapping owners after the model detached.
     /// # Safety
@@ -2164,6 +2158,10 @@ impl<'c> Resources<'c> {
         &mut self,
         space: &mut Space<'_>,
     ) -> Result<bool> {
+        // Detach invalidated borrowed prefixes; return their now-idle span pins before unmapping.
+        if let Some(pool) = (&mut *self.pool).as_mut() {
+            objects::with_memory(|memory| pool.reclaim(memory));
+        }
         self.done = false;
         // A declared tail unmaps its placed extents and frees them, then
         // unmaps the heads, before the pool's extents and its VA retire.
