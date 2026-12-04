@@ -21,7 +21,7 @@ impl<'a> Gpu<'a> {
     ) -> Result<()> {
         let native = self.native.as_mut().unwrap();
         let Some(batch) = policy.order(ready, work, order)? else { return Ok(()) };
-        let (phase, count, first) = (if ready.iter().any(|r| r.work.handle.slot == batch.first && r.work.position < r.work.count) { Phase::Prefill } else { Phase::Decode }, batch.len as usize, batch.first as usize);
+        let (phase, count, first) = (if ready[..batch.len as usize].iter().any(|r| r.work.position < r.work.count) { Phase::Prefill } else { Phase::Decode }, batch.len as usize, batch.first as usize);
         self.program_planner.as_mut().unwrap().row_limits = [batch.order.budget.decode_batch, batch.order.budget.prefill_batch, batch.order.max_batch];
         let ready = &mut ready[..count];
         policy.draft(&mut **native, ready, inputs);

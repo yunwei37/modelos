@@ -193,6 +193,8 @@ The loaded object's HOOK_PLAN publishes admission sizing and the ready batch
 order. Each ReadyRequest carries Work, deadline and progress; Work gives phase.
 The object orders that table, and Planner allocates pass capacity in that order.
 Phase rotation, deadlines and the mixed decode prefix stay in the default object.
+Mixed rounds fill spare decode capacity with prompt rows and use prefill geometry
+when their candidates include a prompt; the deadline winner remains their scheduling identity.
 Deadline order applies to every row within each phase, including mixed prompts;
 equal deadlines retain the slot cursor's rotation.
 One slot-indexed boundary check admits policy output; selection projects Work

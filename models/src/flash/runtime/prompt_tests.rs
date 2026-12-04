@@ -27,8 +27,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             gpu::{channel::{Aliases, Channel, Engine, Pending}, copy::{Pool, Taken},
                 execution::GpuDevice},
         };
-        let mut data = crate::flash::runtime::tests::physical_parts().unwrap();
-        catalogue::attach(&mut data);
+        let data = crate::flash::runtime::tests::physical_parts().unwrap();
         let model = Model::parse(&data).unwrap();
         let (_weight_owner, weight_maps) = crate::flash::runtime::tests::mapped_weights(&model);
         let weight_refs: std::vec::Vec<_> = weight_maps.iter().collect();
@@ -99,7 +98,8 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         maps.extend([&host, &workspace, &local]);
         let [bank, other_bank] = [0, 1].map(|i| unsafe { modelos_core::image::BankBinding::after_activation(
             model.slot_schema(i), &maps, None) });
-        let preparation_layout = NativeExecutionLayout::preparation_layout(layout.composition.staging).unwrap();
+        let mut preparation_layout = NativeExecutionLayout::preparation_layout(layout.composition.staging).unwrap();
+        preparation_layout.template_descriptors = Layout::from_size_align(2 * preparation_layout.template_descriptors.size(), preparation_layout.template_descriptors.align()).unwrap();
         let preparation_map = owner.map(0xc000000000, preparation_support::capacity(preparation_layout));
         let mut preparation_cpu = std::vec![0; preparation_map.bytes() as usize + preparation_support::alignment(preparation_layout)];
         let (handoff, _, _, _) = unsafe { preparation_support::handoff(preparation_layout, &preparation_map, &mut preparation_cpu) };
@@ -251,7 +251,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                 draft: Some(draft), fronts: [const { None }; MAX_WINDOW],
             };
             let selected = template_key(&round);
-            assert_eq!(slot.prepare_prompt_program(&mut round, lease, selected).err(), Some(Error::State));
+            assert_eq!(slot.prepare_prompt_program(&mut round, lease, selected).err(), Some(Error::State), "position={position}");
             assert_eq!(unsafe { core::slice::from_raw_parts(
                 composition.host_pointer(HostBuffer::MtpCopies).cast::<CopyOperands>(), expected.len()) }, expected);
             let key = template_key(&round);
