@@ -234,7 +234,8 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let parameters = kernel_parameters(bytes, &push[..installed.push_words.len()],
             areas.descriptors.address());
         let attention: Vec<_> = parameters.iter().filter(|p| p.len() == 384 && p[380] == 1).map(|p| u32::from_le_bytes(p[376..380].try_into().unwrap())).collect();
-        assert_eq!(attention, vec![1; geometry.layer_counts()[1] as usize]);
+        let draft_blocks = [16, 1].map(|rows| (rows * (model.schema().facts().query_heads / model.schema().facts().kv_heads)).div_ceil(model.schema().program.fact(3)) * model.schema().facts().attention_maximum);
+        assert_eq!(attention, [vec![1; geometry.layer_counts()[1] as usize], draft_blocks.to_vec()].concat());
         assert_eq!(parameters.iter().filter(|p| p.windows(8).any(|b| b == index_source.to_le_bytes())).count(), 2);
         assert_eq!(parameters.iter().filter(|p| p.len() == 1064).map(|p| u32::from_le_bytes(p[32..36].try_into().unwrap())).collect::<Vec<_>>(), [16, 1, 1]);
         for offset in [0, PRIME_BANK * ROWS * 8, SECOND_BANK * ROWS * 8, COLUMN_BANK * ROWS * 8,

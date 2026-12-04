@@ -565,13 +565,13 @@ fn true_target_rows_keep_their_workspace_offset_across_draft_shape_changes() {
     for layout in [
         Layout::for_shape(&schema, &graph, 1, None).unwrap(),
         Layout::for_shape(&schema, &graph, 16, None).unwrap(),
+        Layout::for_shape(&schema, &graph, 16, Some((1, 1))).unwrap(),
         Layout::for_shape(&schema, &graph, prompt_rows, Some((1, prompt_rows.div_ceil(chunk)))).unwrap(),
     ] {
         let target = layout.view(range, B::MtpTarget);
-        assert_eq!(
-            (target.address(), target.bytes()),
-            (saved.address(), saved.bytes())
-        );
+        assert_eq!((target.address(), target.bytes()), (saved.address(), saved.bytes()));
+        assert!(layout.bytes() <= maximum.bytes());
+        if layout.rows() <= 16 { assert_eq!(layout.view(range, B::AttentionPartial).bytes(), u64::from(layout.rows()) * u64::from(schema.facts().query_heads * schema.facts().head_dim * schema.facts().attention_maximum) * 2); }
     }
     owner.retire(map);
 }

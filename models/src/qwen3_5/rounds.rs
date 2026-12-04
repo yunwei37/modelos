@@ -76,18 +76,16 @@ impl<'a> Rounds<'a> {
             reservations,
             kv: self.metadata.kv,
         };
-        // Prompt retains the original direct EXTEND recipe. Generated Decode
-        // uses the original graph planner's split-KV and merge, including its
-        // single-chunk case; direct full-context reduction rounds differently.
-        let chunk = |physical_rows| if draft.is_some() || (decode_rows as usize) < work.len() {
+        // Large prompt primes keep EXTEND; target and short draft windows
+        // share the original split-KV planner and merge.
+        let window = draft.is_some_and(|d| d.rows <= 16);
+        let tile = self.metadata.layout.attention_tiles[usize::from(verifying || draft.is_some())];
+        let chunk = |physical_rows| if !window && (draft.is_some() || (decode_rows as usize) < work.len()) {
             None
         } else {
-            let tile = self.metadata.layout.attention_tiles[usize::from(verifying)];
-            let requests = work.len() as u32;
-            let rows = if verifying {
-                // Multi-query verification has one query table per live
-                // Request; its padded matrix rows have no sink Request.
-                requests
+            let rows = if verifying || window {
+                // Causal windows have no padded sink Requests.
+                work.len() as u32
             } else {
                 physical_rows
             };
@@ -129,19 +127,15 @@ impl<'a> Rounds<'a> {
             initialize_slots: if draft.is_some() { &[] } else { b.initial_slots },
             round,
         };
-        // Drafts retain their allocated shape across device-selected keep counts.
-        // Target split-K launches use a cached capacity for the staged blocks.
-        if draft.is_some() {
-            let tile = self.metadata.layout.attention_tiles[1];
-            // The retained draft shape is padded once. Query tables and
-            // sink StoreKV indices still contain only the accepted live rows.
-            wave.inputs.summary.rows = wave.scratch.layout.rows();
-            wave.inputs.summary.blocks =
-                (wave.scratch.layout.rows() * (f.query_heads / f.kv_heads)).div_ceil(tile);
-        } else if wave.inputs.summary.partition {
-            let tile = self.metadata.layout.attention_tiles[usize::from(wave.inputs.verification.is_some())];
+        // Device-selected draft lengths share a fixed grid and validity mask.
+        if draft.is_some() { wave.inputs.summary.rows = wave.scratch.layout.rows(); }
+        if wave.inputs.summary.partition {
             let capacity = wave.scratch.layout.rows() * f.attention_maximum * (f.query_heads / f.kv_heads).div_ceil(tile);
-            wave.inputs.summary.blocks = wave.inputs.summary.blocks.next_power_of_two().min(capacity);
+            wave.inputs.summary.blocks = if window {
+                (wave.scratch.layout.rows() * (f.query_heads / f.kv_heads)).div_ceil(tile) * f.attention_maximum
+            } else { wave.inputs.summary.blocks.next_power_of_two().min(capacity) };
+        } else if draft.is_some() {
+            wave.inputs.summary.blocks = (wave.scratch.layout.rows() * (f.query_heads / f.kv_heads)).div_ceil(tile);
         }
         Ok((wave, b.written))
     }

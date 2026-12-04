@@ -319,10 +319,10 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
             }
             projections += maximum;
         }
-        // Original fixed calls: input; three norms; rope; SiLU; seven
-        // attention calls; quantize/head/logits/sample. Only the five MTP
+        // Original fixed calls: input; three norms; rope; SiLU; eight
+        // attention calls including merge; quantize/head/logits/sample. Only the five MTP
         // projections can add their original split-K reduction calls.
-        let kernels = 17 + projections;
+        let kernels = 18 + projections;
         // Each projection may clear a semaphore plane, and attention may
         // clear its padded tail. Each plane is inside this actual workspace.
         // The other COPYs are metadata, last-hidden gather and sampler reset.

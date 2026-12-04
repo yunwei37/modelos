@@ -123,7 +123,7 @@ impl Layout {
         // the original projection recipes' dynamic workspaces.
         let facts = [sample_rows, chunks, if prompt { rows } else { 0 },
             if prompt { sample_rows } else { 0 },
-            if prompt { 1 } else { schema.facts().attention_maximum },
+            if prompt && rows > 16 { 1 } else { schema.facts().attention_maximum },
             semaphores as u32, workspace as u32].map(u32::to_le_bytes);
         let graph = graph.with_facts(&facts);
         let mut offsets = [0; COUNT];

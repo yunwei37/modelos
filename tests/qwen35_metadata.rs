@@ -1056,9 +1056,8 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
     assert_eq!(word(bound.inputs.tables.kv_indptr, 1), 262144);
     assert_eq!(reservation.writer(), None);
     drop(bound);
-    // At long context the original two-CTA-per-SM planner can exceed the
-    // former64-split envelope even for a single ordinary query. A one-row
-    // target/tail must fit its own scratch, not just the padded verifier.
+    let draft = round.write(&layout, &mut out, None, Some(Draft { known: &[std::cell::UnsafeCell::new(102), std::cell::UnsafeCell::new(103)], next: 104, rows: 16 })).unwrap();
+    assert_eq!((draft.summary, draft.physical_rows), (written.summary, 16));
     let ordinary_work = [Work {
         count: 1,
         ..work[0]

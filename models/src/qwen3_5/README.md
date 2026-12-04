@@ -150,8 +150,11 @@ Target verification keeps the original causal entry while using decode's
 chunk planner and split merge. Its query tables hold every candidate query;
 padded matrix rows add no Request or KV sink to that plan. Target decode/verify
 launches use a retained power-of-two capacity of the staged CTA count, capped
-at the charged extent. That capacity selects the cached Program; draft bounds
-stay fixed while device acceptance selects their live rows.
+at the charged extent. Short draft windows use the same split-KV planner and
+merge, with a fixed grid over their charged split capacity while device
+acceptance selects live query tables and validity. Their partial/LSE buffers
+retain that capacity even when the sampler gathers one row. Large prompt
+primes retain direct EXTEND. Target capacity selects the cached Program.
 
 ## Model Image inputs
 
