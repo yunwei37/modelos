@@ -5,13 +5,14 @@
 use super::{Claim, Failure};
 use crate::{
     disk::BlockQueue,
-    engine::{Device, Node, Op, Status, Step},
+    engine::{Node, Op, Status, Step},
     gpu::{
         bootstrap::{
             execution::{Booted, Executor},
             ports::Mapped,
         },
     },
+    model::program::StepTicket,
     platform::{clock::Rtc, system::Initialized},
     Error, Result,
 };
@@ -25,7 +26,7 @@ pub struct Restore<'a, S: BlockQueue> {
     pub(super) claim: Option<&'a Claim>,
     claim_failure: Option<Failure>,
     executor: Option<Executor<'a, Mapped<'a>>>,
-    step: Option<Step<'a>>,
+    step: Option<StepTicket<'a, ()>>,
     pub(super) booted: Option<Box<Booted<'a, Mapped<'a>>>>,
 }
 impl<'a, S: BlockQueue> Restore<'a, S> {
@@ -93,7 +94,7 @@ impl<'a, S: BlockQueue> Restore<'a, S> {
         let copy = Box::leak(vec![0; 4096].into_boxed_slice());
         let id = self.initialized.next_step_id();
         self.executor = Some(Executor::new(program, hardware, tx, rx, copy));
-        self.step = Some(Step::new(
+        self.step = Some(StepTicket::new(Step::new(
             id,
             &[Node {
                 device: 0,
@@ -101,7 +102,7 @@ impl<'a, S: BlockQueue> Restore<'a, S> {
                 after: 0,
             }],
             &[],
-        )?);
+        )?, (), None));
         Ok(())
     }
     /// Initial schedule policy only; a published schedule is never replaced.
@@ -113,16 +114,14 @@ impl<'a, S: BlockQueue> Restore<'a, S> {
         }
         let step = self.step.as_mut().ok_or(Error::State)?;
         let executor = self.executor.as_mut().ok_or(Error::State)?;
-        if let Some(completion) = executor.poll()? {
-            let result = completion.result;
-            step.complete(completion)?;
-            result?;
+        unsafe { step.poll(&mut [executor])?; }
+        match step.step.status() {
+            Status::Failed(error) => return Err(error),
+            Status::Complete => {
+                self.booted = Some(Box::new(self.executor.take().unwrap().finish()));
+            }
+            _ => {}
         }
-        if step.status() == Status::Complete {
-            self.booted = Some(Box::new(self.executor.take().unwrap().finish()));
-            return Ok(false);
-        }
-        step.post_ready(&mut [executor])?;
         Ok(false)
     }
     /// Original retained PCI/mapping refusal, for a serial failure diagnostic.

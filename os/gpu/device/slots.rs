@@ -5,6 +5,7 @@ use crate::{
     gpu::device::space::Space,
     image::activation::retirement::Allocation,
     memory,
+    model::program::StepTicket,
     resources::{Completion, Device, Op, Posted, SlotBatch, Status, Ticket, Work},
     step::{Node, Step},
     Error, Result,
@@ -150,7 +151,7 @@ impl SlotDevice<'_, '_> {
 /// One batch as its own Step, driven a pass at a time by the owner that holds
 /// the slots until the batch is fenced.
 #[derive(Default)]
-pub(crate) struct SlotStep(Option<(Step<'static>, Inflight)>);
+pub(crate) struct SlotStep(Option<(StepTicket<'static, ()>, Inflight)>);
 impl SlotStep {
     pub(crate) const EMPTY: Self = Self(None);
     /// Map the batch. `Ok(true)` once every map is fenced; the Step is gone
@@ -174,16 +175,12 @@ impl SlotStep {
             Some(open) => open,
             none => {
                 let node = Node { device: 0, op, after: 0 };
-                none.insert((Step::new(1, &[node], &[])?, None))
+                none.insert((StepTicket::new(Step::new(1, &[node], &[])?, (), None), None))
             }
         };
         let mut slots = SlotDevice { inflight, space };
-        let posted = step.post_ready(&mut [&mut slots]).map(drop);
-        let done = posted.and_then(|()| slots.poll()).and_then(|done| match done {
-            Some(done) => step.complete(done),
-            None => Ok(()),
-        });
-        if done.is_err() || step.status() == Status::Complete {
+        let done = unsafe { step.poll(&mut [&mut slots]) };
+        if done.is_err() || step.step.status() == Status::Complete {
             self.0 = None;
         }
         done.map(|()| self.0.is_none())

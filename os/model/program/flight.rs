@@ -109,9 +109,9 @@ impl<'a, R> StepTicket<'a, R> {
                     }
                     None => Ok(()),
                 });
-                if collected.is_err() {
-                    self.step.refuse(Error::Engine);
-                    return Err(Error::Engine);
+                if let Err(error) = collected {
+                    self.step.refuse(error);
+                    return Err(error);
                 }
             }
         }

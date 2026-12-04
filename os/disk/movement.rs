@@ -3,7 +3,8 @@
 use super::{BlockQueue, DiskDevice};
 use crate::{
     memory::{self, Move, ObjectId, ObjectMemory, Range, Tier},
-    step::{Device, Node, Op, Status, Step},
+    model::program::StepTicket,
+    step::{Node, Op, Status, Step},
     Error, Result,
 };
 use core::{marker::PhantomPinned, pin::Pin};
@@ -21,7 +22,7 @@ pub enum MoveStatus {
 /// schedules the ordinary DiskDevice, including its queued write flush.
 pub struct ObjectMove<Q> {
     device: DiskDevice<Q>,
-    step: Option<Step<'static>>,
+    step: Option<StepTicket<'static, ()>>,
     plan: Option<Move>,
     status: MoveStatus,
     _pin: PhantomPinned,
@@ -97,7 +98,7 @@ impl<Q: BlockQueue> ObjectMove<Q> {
             after: 0,
         });
         step.seal();
-        j.step = Some(step);
+        j.step = Some(StepTicket::new(step, (), None));
         if queued.is_err() {
             j.status = MoveStatus::DeviceFault;
             return Err(Error::Engine);
@@ -111,7 +112,7 @@ impl<Q: BlockQueue> ObjectMove<Q> {
     }
     fn fault(&mut self) -> MoveStatus {
         if let Some(step) = self.step.as_mut() {
-            step.refuse(Error::Engine);
+            step.step.refuse(Error::Engine);
         }
         self.status = MoveStatus::DeviceFault;
         self.status
@@ -129,24 +130,10 @@ impl<Q: BlockQueue> ObjectMove<Q> {
         if j.status != MoveStatus::Pending {
             return Ok(j.status);
         }
-        match j.device.poll() {
-            Ok(Some(done)) => {
-                if j.step.as_mut().unwrap().complete(done).is_err() {
-                    return Ok(j.fault());
-                }
-            }
-            Ok(None) => {}
-            Err(_) => return Ok(j.fault()),
-        }
-        if j.step
-            .as_mut()
-            .unwrap()
-            .post_ready(&mut [&mut j.device])
-            .is_err()
-        {
+        if j.step.as_mut().unwrap().poll(&mut [&mut j.device]).is_err() {
             return Ok(j.fault());
         }
-        let status = match j.step.as_ref().unwrap().status() {
+        let status = match j.step.as_ref().unwrap().step.status() {
             Status::Complete => MoveStatus::Committed,
             Status::Cancelled => MoveStatus::Cancelled,
             Status::Failed(error) => MoveStatus::Failed(error),
