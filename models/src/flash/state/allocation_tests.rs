@@ -126,20 +126,20 @@ fn configured_state_uses_charged_objects_and_common_bank_transfers() {
                 }
                 .unwrap();
                 let state = *model.native_state().unwrap();
-                let main = state.shape().qsa_layer(0);
-                assert_eq!((main.context, main.pool.logical_pages, main.pool.physical_slots),
-                    (u64::from(context), context.div_ceil(4), context.div_ceil(4)));
-                assert_eq!(state.shape().positional.len(), state.shape().qsa_layers as usize + usize::from(draft));
-                assert_eq!(state.shape().access_regions().count(), model.access_count);
-                assert_eq!(state.shape().checkpoint_regions(13, &mut []).unwrap().0,
+                let main = state.shape.qsa_layer(0);
+                assert_eq!((model.state().gdn, main.context, main.pool.logical_pages, main.pool.physical_slots),
+                    (kv.virtual_address() + model.state.shape.gdn, u64::from(context), context.div_ceil(4), context.div_ceil(4)));
+                assert_eq!(state.shape.positional.len(), state.shape.qsa_layers as usize + usize::from(draft));
+                assert_eq!(state.shape.access_regions().count(), model.access_count);
+                assert_eq!(state.shape.checkpoint_regions(13, &mut []).unwrap().0,
                     state
-                        .shape()
+                        .shape
                         .checkpoint_regions(u64::from(context), &mut [])
                         .unwrap()
                         .0
                 );
                 if draft {
-                    assert_eq!(state.shape().draft_pool().pooled, 0);
+                    assert_eq!(state.shape.draft_pool().pooled, 0);
                 }
                 let demand = layout.demand_tail(&model).unwrap();
                 if context >= 8192 {

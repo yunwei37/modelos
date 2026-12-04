@@ -309,9 +309,6 @@ pub struct StateFrame<'a> {
     pub(crate) storage: [u64; 2],
 }
 impl<'a> StateFrame<'a> {
-    pub fn shape(&self) -> &Shape<'a> {
-        &self.shape
-    }
     pub fn reset(&self, bank: u32) -> impl Iterator<Item = Result<CopyOperands>> + '_ {
         let n = self.resets.len() / self.banks as usize;
         self.resets[bank as usize * n..][..n]

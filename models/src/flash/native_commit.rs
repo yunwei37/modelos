@@ -142,7 +142,7 @@ impl Model<'_> {
         for group in groups.commit_rows() {
             let records = records(groups.commit_record(&group, p.records), group.rows);
             let w = self.prompt().weights();
-            let (canonical, bytes) = self.state().map_err(|_| Error::Invalid)?.gdn_layer(p.layer - p.layer / g.attention_interval);
+            let (canonical, bytes) = self.state().gdn_layer(p.layer - p.layer / g.attention_interval);
             let state = group.bank.range(canonical, bytes).map_err(|_| Error::Invalid)?;
             let offset = w.state().map_err(|_| Error::Invalid)?.gdn_conv_offset;
             let recurrent = u64::from(g.hv) * u64::from(g.s) * u64::from(g.s) * 4;
@@ -182,7 +182,7 @@ impl Model<'_> {
     ) -> Result<()> {
         let w = self.prompt().weights();
         let g = w.geometry();
-        let s = self.state().map_err(|_| Error::Invalid)?.qsa_layer(p.layer / g.attention_interval);
+        let s = self.state().qsa_layer(p.layer / g.attention_interval);
         let width = u64::from(g.idx_dim);
         let tail_bytes = u64::from(s.index_block - 1) * width * 4;
         let t = w.tensor(p.layer, 25).map_err(|_| Error::Invalid)?;
@@ -243,7 +243,7 @@ impl Model<'_> {
     ) -> Result<()> {
         for group in groups.commit_rows() {
             let records = records(groups.commit_record(&group, p.records), group.rows);
-            let (canonical, bytes) = self.state().map_err(|_| Error::Invalid)?.ple_history();
+            let (canonical, bytes) = self.state().ple_history();
             let history = group.bank.range(canonical, bytes).map_err(|_| Error::Invalid)?;
             let snapshots = group.slice(p.snapshots, bytes);
 

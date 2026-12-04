@@ -250,7 +250,7 @@ pub(super) fn exercise(
                 }, groups, &maps, &mut sink)
             .unwrap();
         assert_eq!(calls.len(), 26);
-        let (canonical, bytes) = model.state().unwrap().ple_history();
+        let (canonical, bytes) = model.state().ple_history();
         assert_eq!(bytes, history);
         for group in groups.groups() {
             let bank = group.bank.range(canonical, bytes).unwrap();
@@ -314,7 +314,7 @@ pub(super) fn exercise(
                         }, commit_groups, [role(c::CONV_KEY), role(c::STEP_KEY)], &mut sink)
                     .unwrap();
                 assert_eq!(calls.len(), 6);
-                let (a, bytes) = model.state().unwrap().gdn_layer(layer - layer / g.attention_interval);
+                let (a, bytes) = model.state().gdn_layer(layer - layer / g.attention_interval);
                 for group in groups.groups() {
                     let i = group.first as usize;
                     let conv = args::<[u64; 6]>(&calls[i * 2]);
@@ -347,7 +347,7 @@ pub(super) fn exercise(
                         }, commit_groups, role(c::index_key(true)), &maps, &mut sink)
                     .unwrap();
                 assert_eq!(calls.len(), 3);
-                let state = model.state().unwrap().qsa_layer(layer / g.attention_interval);
+                let state = model.state().qsa_layer(layer / g.attention_interval);
                 let tail = u64::from(state.index_block - 1) * u64::from(state.index_width) * 4;
                 for group in groups.groups() {
                     let i = group.first as usize;

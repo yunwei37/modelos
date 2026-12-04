@@ -238,7 +238,7 @@ impl<'a> Model<'a> {
             use modelos_core::image::{InitSpan, Initialization};
             use state::allocation::ZERO_BYTES;
             let copies = &mut model.initialization;
-            for region in state.shape().access_regions() {
+            for region in state.shape.access_regions() {
                 model.access_count += 1;
                 if (5..=9).contains(&region.role) { continue; }
                 let (canonical, bytes) = (region.address, region.bytes);
@@ -351,9 +351,9 @@ impl<'a> Model<'a> {
     pub fn slot_schema(&self, slot: u32) -> modelos_core::image::bank_binding::Bank<'_> {
         self.native_state().expect("state declarations or activation binding").bank.select(slot)
     }
-    /// Parsed declarations and activation bindings share one state view.
-    pub(crate) fn state(&self) -> Result<&state::Shape<'a>> {
-        Ok(self.native_state().ok_or(Error::Invalid)?.shape())
+    /// Activation relocates the declaration's addresses into its retained StateFrame.
+    pub(crate) fn state(&self) -> &state::Shape<'a> {
+        &self.native_state().expect("state declarations or activation binding").shape
     }
     pub(crate) fn native_state(&self) -> Option<&state::allocation::StateFrame<'a>> {
         unsafe {

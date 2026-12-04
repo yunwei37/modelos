@@ -88,7 +88,7 @@ impl<'image> Model<'image> {
         // Shapes come from this Image's admitted geometry and original
         // kernel registry. Operand extents below are checked against the same
         // state schema and retained mappings, without a model-size whitelist.
-        let state = self.state().map_err(|_| gpu::Error::Invalid)?.qsa_layer(p.layer / g.attention_interval);
+        let state = self.state().qsa_layer(p.layer / g.attention_interval);
         let index = state.running;
         let kv = state.pool;
         let cap = g.index_capacity().ok_or(gpu::Error::Bounds)?;

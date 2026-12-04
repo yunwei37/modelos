@@ -39,7 +39,7 @@ impl<'image> Model<'image> {
         let w = self.prompt().weights();
         let g = self.prompt().weights().geometry();
         let options = w.draft_options().ok_or(Error::Missing)?;
-        let s = self.state().map_err(|_| Error::Invalid)?.draft_pool();
+        let s = self.state().draft_pool();
         let n = u64::from(g.heads) * u64::from(g.head_dim) * 4;
         let query_gate = p.query_gate.head(n * 2);
         let positions = p.positions.head(u64::from(g.heads) * 4);

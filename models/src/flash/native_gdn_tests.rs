@@ -69,7 +69,7 @@ print(json.dumps(dict(calls=out,names=names)))
             let start = spans.iter().map(|s| s.0).min().unwrap() & !4095;
             let end = spans.iter().map(|s| s.1).max().unwrap().next_multiple_of(4096);
             let weights = owner.map(start, end-start);
-            let (state, bytes) = model.state().unwrap().gdn_layer(0);
+            let (state, bytes) = model.state().gdn_layer(0);
             let state_map = owner.map(state & !4095, (state + bytes).next_multiple_of(4096) - (state & !4095));
             let arena = owner.map(0xb800000000, 4 << 20);
             let maps = [&weights, &state_map, &arena];

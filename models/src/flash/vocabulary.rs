@@ -383,7 +383,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let rotate = w.draft_options().ok_or(gpu::Error::Missing)?.rotate_cache;
                 self.model.native_qsa_kv_calls(
                     &qsa::KvInput { rows, key: range(0)?, value: range(1)?, positions: range(2)?, steps: range(3)? },
-                    self.model.state()?.draft_pool(),
+                    self.model.state().draft_pool(),
                     w.draft_tensor(mtp::tensor::KEY_NORM).map_err(|_| gpu::Error::Invalid)?.data,
                     [BankGroup::new(self.banks.primary(), 0, rows)],
                     [role(qsa::norm_rope_key(true))?, role(qsa::kv_append_key(true))?],
@@ -610,7 +610,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 use super::native_qsa as qsa;
                 let g = self.model.prompt().weights().geometry();
                 self.model.native_qsa_attention_calls(
-                    self.model.state()?.qsa_layer(layer / g.attention_interval).pool,
+                    self.model.state().qsa_layer(layer / g.attention_interval).pool,
                     self.banks.iter_rows(), g.index_capacity().ok_or(gpu::Error::Bounds)?,
                     [range(0)?, range(1)?, range(2)?, range(3)?, range(4)?, range(5)?, range(6)?],
                     [role(qsa::chunks_key(1)?)?, role(qsa::MERGE_KEY)?, role(qsa::GATE_KEY)?],
@@ -629,7 +629,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 };
                 let roles = [role(qsa::norm_rope_key(true))?, role(qsa::kv_append_key(true))?];
                 self.model.native_qsa_kv_calls(&input,
-                    self.model.state()?.qsa_layer(layer / self.model.prompt().weights().geometry().attention_interval).pool,
+                    self.model.state().qsa_layer(layer / self.model.prompt().weights().geometry().attention_interval).pool,
                     self.model.prompt().weights().tensor(layer, 22).map_err(|_| gpu::Error::Invalid)?.data,
                     self.banks.iter_rows(),
                     roles, Some(role(qsa::FWHT_KEY)?),
@@ -672,7 +672,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let capacity = u64::from(g.index_capacity().ok_or(gpu::Error::Bounds)?);
                 // Every bank's complete append precedes every row's score. The original
                 // ScoreRows ABI selects that row's pooled/dead state in one fixed grid.
-                let state = self.model.state()?.qsa_layer(ordinal).running;
+                let state = self.model.state().qsa_layer(ordinal).running;
                 let blocks = u64::from(state.pooled_rows);
                 let mut addresses = [0; 21];
                 addresses[2..5].copy_from_slice(&[input.query.address(), input.steps.address(), input.scores.address()]);
@@ -756,7 +756,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         let role = role(gdn::CONV_KEY)?;
                         let channels = g.channels().ok_or(Error::Bounds)?;
                         let conv_weight = tensor(13, g.conv, channels, 0)?;
-                        let (address, n) = model.state().map_err(|_| Error::Invalid)?
+                        let (address, n) = model.state()
                             .gdn_layer(layer - layer / g.attention_interval);
                         let at = weights.state().map_err(|_| Error::Invalid)?.gdn_conv_offset;
                         let qkv = range(1)?;
@@ -796,7 +796,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         let keep = if o[3].bytes == 0 { None } else { Some(range(3)?) };
                         let role = role(gdn::step_key(keep.is_none(), false))?;
                         let channels = g.channels().ok_or(Error::Bounds)?;
-                        let (address, n) = model.state().map_err(|_| Error::Invalid)?
+                        let (address, n) = model.state()
                             .gdn_layer(layer - layer / g.attention_interval);
                         let bank = groups.primary();
                         let state = bank.range(address, n).map_err(|_| Error::Invalid)?;
@@ -930,7 +930,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let mut addresses = [0; 16];
                 let count = if op == "ple" {
                     let d = u64::from(g.n) * u64::from(g.hc);
-                    let (canonical, bytes) = self.model.state().map_err(|_| gpu::Error::Invalid)?.ple_history();
+                    let (canonical, bytes) = self.model.state().ple_history();
                     addresses[13] = bank.range(canonical, bytes).map_err(|_| gpu::Error::Invalid)?.address();
                     for (i, address) in addresses[9..12].iter_mut().enumerate() {
                         let w = weights.tensor(1, 34 + i as u32).map_err(|_| gpu::Error::Invalid)?;
@@ -944,7 +944,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     9
                 } else {
                     let index = layer - layer / g.attention_interval;
-                    let (canonical, bytes) = self.model.state().map_err(|_| gpu::Error::Invalid)?.gdn_layer(index);
+                    let (canonical, bytes) = self.model.state().gdn_layer(index);
                     addresses[13] = bank.range(canonical, bytes).map_err(|_| gpu::Error::Invalid)?.address();
                     addresses[14] = addresses[13] + weights.state().map_err(|_| gpu::Error::Invalid)?.gdn_conv_offset;
                     for (i, (n, k)) in [(g.channels().ok_or(gpu::Error::Bounds)?, g.conv), (g.s, 1), (g.hv, 1), (g.hv, 1)].into_iter().enumerate() {

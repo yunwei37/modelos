@@ -58,7 +58,7 @@ impl<'image> Model<'image> {
             w.state().map_err(|_| Error::Invalid)?.ple_conv,
             d * 4 * 2,
         )?;
-        let (canonical, history_bytes) = self.state().map_err(|_| Error::Invalid)?.ple_history();
+        let (canonical, history_bytes) = self.state().ple_history();
         let projections = [32, 33].map(|role| {
             let t = w.tensor(1, role).map_err(|_| Error::Invalid)?;
             modelos_core::image::retained_range(operands, t.data,

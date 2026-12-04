@@ -61,7 +61,7 @@ impl super::Model<'_> {
         let weights = self.prompt().weights();
         let g = self.prompt().weights().geometry();
         // These are the dimensions compiled into the original native indexer.
-        let state = self.state().map_err(|_| Error::Invalid)?.qsa_layer(p.layer / g.attention_interval);
+        let state = self.state().qsa_layer(p.layer / g.attention_interval);
         let r = state.running;
         let width = u64::from(g.idx_dim);
         let blocks = u64::from(r.pooled_rows);

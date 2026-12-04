@@ -441,7 +441,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         bytes: u64,
     ) -> Result<Option<modelos_core::memory::access::StateView<'_>>> {
         let model = self.model;
-        let raw = model.state()?;
+        let raw = model.state();
         for (slot, bank) in self.state_banks.iter().enumerate() {
             let Some(bank) = bank else {
                 continue;
@@ -762,7 +762,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             StateCopy::Restore(version) => version,
             _ => self.request_version(self.requests[work.handle.slot as usize].as_ref().unwrap()),
         };
-        let (count, payload_bytes) = self.model.state()?.checkpoint_regions(version.position, &mut [])?;
+        let (count, payload_bytes) = self.model.state().checkpoint_regions(version.position, &mut [])?;
         Ok(Some(CheckpointLayout {
             version,
             schema_bytes: 0,
@@ -783,7 +783,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         regions: &mut [Region],
     ) -> Result<()> {
         let bank = self.state_bank(self.snapshot_bank(work, copy)? as usize).ok_or(Error::State)?;
-        self.model.state()?.checkpoint_regions(layout.version.position, regions)?;
+        self.model.state().checkpoint_regions(layout.version.position, regions)?;
         bank.project(regions).map_err(|_| Error::Invalid)
     }
     fn version(&self, work: Work) -> Result<Version> {
