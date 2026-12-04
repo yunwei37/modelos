@@ -146,7 +146,7 @@ with patch.object(flash_image,'directory',configured):
             let works = [work(1), work(2)];
             let mut ready = works.map(|work| ReadyRequest {
                 work,
-                ready_tokens: 16, proposals: 0, ..Default::default() });
+                ready_tokens: 4, proposals: 0, ..Default::default() });
             let mut demands = [PassDemand::default(); 4];
             let mut limits = [PassLimit::default(); 2];
             let (count, budget) = slot.program_facts(modelos_core::Phase::Prefill,
@@ -155,8 +155,8 @@ with patch.object(flash_image,'directory',configured):
             let intent = planner.plan_next(&ReadySnapshot {
                 ready_requests: &ready, pass_demands: &demands[..count],
             }, budget).unwrap();
-            assert_eq!(intent.entries.iter().map(|entry| entry.useful_tokens).collect::<Vec<_>>(), [1, 1]);
-            for passes in intent.request_passes() { assert_eq!(passes[0].target_rows, 1); }
+            assert_eq!(intent.entries.iter().map(|entry| entry.useful_tokens).collect::<Vec<_>>(), [4, 4]);
+            for passes in intent.request_passes() { assert_eq!(passes[0].target_rows, 4); }
         }
         let step = super::super::tests::metadata_step();
         let proof = unsafe { step.retirement().unwrap() };

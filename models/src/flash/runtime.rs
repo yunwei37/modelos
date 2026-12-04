@@ -544,7 +544,6 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             }
         }
         let capacity = shape.passes().next().unwrap().rows;
-        let each = if round == StepRound::Slots { 1 } else { capacity };
         let passes = shape.passes().len();
         let context = self.model.image().description().context;
         let mut used = 0;
@@ -554,7 +553,6 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             let left = (request.count as u32).saturating_sub(item.position);
             let useful = if left == 0 { 1 } else {
                 ready.ready_tokens.min(left).min(capacity)
-                    .min(each)
                     .min(if round == StepRound::Prefill { left - 1 } else { left })
             };
             ready.ready_tokens = useful;
@@ -563,7 +561,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             let drafts = if single && left == 0
                 && u64::from(item.position) + u64::from(window_shape.candidates) * 2 <= context
             { self.model.live().draft.max_drafts } else { 0 };
-            for rows in core::iter::once(useful).chain((2..=1 + ready.proposals.min(each.saturating_sub(1))).rev()) {
+            for rows in core::iter::once(useful).chain((2..=1 + ready.proposals.min(capacity.saturating_sub(1))).rev()) {
                 for pass in shape.passes() {
                     let physical = rows + if pass.id == 1 { drafts } else { 0 };
                     demands[used] = PassDemand {
@@ -581,7 +579,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             *limit = PassLimit {
                 pass: pass.id, physical_rows: rows,
                 query_work: u64::from(rows) * context,
-                per_request_rows: if pass.id == 0 { each } else { rows },
+                per_request_rows: rows,
             };
         }
         Ok((used, TokenBudget {

@@ -223,10 +223,10 @@ pub(in crate::flash::runtime) fn exercise<'a>(
         assert_eq!(prepared.lookup, (target_rows > 1).then_some(3));
     }
     assert!(slot.mixed());
-    let works_mixed = [next[0], mixed[1]];
+    let works_mixed = [next[0], Work { count: 2, ..works[1] }];
     let mut ready = works_mixed.map(|work| ReadyRequest {
         work,
-        ready_tokens: 1, proposals: 0, ..Default::default() });
+        ready_tokens: work.count, proposals: 0, ..Default::default() });
     let mut demands = [PassDemand::default(); 4];
     let mut limits = [PassLimit::default(); 2];
     let (count_mixed, budget) = slot.program_facts(modelos_core::Phase::Prefill,
@@ -237,9 +237,9 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     }, budget).unwrap();
     assert_eq!(intent.entries.len(), 2);
     let prepared = prepare(&mut slot, &works_mixed, intent);
-    assert_eq!((prepared.count, prepared.rows), (2, 2));
-    assert_eq!(&prepared.tokens[..2], &[0, 22]);
-    assert_eq!(&prepared.positions[..2], &[2, 1]);
+    assert_eq!((prepared.count, prepared.rows), (2, 3));
+    assert_eq!(&prepared.tokens[..3], &[0, 21, 22]);
+    assert_eq!(&prepared.positions[..3], &[2, 0, 1]);
     assert!(!prepared.groups[0].known && prepared.groups[1].known);
     assert_eq!(prepared.groups[..prepared.count].iter().map(|g| g.bank.selected()).collect::<Vec<_>>(), [0, 1]);
     let saved = {
