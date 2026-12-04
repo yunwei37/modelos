@@ -163,7 +163,7 @@ fn full_native_head_connects_original_calls_and_preserves_residuals() {
                 let graph = Graph::parse(model.architecture(6).unwrap()).unwrap();
                 for rows in 1..=8 {
                     let mut offsets = [0; MAX_BUFFERS];
-                    let n = graph.layout(rows, &mut offsets).unwrap();
+                    let n = graph.layout(rows, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                     let arena = owner.map(0xa000000000, n);
                     let mut maps: Vec<_> = weights.iter().collect();
                     maps.extend([&residual, &arena, &targets]);

@@ -438,15 +438,16 @@ impl<'a> Graph<'a> {
         }
         Ok(bytes)
     }
-    /// The arena layout for a round of `rows`: each buffer's offset, 256-byte
+    /// The arena layout for a round of `rows`: each buffer's size and offset, 256-byte
     /// aligned as the kernels' vector loads need, and the arena's bytes.
-    pub fn layout(&self, rows: u32, offsets: &mut [u64; MAX_BUFFERS]) -> Result<u64> {
+    pub fn layout(&self, rows: u32, offsets: &mut [u64], sizes: &mut [u64]) -> Result<u64> {
         let mut at = 0u64;
-        for (offset, buffer) in offsets.iter_mut().zip(self.buffers.iter().map(read)) {
+        for ((offset, size), buffer) in offsets.iter_mut().zip(sizes).zip(self.buffers.iter().map(read)) {
             let bytes = self.size_buffer(buffer, rows)?;
             let start = at.checked_add(255).ok_or(Error::Capacity)? & !255;
             at = start.checked_add(bytes).ok_or(Error::Capacity)?;
             *offset = start;
+            *size = bytes;
         }
         Ok(at)
     }

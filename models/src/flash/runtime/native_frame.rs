@@ -38,8 +38,8 @@ impl<'a> NativeLayerLayout<'a> {
             Graph::parse(model.architecture(8 + layer * 2)?)?
         } else { graph }];
         let mut offsets = [[0; MAX_BUFFERS]; 2];
-        let arena_bytes = graphs[0].layout(capacity, &mut offsets[0])?
-            .max(graphs[1].layout(capacity, &mut offsets[1])?);
+        let arena_bytes = graphs[0].layout(capacity, &mut offsets[0], &mut [0; MAX_BUFFERS])?
+            .max(graphs[1].layout(capacity, &mut offsets[1], &mut [0; MAX_BUFFERS])?);
         let empty = Layout::from_size_align(0, 256).map_err(|_| Error::Capacity)?;
         let mut device = empty;
         let arena = append(&mut device, array::<u8>(arena_bytes)?)?;

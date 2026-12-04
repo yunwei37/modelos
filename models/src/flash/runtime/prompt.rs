@@ -353,7 +353,7 @@ impl<'a> FlashSlot<'a> {
             // Graphs without retained row layouts are placed once for this recording.
             let layout = |graph: &modelos_core::model::graph::Graph<'_>, rows| -> Result<_> {
                 let mut offsets = [0; modelos_core::model::graph::MAX_BUFFERS];
-                graph.layout(rows, &mut offsets)?;
+                graph.layout(rows, &mut offsets, &mut [0; modelos_core::model::graph::MAX_BUFFERS])?;
                 Ok(offsets)
             };
             let prompt_offsets = round.window.is_none().then(|| layout(&c.graph, round.inputs.rows())).transpose()?;

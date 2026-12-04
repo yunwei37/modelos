@@ -196,7 +196,7 @@ fn mtp_ffn_graph_connects_original_router_shared_and_resident_s2_calls() {
             unsafe { model.prompt().weights().bind(&weight_refs) };
             let mut owner=Owner::new();let weights=assets(&model,&mut owner);
             let mixed=owner.map(0xb800000000,2560*4);
-            let graph=Graph::parse(model.architecture(9 + 2 * model.prompt().weights().geometry().layers).unwrap()).unwrap();let mut offsets=[0;MAX_BUFFERS];let size=graph.layout(1,&mut offsets).unwrap();
+            let graph=Graph::parse(model.architecture(9 + 2 * model.prompt().weights().geometry().layers).unwrap()).unwrap();let mut offsets=[0;MAX_BUFFERS];let size=graph.layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
             let arena=owner.map(0xb900000000,size);let mut maps:Vec<_>=weights.iter().collect();maps.extend([&mixed,&arena]);
             let trace=Trace{model:&model,registry,maps:&maps,calls:RefCell::new(Vec::new())};
             assert_eq!(graph::compose(

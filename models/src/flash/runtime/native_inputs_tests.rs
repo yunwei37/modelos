@@ -99,7 +99,7 @@ fn native_window_records_use_charged_ports_capacity_planes_and_exact_active_rows
                         };
                         let layout = frame.shape.layout;
                         let mut offsets = [0; MAX_BUFFERS];
-                        frame.graph().layout(active_capacity, &mut offsets).unwrap();
+                        frame.graph().layout(active_capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                         assert_eq!(frame.offsets(), &offsets[..]);
                         assert_eq!((frame.rows(), layout.capacity, frame.graph().fact(0)), (rows, active_capacity, active_capacity));
                         assert_eq!(unsafe { cpu.add(layout.ple.offset as usize).read() }, 0x7b);

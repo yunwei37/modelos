@@ -67,7 +67,7 @@ impl<'a> NativeInputLayout<'a> {
         let graph_data = graph.with_facts(&values);
         let mut offsets = [0; MAX_BUFFERS];
         let device = Layout::from_size_align(
-            usize::try_from(graph_data.layout(capacity, &mut offsets)?)
+            usize::try_from(graph_data.layout(capacity, &mut offsets, &mut [0; MAX_BUFFERS])?)
                 .map_err(|_| Error::Capacity)?,
             256,
         )
@@ -109,7 +109,7 @@ impl<'a> NativeInputLayout<'a> {
             facts.add(index).write([capacity.to_le_bytes(), self.values[1], self.values[2], self.values[3]]);
             let graph = self.graph.with_facts(&*facts.add(index));
             let mut offsets = [0; MAX_BUFFERS];
-            graph.layout(capacity, &mut offsets)?;
+            graph.layout(capacity, &mut offsets, &mut [0; MAX_BUFFERS])?;
             parsed.add(index).write(NativeInputShape {
                 layout, graph, offsets, ple: Cell::new(None),
             });

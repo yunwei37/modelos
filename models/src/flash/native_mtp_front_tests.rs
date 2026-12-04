@@ -65,7 +65,7 @@ fn native_front_and_rest_share_workspace_but_preserve_injection_and_cache_order(
                 );
                 let arena = 0xd000000000;
                 let mut offsets = [0; MAX_BUFFERS];
-                graph.layout(1, &mut offsets).unwrap();
+                graph.layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                 let address = |id: u32| arena + offsets[id as usize];
                 let trace = Trace::default();
                 graph::compose(

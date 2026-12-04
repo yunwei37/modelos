@@ -63,12 +63,12 @@ fn buffer_spans_follow_the_layout_and_fit_the_arena_address_space() {
     let bytes = writer.finish();
     let graph = Graph::parse(&bytes).unwrap();
     let mut offsets = [0; MAX_BUFFERS];
-    assert_eq!(graph.layout(2, &mut offsets), Ok(264));
+    assert_eq!(graph.layout(2, &mut offsets, &mut [0; MAX_BUFFERS]), Ok(264));
     assert_eq!(offsets[second as usize], 256);
-    assert_eq!(graph.layout(33, &mut offsets), Ok(644));
+    assert_eq!(graph.layout(33, &mut offsets, &mut [0; MAX_BUFFERS]), Ok(644));
     assert_eq!(offsets[second as usize], 512);
 
-    graph.layout(2, &mut offsets).unwrap();
+    graph.layout(2, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
     let record = Record(RefCell::new(Vec::new()));
     let emit_at = |arena, segments| {
         compose(
@@ -201,7 +201,7 @@ fn with_facts_replaces_values_but_not_structure() {
     let changed = graph.with_facts(&facts);
     assert_eq!((changed.fact(0), changed.fact(1)), (7, 8));
     assert_eq!(changed.stages(), graph.stages());
-    assert_eq!(graph.layout(1, &mut [0; MAX_BUFFERS]), Ok(0));
+    assert_eq!(graph.layout(1, &mut [0; MAX_BUFFERS], &mut [0; MAX_BUFFERS]), Ok(0));
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn a_buffer_is_the_product_of_its_element_and_three_terms() {
     assert_eq!(graph.buffer_bytes(0, 8), Ok(2 * 2 * 5 * 3));
     assert_eq!(graph.buffer_bytes(1, 7), Ok(56));
     assert_eq!(graph.buffer_bytes(2, u32::MAX), Err(Error::Capacity));
-    assert_eq!(graph.layout(u32::MAX, &mut [0; MAX_BUFFERS]), Err(Error::Capacity));
+    assert_eq!(graph.layout(u32::MAX, &mut [0; MAX_BUFFERS], &mut [0; MAX_BUFFERS]), Err(Error::Capacity));
     // A zero block size has no meaning and is refused when the graph is read.
     let mut zero = Writer::new([]);
     zero.buffer("x", 1, [Term::blocks(0), Term::constant(1), Term::constant(1)]);
@@ -240,7 +240,7 @@ fn the_arena_reports_alignment_and_end_overflow() {
                 [Term::constant(641), Term::constant(6700417), Term::constant(1)]);
         }
         let bytes = writer.finish();
-        assert_eq!(Graph::parse(&bytes).unwrap().layout(1, &mut offsets), result);
+        assert_eq!(Graph::parse(&bytes).unwrap().layout(1, &mut offsets, &mut [0; MAX_BUFFERS]), result);
     }
 }
 
@@ -329,9 +329,9 @@ fn facts_and_records_are_read_by_index_and_the_sizes_of_the_layout_follow_the_ro
     assert_eq!((graph.facts(), graph.buffers(), graph.stages()), (2, 2, 1));
     assert_eq!((graph.fact(0), graph.fact(1)), (3, 9));
     assert_eq!(graph.stage(0).count, 2);
-    let mut offsets = [0; MAX_BUFFERS];
+    let (mut offsets, mut sizes) = ([0; 2], [0; 2]);
     // 5 rows * 3 facts * 4 bytes = 60, then the next buffer starts at 256.
-    assert_eq!(graph.layout(5, &mut offsets), Ok(256 + 10));
-    assert_eq!(&offsets[..2], &[0, 256]);
-    assert_eq!(graph.layout(0, &mut offsets), Ok(10), "an empty first buffer leaves the next at 0");
+    assert_eq!(graph.layout(5, &mut offsets, &mut sizes), Ok(256 + 10));
+    assert_eq!((offsets, sizes), ([0, 256], [60, 10]));
+    assert_eq!((graph.layout(0, &mut offsets, &mut sizes), offsets, sizes), (Ok(10), [0, 0], [0, 10]));
 }

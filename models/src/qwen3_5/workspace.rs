@@ -3,7 +3,7 @@
 use super::image::Schema;
 use modelos_core::gpu::{Error, Result};
 use modelos_core::memory::state::transfer::MappedRange;
-use modelos_core::model::graph::{Graph, MAX_BUFFERS};
+use modelos_core::model::graph::Graph;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
 pub enum Buffer {
@@ -126,15 +126,11 @@ impl Layout {
             if prompt { 1 } else { schema.facts().attention_maximum },
             semaphores as u32, workspace as u32].map(u32::to_le_bytes);
         let graph = graph.with_facts(&facts);
-        let mut offsets = [0; MAX_BUFFERS];
-        let bytes = graph.layout(rows, &mut offsets).map_err(Error::from)?;
+        let mut offsets = [0; COUNT];
         let mut sizes = [0; COUNT];
-        for (i, bytes) in sizes.iter_mut().enumerate() {
-            *bytes = graph.buffer_bytes(i as u32, rows).map_err(Error::from)?;
-        }
+        let bytes = graph.layout(rows, &mut offsets, &mut sizes).map_err(Error::from)?;
         Ok(Self { rows, sample_rows, requests, chunks,
-            prompt, bytes: (bytes + 255) & !255, sizes, facts,
-            offsets: core::array::from_fn(|i| offsets[i]) })
+            prompt, bytes: (bytes + 255) & !255, sizes, facts, offsets })
     }
     pub fn offsets(&self) -> &[u64; COUNT] {
         &self.offsets

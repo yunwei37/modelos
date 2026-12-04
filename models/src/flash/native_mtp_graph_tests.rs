@@ -182,7 +182,7 @@ fn record_mtp<'a, 'image>(
     maps: &'a [&'a Mapping], complete: bool,
     copied: Option<&modelos_core::gpu::program::CoherentFlag<'_>>,
 ) -> modelos_core::gpu::Result<(modelos_core::gpu::program::Recording, Storage<'a>, Vec<modelos_core::gpu::program::CopySlot>)> {
-    let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets)?;
+    let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS])?;
     let tensors = core::array::from_fn(|role| model.draft_tensor(role as u32, maps).unwrap());
     support::record(storage, copied.map_or(&[][..], core::slice::from_ref), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, if complete { u32::MAX } else { (1 << segment::MTP_SETUP) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
             graph: Some(*mtp.graph()), places: flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(bank, 0, 1)], 1),
@@ -249,7 +249,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                     } else {
                         Graph::parse(model.architecture(9 + 2 * g.layers + if mode == 0 { 1 } else { mode }).unwrap()).unwrap().with_facts(&native_facts)
                     };
-                    let size = graph.layout(1, &mut [0; MAX_BUFFERS]).unwrap();
+                    let size = graph.layout(1, &mut [0; MAX_BUFFERS], &mut [0; MAX_BUFFERS]).unwrap();
                     let arena = owner.map(
                         0xba00000000
                             + u64::from(capacity) * (16 << 20)
@@ -292,7 +292,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                         )];
                     }
                     let mut offsets = [0; MAX_BUFFERS];
-                    graph.layout(1, &mut offsets).unwrap();
+                    graph.layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                     for (mask, count) in cases {
                         let mut descriptor_bytes = std::vec![0;1<<20];
                         let mut push_words = std::vec![0;4096];
@@ -500,7 +500,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                 storage = replay.1;
                 mtp = unsafe { advanced.advance(work) };
             }
-            let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets).unwrap();
+            let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
             // Only retained operand mappings outlive this local recording view.
             let program = {
                 support::record(&mut Some(storage), &None.into_iter().collect::<Vec<_>>(), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, u32::MAX, modelos_core::model::graph::Fragment {

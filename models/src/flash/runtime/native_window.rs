@@ -49,11 +49,11 @@ impl<'a> NativeWindowLayout<'a> {
         let mut offsets = [[0; MAX_BUFFERS]; 2];
         let ple_device = append(
             &mut device,
-            array::<u8>(graphs[0].layout(capacity, &mut offsets[0])?)?,
+            array::<u8>(graphs[0].layout(capacity, &mut offsets[0], &mut [0; MAX_BUFFERS])?)?,
         )?;
         let head_device = append(
             &mut device,
-            array::<u8>(graphs[1].layout(capacity, &mut offsets[1])?)?,
+            array::<u8>(graphs[1].layout(capacity, &mut offsets[1], &mut [0; MAX_BUFFERS])?)?,
         )?;
         let banks = model.live().slots.count;
         let records = u64::from(capacity) * (u64::from(capacity) + 2);

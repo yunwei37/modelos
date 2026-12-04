@@ -90,7 +90,7 @@ impl<'a> CompositionLayout<'a> {
         let mut offsets = [0; MAX_BUFFERS];
         let inputs = NativeInputLayout::new(model, rows)?;
         // Prefill and window Steps reuse this transient prefix after drainage.
-        let graph_bytes = graph.layout(rows, &mut offsets)?.max(inputs.device.size() as u64);
+        let graph_bytes = graph.layout(rows, &mut offsets, &mut [0; MAX_BUFFERS])?.max(inputs.device.size() as u64);
         let mut device_layout = Layout::from_size_align(
             usize::try_from(graph_bytes).map_err(|_| Error::Capacity)?,
             256,
@@ -120,7 +120,7 @@ impl<'a> CompositionLayout<'a> {
         if let Some(options) = model.prompt().weights().draft_options() {
             let facts = arch::draft_facts(model, 64, units)?;
             let graph = arch::draft_graph(model, options, true, &facts)?;
-            let required = graph.layout(64, &mut offsets)?;
+            let required = graph.layout(64, &mut offsets, &mut [0; MAX_BUFFERS])?;
             stream_bytes = stream_bytes.max(required).max(
                 super::super::mtp::scratch_row(&g).map_err(|_| Error::Capacity)? * 64,
             );
@@ -241,7 +241,7 @@ impl<'a> CompositionFrame<'a> {
             let facts = arch::draft_facts(model, capacity, layout.units)?;
             let graph = arch::draft_graph(model, model.prompt().weights().draft_options().unwrap(), true, &facts)?;
             let mut offsets = [0; MAX_BUFFERS];
-            graph.layout(capacity, &mut offsets)?;
+            graph.layout(capacity, &mut offsets, &mut [0; MAX_BUFFERS])?;
             at.as_mut_ptr().cast::<[u64; 2]>().write([arch::draft_buffer::TOKENS, arch::draft_buffer::HIDDEN]
                 .map(|buffer| offsets[buffer as usize]));
         }

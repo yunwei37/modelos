@@ -64,7 +64,7 @@ fn e9_graph_keeps_capacity_and_exact_branch_rows() {
         let mut previous = None;
         for rows in [2949, 64, 3] {
             let mut offsets = [0; MAX_BUFFERS];
-            let extent = graph.layout(rows, &mut offsets).unwrap();
+            let extent = graph.layout(rows, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
             assert_eq!(
                 *previous.get_or_insert((extent, offsets)),
                 (extent, offsets)

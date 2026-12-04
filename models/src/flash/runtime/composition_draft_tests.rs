@@ -176,7 +176,7 @@ fn charged_e9_rows_skip_exact_cells_and_keep_a_three_row_tail() {
                     );
                     assert_eq!(prepared.arena.address(), c.device(DeviceBuffer::StreamRing).address());
                     let mut offsets = [0; MAX_BUFFERS];
-                    graph.layout(draft.capacity, &mut offsets).unwrap();
+                    graph.layout(draft.capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                     for (i, buffer) in [arch::draft_buffer::TOKENS, arch::draft_buffer::HIDDEN].into_iter().enumerate() {
                         assert_eq!(copies[i].destination, prepared.arena.address() + offsets[buffer as usize]);
                         assert_eq!((copies[i].source, u64::from(copies[i].bytes)),
@@ -184,7 +184,7 @@ fn charged_e9_rows_skip_exact_cells_and_keep_a_three_row_tail() {
                     }
                     assert_eq!(copies.map(|copy| copy.bytes), [rows * 4, rows * 40960]);
                     assert!(unsafe { core::slice::from_raw_parts(worker, worker_bytes) }.iter().all(|&byte| byte == 0x73));
-                    graph.layout(rows, &mut offsets).unwrap();
+                    graph.layout(rows, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                     let probe = Walk::default();
                     assert_eq!(
                         graph::compose(
@@ -268,7 +268,7 @@ fn charged_e9_rows_skip_exact_cells_and_keep_a_three_row_tail() {
                     assert_eq!(tail.capacity, rows.max(64));
                     let facts = arch::draft_facts(&model, tail.capacity, layout.units).unwrap();
                     let mut offsets = [0; MAX_BUFFERS];
-                    arch::draft_graph(&model, options, true, &facts).unwrap().layout(tail.capacity, &mut offsets).unwrap();
+                    arch::draft_graph(&model, options, true, &facts).unwrap().layout(tail.capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                     assert_eq!(tail.destinations, [arch::draft_buffer::TOKENS, arch::draft_buffer::HIDDEN].map(|id| tail.arena.address() + offsets[id as usize]));
                     let batch = tail.batches.next().unwrap();
                     assert_eq!((batch.first, batch.rows, batch.position), (0, rows, 17));
@@ -344,7 +344,7 @@ fn bound_e9_matches_fresh(
         }
         // The unchanged E-9 front contains both mutable COPY inputs. Its
         // cache suffix uses the same exact active width in production.
-        let mut offsets = [0; MAX_BUFFERS]; graph.layout(before.rows, &mut offsets).unwrap();
+        let mut offsets = [0; MAX_BUFFERS]; graph.layout(before.rows, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
         let part = |batch| (0..1, u32::MAX, modelos_core::model::graph::Fragment {
             graph: Some(*graph), places: vocabulary::PlanPlaces::new(batch), context: vocabulary::BankGroups::new(&[], before.rows),
             rows: before.rows, arena: (before.arena.address(), &offsets),

@@ -47,7 +47,7 @@ fn one_native_layer_graph_connects_both_attention_backends_and_retained_commit_i
                         let ports = NativeLayerBuffers::parse(&graph).unwrap();
                         let mut offsets = [0; MAX_BUFFERS];
                         let arena = 0xd000000000;
-                        graph.layout(rows, &mut offsets).unwrap();
+                        graph.layout(rows, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                         let addr = |id: u32| arena + offsets[id as usize];
                         let trace = Trace::default();
                         graph::compose(

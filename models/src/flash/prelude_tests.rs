@@ -102,7 +102,7 @@ fn native_decode_prelude_arguments_match_the_captured_launches() {
                     let facts = [model.live().max_tokens, graph.fact(1), graph.fact(2), graph.fact(3)].map(u32::to_le_bytes);
                     let graph = graph.with_facts(&facts);
                     let mut offsets = [0; MAX_BUFFERS];
-                    let extent = graph.layout(rows, &mut offsets).unwrap();
+                    let extent = graph.layout(rows, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                     let arena = owner.map(0x9000000000, extent.next_multiple_of(2 << 20));
                     let mappings = [&table, &arena];
                     let probe = Probe {

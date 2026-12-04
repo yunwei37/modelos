@@ -177,7 +177,7 @@ fn charged_mtp_records_dense_setup_and_chain_ports_use_original_conventions() {
                     places.live(0, V::MTP_RESIDUAL).unwrap(),
                     (raw.virtual_address(), u64::from(l.wide) * 4)
                 );
-                let mut offsets = [0; MAX_BUFFERS]; frame.graph().layout(1, &mut offsets).unwrap();
+                let mut offsets = [0; MAX_BUFFERS]; frame.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                 let trace = Trace::default();
                 graph::compose(
                     frame.graph(),

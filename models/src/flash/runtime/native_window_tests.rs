@@ -100,7 +100,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                         assert_eq!(unsafe { window.commit_cpu.last().unwrap().get().read() }, -77);
                         let graph = window.ple();
                         let mut offsets = [0; MAX_BUFFERS];
-                        graph.layout(capacity, &mut offsets).unwrap();
+                        graph.layout(capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                         for index in 0..graph.buffers() {
                             assert_eq!(span(window.ple_arena().sub(window.ple_offsets()[index as usize], window.ple().buffer_bytes(index, window.inputs().rows()).unwrap())), (
                                 window.ple_arena().address() + offsets[index as usize],
@@ -118,7 +118,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                             let frame = window.layer(layer);
                             let arena = frame.arena();
                             offsets.fill(0);
-                            frame.graph(self_commit).layout(capacity, &mut offsets).unwrap();
+                            frame.graph(self_commit).layout(capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                             assert_eq!(frame.offsets(self_commit), &offsets[..]);
                             assert!(arena.address() >= prior_end);
                             // The next layer follows the entire frame, including hidden/hits.
