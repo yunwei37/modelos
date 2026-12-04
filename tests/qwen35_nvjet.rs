@@ -133,7 +133,7 @@ fn original_nvjet_calls_encode_through_the_common_sequence_with_fresh_cb0_bases(
         code.push(m);
         originals.push(loaded);
     }
-    let layout = StagingLayout::for_launches(1536, 5, 5, 0).unwrap();
+    let layout = StagingLayout::for_launches(1536, 5, 0).unwrap();
     let descriptors = owner.map(0xa00000000, layout.descriptors as u64);
     let constants = owner.map(0x900000000, 5 * 2048);
     let local_map = owner.map(0xb00000000, LocalStorage::requirements(16, 512).unwrap().1);

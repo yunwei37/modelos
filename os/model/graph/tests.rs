@@ -158,7 +158,7 @@ fn declared_pass_selects_the_expected_stage_and_resolves_its_operands() {
         ],
     );
     let class = ShapeClassId(12);
-    let staging = crate::gpu::program::StagingLayout::for_launches(0, 2, 2, 1).unwrap();
+    let staging = crate::gpu::program::StagingLayout::for_launches(0, 2, 1).unwrap();
     writer.shape(class, 4, 1, staging, &[PassShape { id: 6, rows: 4, segments: 1 << 1 }]);
     let bytes = writer.finish();
     let graph = Graph::parse(&bytes).unwrap();
@@ -308,7 +308,7 @@ fn a_name_is_one_terminated_string_inside_the_names() {
 fn writer_sizes_declarations_without_caller_capacities() {
     let mut writer = Writer::new([3, 9]);
     writer.buffer("a name longer than the old eight-byte fixture", 4, [Term::rows(); 3]);
-    let staging = crate::gpu::program::StagingLayout::for_launches(0, 20, 20, 1).unwrap();
+    let staging = crate::gpu::program::StagingLayout::for_launches(0, 20, 1).unwrap();
     for id in 0..20 {
         writer.once("op", id, 0, &[buffer(0); 40]);
         writer.shape(ShapeClassId(id), 1, 1, staging, &[PassShape { id: 0, rows: 1, segments: 1 }]);

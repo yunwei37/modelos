@@ -291,7 +291,6 @@ fn build_modes(record: bool, cold: bool, verify: bool) {
                         .max()
                         .unwrap(),
                     1046,
-                    1046,
                     if cold { 12417 } else { 129 },
                 )
                 .unwrap(),

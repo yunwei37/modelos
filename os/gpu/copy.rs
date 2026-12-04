@@ -6,7 +6,7 @@ use super::{
     channel::Channel,
 };
 use alloc::vec::Vec;
-use core::cell::{Cell, UnsafeCell};
+use core::cell::UnsafeCell;
 
 /// One channel taken from the original bootstrap's retained registry.
 #[must_use = "Keep this exclusive channel through accepted work drainage"]
@@ -24,9 +24,6 @@ pub struct Table {
     pub independent: bool,
 }
 impl Table {
-    pub const DEFAULT: Self = Self {
-        independent: true,
-    };
     /// Initial data-copy policy; accepted loans and control work keep ownership.
     pub const fn configured() -> Self {
         Self {
@@ -38,13 +35,13 @@ impl Table {
 /// Entries follow the actual inherited channels; no model-sized queue bound.
 pub struct Pool<'a> {
     slots: UnsafeCell<Vec<Option<Taken<'a>>>>,
-    table: Cell<Table>,
+    pub(crate) table: Table,
 }
 impl<'a> Pool<'a> {
-    pub const fn new() -> Self {
+    pub const fn new(table: Table) -> Self {
         Self {
             slots: UnsafeCell::new(Vec::new()),
-            table: Cell::new(Table::DEFAULT),
+            table,
         }
     }
     /// # Safety
@@ -54,14 +51,6 @@ impl<'a> Pool<'a> {
     pub unsafe fn install(&self, taken: Taken<'a>) {
         (*self.slots.get()).push(Some(taken));
     }
-    /// The serialized owner's independent-copy policy.
-    pub fn table(&self) -> Table {
-        self.table.get()
-    }
-    pub fn set_table(&self, table: Table) {
-        self.table.set(table);
-    }
-
     /// Borrow one idle original context for a transfer or host control.
     /// `control` ignores only the data-copy ablation; ownership still applies.
     /// # Safety
@@ -79,8 +68,7 @@ impl<'a> Pool<'a> {
         control: bool,
         mut eligible: impl FnMut(&Taken<'a>) -> bool,
     ) -> Option<Lease<'a>> {
-        let table = self.table.get();
-        if !control && !table.independent {
+        if !control && !self.table.independent {
             return None;
         }
         let slots = &mut *self.slots.get();
@@ -94,11 +82,6 @@ impl<'a> Pool<'a> {
             compute: taken.compute,
             taken: Some(taken),
         })
-    }
-}
-impl Default for Pool<'_> {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

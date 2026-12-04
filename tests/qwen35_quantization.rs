@@ -365,7 +365,7 @@ fn original_tma_quantizer_sparse_parameters_encode_with_fresh_tensor_views() {
         loaded_modules.push(loaded);
         code.push(mapping);
     }
-    let layout = StagingLayout::for_launches(bank_bytes, 2, 2, 0).unwrap();
+    let layout = StagingLayout::for_launches(bank_bytes, 2, 0).unwrap();
     let descriptors = owner.map(0xa00000000, layout.descriptors as u64);
     let constants = owner.map(0x900000000, 8192);
     let local_map = owner.map(0xb00000000, LocalStorage::requirements(16, 512).unwrap().1);

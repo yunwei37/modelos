@@ -147,11 +147,10 @@ fn activation_uses_the_model_owner_pass_and_preserves_its_ready_instances() {
             .into_iter(),
         )
         .with_preemption(|_| Some(crate::gpu::runlist::Preemption::Fence));
-        let mut live = crate::engine::Live::new(Some(Box::new(move |now, runlists, copy, schedule, _, budgets_only| {
+        let mut live = crate::engine::Live::new(Some(Box::new(move |now, runlists, schedule, _, budgets_only| {
             if budgets_only { published.borrow_mut().push(now); return false; }
             assert_eq!(schedule.priority, now == 10 && !cfg!(feature = "no-runlist-priority"));
             assert_eq!(schedule.preemption, now == 10 && !cfg!(feature = "no-compute-preemption"));
-            assert_eq!(copy.independent, now == 10 && !cfg!(feature = "no-copy-engines"));
             *runlists = actual;
             turn(now)
         })));
@@ -171,7 +170,6 @@ fn activation_uses_the_model_owner_pass_and_preserves_its_ready_instances() {
         );
         assert_eq!((first.events, first.posted), (0, 0));
         assert!(live.published(&first).is_empty());
-        live.copy_table.independent = false;
         live.schedule_table = crate::engine::policy::schedule::Table {
             priority: false,
             preemption: false,

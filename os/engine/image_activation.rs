@@ -207,7 +207,6 @@ unsafe fn bind(
     };
     if let Err((error, binding)) = result {
         acceptance.binding = Some(binding);
-        acceptance.failed = Some(error);
         return Err(error);
     }
     // Publish prefixes at the real binding handoff, before first admission.

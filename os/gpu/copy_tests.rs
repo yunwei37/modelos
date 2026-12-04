@@ -43,8 +43,8 @@ impl Registers {
         .unwrap()
     }
 }
-pub(crate) fn pool() -> &'static Pool<'static> {
-    let pool = Box::leak(Box::new(Pool::new()));
+pub(crate) fn pool(table: Table) -> &'static Pool<'static> {
+    let pool = Box::leak(Box::new(Pool::new(table)));
     for id in [2, 3] {
         unsafe {
             pool.install(Taken {
@@ -59,7 +59,7 @@ pub(crate) fn pool() -> &'static Pool<'static> {
 }
 #[test]
 fn an_idle_control_borrow_returns_only_after_its_native_ticket_is_collected() {
-    let pool = pool();
+    let pool = pool(Table { independent: true });
     let mut owner = support::Owner::new();
     let map = owner.map(0x10000, 4096);
     let signal = UnsafeCell::new(0);
@@ -90,7 +90,8 @@ fn an_idle_control_borrow_returns_only_after_its_native_ticket_is_collected() {
 
 #[test]
 fn control_capability_selects_an_eligible_slot_without_hiding_the_other_copy_context() {
-    let pool = pool();
+    let pool = pool(Table { independent: true });
+    assert_eq!(Table::configured().independent, !cfg!(feature = "no-copy-engines"));
     let mut seen = std::vec::Vec::new();
     let control = unsafe {
         pool.take_matching(true, |t| {
@@ -105,14 +106,12 @@ fn control_capability_selects_an_eligible_slot_without_hiding_the_other_copy_con
     assert_eq!(transfer.id(), 2);
     assert!(unsafe { pool.take(true) }.is_none());
     unsafe { control.release() }.ok().unwrap();
-    pool.set_table(Table {
-        independent: false,
-    });
+    unsafe { transfer.release() }.ok().unwrap();
+    let pool = self::pool(Table { independent: false });
     assert!(unsafe { pool.take_matching(false, |_| panic!("disabled data path")) }.is_none());
     let control = unsafe { pool.take_matching(true, |t| t.rm_handle == 73) }.unwrap();
     assert_eq!(control.id(), 3);
     unsafe { control.release() }.ok().unwrap();
-    unsafe { transfer.release() }.ok().unwrap();
 }
 
 #[test]
@@ -131,7 +130,7 @@ fn a_declared_move_runs_the_list_its_worker_wrote_and_completes_its_ticket() {
     let signal = MappedRange::new(&commands, 256, 4);
     let done = UnsafeCell::new(0);
     let mut words = [u32::MAX; 48];
-    let pool = pool();
+    let pool = pool(Table { independent: true });
     let mut lease = unsafe { pool.take(false) }.unwrap();
     let mut taken = lease.take().unwrap();
     let mut share = crate::gpu::channel::Share { outstanding: 3, views: 2 };

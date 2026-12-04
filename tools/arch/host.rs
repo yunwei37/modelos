@@ -138,7 +138,7 @@ fn main() {
             for (id, slots, candidates, [kernels, copies], passes) in shapes {
                 let passes: Vec<_> = passes.into_iter().map(|[id, rows, segments]| PassShape { id: id as u16, rows, segments }).collect();
                 w.shape(ShapeClassId(id), slots, candidates,
-                    StagingLayout::for_launches(0, kernels, kernels, copies).unwrap(), &passes);
+                    StagingLayout::for_launches(0, kernels, copies).unwrap(), &passes);
             }
             std::io::stdout().write_all(&w.finish()).unwrap();
         },

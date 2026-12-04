@@ -22,7 +22,7 @@ pub(crate) struct Copies {
 impl Copies {
     pub(super) fn new() -> Self {
         Self {
-            pool: Box::new(Pool::new()),
+            pool: Box::new(Pool::new(crate::gpu::copy::Table::configured())),
             pending: Vec::new(),
             clear: None,
             clear_lease: None,

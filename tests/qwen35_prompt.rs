@@ -441,7 +441,7 @@ fn exercise(record: bool, whole: bool) {
             );
         }
         let staging =
-            modelos_core::gpu::program::StagingLayout::for_launches(3200, 32, 32, 16).unwrap();
+            modelos_core::gpu::program::StagingLayout::for_launches(3200, 32, 16).unwrap();
         let descriptors = if record {
             Some(owner.map(0x7000000000, staging.descriptors as u64))
         } else {

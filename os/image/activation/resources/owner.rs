@@ -862,7 +862,6 @@ pub(crate) struct Resources<'c> {
     activation: Option<u64>,
     /// Whether the initial copy is a node of the body's activation Step.
     appended: bool,
-    failed: Option<Error>,
     pub(crate) map_waiting: Option<Tier>,
     map: SlotStep,
     done: bool,
@@ -1092,7 +1091,6 @@ impl<'c> Resources<'c> {
             step: None,
             activation: None,
             appended: false,
-            failed: None,
             map_waiting: None,
             map: SlotStep::default(),
             done: false,
@@ -1230,10 +1228,7 @@ impl<'c> Resources<'c> {
             Ok(())
         })() {
             Ok(()) => Ok(Some(this)),
-            Err(e) => {
-                this.failed = Some(e);
-                Err((e, Some(this)))
-            }
+            Err(e) => Err((e, Some(this))),
         }
     }
 
@@ -1533,13 +1528,10 @@ impl<'c> Resources<'c> {
         body: &mut Body,
         space: &mut Space<'_>,
     ) -> Result<bool> {
-        if let Some(e) = self.failed {
-            return Err(e);
-        }
         if self.done {
             return Ok(true);
         }
-        let r = (|| unsafe {
+        unsafe {
             if self.state_phase == StatePhase::Restoring {
                 // The map and the listed Move come first, once.
                 if !self.appended {
@@ -1599,11 +1591,7 @@ impl<'c> Resources<'c> {
             self.state_phase = StatePhase::Active;
             self.done = true;
             Ok(true)
-        })();
-        if let Err(e) = r {
-            self.failed = Some(e);
         }
-        r
     }
 
     unsafe fn attach_model_views(&mut self) -> Result<()> {
@@ -1759,7 +1747,7 @@ impl<'c> Resources<'c> {
         }
     }
     pub(crate) fn access_channel(&self, binding: &crate::gpu::fault::Binding) -> bool {
-        self.done && self.failed.is_none() && binding.channel == self.rm_handle as u64
+        self.done && binding.channel == self.rm_handle as u64
     }
     /// Stage tail facts for the loaded policy; consume only its destinations.
     /// Pinned heads stay mandatory. A drained move refreshes the same table.
@@ -1835,7 +1823,7 @@ impl<'c> Resources<'c> {
         pending: u64,
         largest: u64,
     ) -> Result<Growth> {
-        if !self.done || self.failed.is_some() || pending == 0 {
+        if !self.done || pending == 0 {
             return Ok(Growth::Unneeded);
         }
         let wanted = reserved_tokens

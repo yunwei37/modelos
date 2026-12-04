@@ -1229,6 +1229,10 @@ impl Owner {
                 }
             }
             Err(error) => {
+                if resources.is_ok() {
+                    let Some(Ok(owner)) = self.native_resources.take() else { unreachable!() };
+                    self.native_resources = Some(Err((error, Some(owner))));
+                }
                 self.stages.set(Stage::Resourced);
                 self.startup_failed = true;
                 crate::log::note(label, &[(b"", error as u64)]);
@@ -1306,11 +1310,12 @@ impl Owner {
             self.native_resources.as_mut(),
             self.gpu_space.as_mut(),
         ) {
-            (Some(Ok(acceptance)), Some(Ok(resources)), _) if self.stages.has(Stage::Accepted) => {
+            (Some(Err((_, Some(acceptance)))), Some(Ok(resources)), _) if self.stages.has(Stage::Accepted) => {
                 if self.restore_channel.is_none() {
-                    self.restore_channel = acceptance
-                        .detach_refused_binding()
-                        .map(|channel| resources.original_channel(channel));
+                    if let Some(channel) = acceptance.binding.as_mut().and_then(|binding| binding.detach().ok()) {
+                        acceptance.binding = None;
+                        self.restore_channel = Some(resources.original_channel(channel));
+                    }
                 }
                 None
             }
@@ -1333,6 +1338,10 @@ impl Owner {
         }
     }
     unsafe fn acceptance_failed(&mut self, error: crate::Error) {
+        self.native_acceptance = self.native_acceptance.take().map(|owner| match owner {
+            Ok(owner) => Err((error, Some(owner))),
+            failed => failed,
+        });
         self.stages.set(Stage::Accepted);
         self.startup_failed = true;
         crate::log::note(b"ROLE_NATIVE_ACCEPTANCE bind_error code=", &[(b"", error as u64)]);

@@ -19,7 +19,6 @@ fn acceptance_keeps_binding_handoff_separate_from_prepared_state() {
         },
         binding: None,
         refused_channel: None,
-        failed: None,
         instance: 1,
         image_key: 1,
         done: false,
@@ -30,8 +29,6 @@ fn acceptance_keeps_binding_handoff_separate_from_prepared_state() {
     assert!(stage.binding.take().is_none());
     stage.done = true;
     assert!(stage.is_prepared());
-    stage.failed = Some(Error::Engine);
-    assert!(!stage.is_prepared());
 }
 #[test]
 fn acceptance_admits_its_argument_frame_before_consuming_room() {

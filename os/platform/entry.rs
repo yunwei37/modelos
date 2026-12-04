@@ -125,9 +125,8 @@ pub unsafe fn start_kernel(
     // poll can create internal borrows. This is a serving-loop callback;
     // only a real fenced Step implements the activation completion proof.
     let mut stage = crate::server::stage::Live::new(Some(alloc::boxed::Box::new(
-        move |_now, runlists, copy, schedule, plan, budgets_only| {
+        move |_now, runlists, schedule, plan, budgets_only| {
             activation.images.schedule_table = *schedule;
-            activation.images.copies.pool.set_table(*copy);
             // Consume the preceding policy publication before polling
             // can change the acknowledged hardware state.
             if let Some(plan) = plan {

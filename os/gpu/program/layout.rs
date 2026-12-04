@@ -25,16 +25,16 @@ pub struct StagingLayout {
 impl StagingLayout {
     /// The recorder's own capacity for `kernels` resident descriptors whose
     /// largest constant bank is `bank` bytes, and for one Program of at most
-    /// `round` launches and `copies` gather copies.
+    /// `kernels` launches and `copies` gather copies.
     ///
     /// `Sequence` aligns CB0 and the QMD to 256; the 384-byte QMD leaves 128
     /// bytes before the next CB0, and the first CB0 is already aligned. Each
     /// Each run needs a root and acquire. Allow 14 words per launch,
     /// enough for at most 7 runs per 8 launches. Add the first context setup,
     /// descriptor/input copies and timer commands.
-    pub fn for_launches(bank: usize, kernels: usize, round: usize, copies: usize) -> Result<Self> {
+    pub fn for_launches(bank: usize, kernels: usize, copies: usize) -> Result<Self> {
         let descriptors = kernels * (bank.checked_next_multiple_of(256).ok_or(Error::Bounds)? + 512);
-        let push_words = (copies + 2) * CopySlot::WORDS + round * 14
+        let push_words = (copies + 2) * CopySlot::WORDS + kernels * 14
             + CONTEXT_ROOT_WORDS - launch::ROOT_WORDS + Timing::PUSH_WORDS;
         Ok(Self {
             descriptors,

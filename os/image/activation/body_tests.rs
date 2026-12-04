@@ -34,8 +34,7 @@ fn activation_returns_its_copy_loan_and_compute_context_only_after_the_final_fen
     let list = Box::leak(Box::new([CopyOperands { source: 0x20000, destination: 0x30000, bytes: 1024 }]));
     let movement = Box::leak(Box::new(Move::EMPTY.listed(list.as_ptr() as u64, 1)));
     for independent in [true, false] { unsafe {
-        let pool = pool();
-        pool.set_table(crate::gpu::copy::Table { independent });
+        let pool = pool(crate::gpu::copy::Table { independent });
         let push = MappedRange::new(mapping, 0, 192);
         let signal = MappedRange::new(mapping, 256, 4);
         let done = Box::leak(Box::new(UnsafeCell::new(0)));

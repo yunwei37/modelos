@@ -83,7 +83,7 @@ pub fn dense(
     }
     let kernels = layers as usize * 17 + 7;
     w.shape(ShapeClassId(1), batch, 1,
-        StagingLayout::for_launches(0, kernels, kernels, batch as usize + 1).unwrap(),
+        StagingLayout::for_launches(0, kernels, batch as usize + 1).unwrap(),
         &[PassShape { id: 0, rows, segments: 0b11 }]);
     w.finish()
 }
@@ -307,7 +307,7 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
             + zero_copies(0, 0, f.batch as u64 * f.hidden as u64 * 2, 4096).count())
             + 6
             + f.batch as usize);
-        StagingLayout::for_launches(bank, kernels, kernels, copies)
+        StagingLayout::for_launches(bank, kernels, copies)
     }?;
         let descriptor = model.schema().mtp();
         let mut projections = 0;
@@ -328,11 +328,11 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
         // The other COPYs are metadata, last-hidden gather and sampler reset.
         let clears = zero_copies(0, 0, workspace_bytes, 4096).count();
         let copies = ((clears * 6) + 3);
-        let draft = StagingLayout::for_launches(bank, kernels, kernels, copies)?;
+        let draft = StagingLayout::for_launches(bank, kernels, copies)?;
         let count = ((model.schema().facts().batch as usize) * 2);
         let selects = (2 * modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1)?.layer_counts()[0] as usize + 8)
             * model.schema().facts().batch as usize + 1;
-        let selection = StagingLayout::for_launches(bank, selects, selects, count)?;
+        let selection = StagingLayout::for_launches(bank, selects, count)?;
         Ok(StagingLayout {
             descriptors: (target.descriptors + (draft.descriptors * count) + selection.descriptors),
             push_words: (target.push_words + (draft.push_words * count) + selection.push_words),

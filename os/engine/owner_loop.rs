@@ -278,14 +278,13 @@ pub fn admit(
     )
 }
 
-/// The activation owner's per-pass turn: runlists, copy table and schedule
-/// table in, whether it still has work out. The final flag requests budget
+/// The activation owner's per-pass turn: runlists and schedule table in,
+/// whether it still has work out. The final flag requests budget
 /// publication only, without polling activation or consuming schedule output.
 pub type ActivationTurn = alloc::boxed::Box<
     dyn FnMut(
         u64,
         &mut crate::gpu::runlist::Runlists,
-        &crate::gpu::copy::Table,
         &crate::engine::policy::schedule::Table,
         Option<crate::gpu::runlist::Runlists>,
         bool,
@@ -300,9 +299,6 @@ pub type ActivationTurn = alloc::boxed::Box<
 pub struct Live {
     pub events: Vec<Option<Event>>,
     pub runlists: crate::gpu::runlist::Runlists,
-    /// RQ3's independent-copy switch. Queue ownership remains in the boot
-    /// owner's retained copy pool.
-    pub copy_table: crate::gpu::copy::Table,
     /// Class binding and initial hardware-preemption policy, separate from live runlist facts.
     pub schedule_table: crate::engine::policy::schedule::Table,
     candidates: Vec<Candidate<&'static mut Instance<'static>>>,
@@ -317,7 +313,6 @@ impl Live {
         Self {
             events: vec![None; EVENTS],
             runlists: crate::gpu::runlist::Runlists::empty(),
-            copy_table: crate::gpu::copy::Table::configured(),
             schedule_table: crate::engine::policy::schedule::Table::configured(),
             activation,
             candidates: Vec::new(),
@@ -331,7 +326,6 @@ impl Live {
             Some(turn) => turn(
                 now,
                 &mut self.runlists,
-                &self.copy_table,
                 &self.schedule_table,
                 if budgets_only { None } else { self.schedule.take() },
                 budgets_only,
