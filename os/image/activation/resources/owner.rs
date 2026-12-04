@@ -1555,9 +1555,6 @@ impl<'c> Resources<'c> {
                         }
                     }
                     self.state_move(crate::memory::state::transfer::Direction::Restore)?;
-                    body.append_gpu(&*ptr::addr_of!(self.movement))?;
-                    body.seal_gpu()?;
-                    self.appended = true;
                 }
             } else {
                 if let Some(owner) = self.prepare_backings.as_mut() {
@@ -1579,7 +1576,20 @@ impl<'c> Resources<'c> {
                     let step = self.map_kv_heads(space);
                     if !mapping_progress(&mut self.map_waiting, step)? { return Ok(false); }
                 }
-                if !self.appended { self.prepare_step(body)?; }
+                if !self.appended { self.prepare_step()?; }
+            }
+            if !self.appended {
+                // Both initialization and restore use Resources' COPY staging.
+                let device = body.gpu.take().ok_or(Error::State)?.into_device().map_err(|mover| {
+                    body.gpu = Some(mover);
+                    Error::State
+                })?;
+                body.gpu = Some(crate::gpu::device::mover::Mover::over_command(
+                    self.command.as_ref().unwrap(), device, self.mapping(3)?,
+                ));
+                body.append_gpu(&*ptr::addr_of!(self.movement))?;
+                body.seal_gpu()?;
+                self.appended = true;
             }
             body.step_pass()?;
             let Some((device, step)) = body.take_gpu_step()? else { return Ok(false) };
@@ -1680,7 +1690,7 @@ impl<'c> Resources<'c> {
         }
         Ok(())
     }
-    unsafe fn prepare_step(&mut self, body: &mut Body) -> Result<()> {
+    unsafe fn prepare_step(&mut self) -> Result<()> {
         self.fill_refs()?;
         let own = self.own();
         let maps: &'static [&'static Mapping] = core::slice::from_raw_parts(
@@ -1727,18 +1737,7 @@ impl<'c> Resources<'c> {
             }
             None => zero(maps[own + 4].virtual_address(), self.kv_bytes),
         }
-        // Resources' original command backing is sized for this zeroing list.
-        let device = body.gpu.take().ok_or(Error::State)?.into_device().map_err(|mover| {
-            body.gpu = Some(mover);
-            Error::State
-        })?;
-        body.gpu = Some(crate::gpu::device::mover::Mover::over_command(
-            self.command.as_ref().unwrap(), device, maps[own + 3],
-        ));
         self.movement = crate::memory::Move::EMPTY.listed(self.copies as u64, next as u32);
-        body.append_gpu(&*ptr::addr_of!(self.movement))?;
-        body.seal_gpu()?;
-        self.appended = true;
         Ok(())
     }
     /// Actual retained registry only after all templates and local data fences.

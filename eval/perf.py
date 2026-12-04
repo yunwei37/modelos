@@ -807,7 +807,7 @@ def scene(job, inputs, cfg):
                     measured['windows'].append(dict(label=window['label'], measurements=row))
                     measured['pass_'] &= not row.get('partial') and row.get('complete') == row.get('requests')
                     save(job/'window-results.json', measured)
-                    if row.get('partial'):
+                    if row.get('partial') and index + 1 < len(windows):
                         while any(model.get('live') for model in control('GET', '/modelos/control/stats')['models']):
                             time.sleep(.1)
             elif closed_batch:

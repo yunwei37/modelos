@@ -32,8 +32,9 @@ Empty regions keep their existing empty slice representation.
 Cold activation maps ordinary resources and their split local/KV extents in one
 Map batch through the existing shared MMU fence protocol. Declared KV tails keep their own head
 mappings; no initialization COPY starts before both mappings complete.
-Cold initialization and retained restore share one completed-Step handoff and
-model-view attachment. Preparation aliases and mappings come directly from
+Cold initialization and retained restore both replace the drained uploader
+Mover with Resources' command backing before posting their COPY list. They
+share one completed-Step handoff and model-view attachment. Preparation aliases and mappings come directly from
 their original PrepareBackings owner after its fences. Relocation capacity stays
 uninitialized until recording writes its used prefix; it needs no activation
 initialization state. Device descriptors and initialization Steps keep their
