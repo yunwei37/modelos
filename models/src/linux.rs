@@ -139,22 +139,6 @@ impl<'a> Vendor<'a> {
     pub(crate) fn new(driver: &'a Driver, asynchronous: bool) -> Self {
         Self { driver, key: 0, capturing: false, pending: None, asynchronous }
     }
-    pub(crate) unsafe fn select(&mut self, key: u64, wait: Option<&gpu::program::CoherentFlag<'_>>) -> Result<bool> {
-        self.key = key;
-        let recorded = match (self.driver.program)(4, key) {
-            0 => true, 1 => false, code => { status(code)?; unreachable!() },
-        };
-        if recorded {
-            if let Some(flag) = wait { status((self.driver.flag)(key, flag.range().address(), flag.value(), 2))?; }
-        } else {
-            status((self.driver.program)(1, key))?;
-            self.capturing = true;
-        }
-        Ok(recorded)
-    }
-    pub(crate) unsafe fn patch(&mut self, port: usize, copy: gpu::program::CopyOperands) -> Result<()> {
-        status((self.driver.patch)(self.key, port as u32, copy.source, copy.destination, copy.bytes))
-    }
     pub(crate) fn clear(&mut self) -> Result<()> {
         if self.capturing {
             self.capturing = false;
@@ -164,6 +148,21 @@ impl<'a> Vendor<'a> {
     }
 }
 impl Stream for Vendor<'_> {
+    fn select(&mut self, key: u64, wait: Option<&gpu::program::CoherentFlag<'_>>, ports: &[gpu::program::CopySlot], copies: &[gpu::program::CopyOperands]) -> Result<bool> {
+        self.key = key;
+        let recorded = match unsafe { (self.driver.program)(4, key) } {
+            0 => true, 1 => false, code => { status(code)?; unreachable!() },
+        };
+        if recorded {
+            if let Some(flag) = wait { status(unsafe { (self.driver.flag)(key, flag.range().address(), flag.value(), 2) })?; }
+            for (port, copy) in ports.iter().zip(copies) { status(unsafe { (self.driver.patch)(self.key, port.stream_index() as u32, copy.source, copy.destination, copy.bytes) })?; }
+        } else {
+            status(unsafe { (self.driver.program)(1, key) })?;
+            self.capturing = true;
+        }
+        Ok(recorded)
+    }
+
     fn kernel(&mut self, entry: u32, parameters: &[u8], grid: [u32; 3], block: [u32; 3],
         shared: u32, cluster: Option<gpu::launch::Cluster>) -> gpu::Result<()> {
         let cluster = cluster.map_or([0; 3], |cluster| cluster.dimensions);

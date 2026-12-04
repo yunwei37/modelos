@@ -3,22 +3,12 @@
 //!
 //! Each leased slot holds its device ranges and CPU aliases into C7-owned RAM.
 extern crate alloc;
-use alloc::{collections::btree_map::Entry, vec::Vec};
+use alloc::vec::Vec;
 use core::{alloc::Layout, cell::UnsafeCell};
 use modelos_core::{
-    image::activation::resources::ProgramImage,
-    gpu::{
-        entry::DriverWindows,
-        launch::LocalStorage,
-        program::{
-            CoherentFlag, CopyOperands, CopySlot, ProgramTemplate, RelocationSlot, Sequence, StagingLayout, Storage,
-            Timing,
-        },
-    },
-    memory::state::transfer::MappedRange,
+    gpu::program::{RelocationSlot, StagingLayout, Timing},
     model::{
-        graph::TemplateKey,
-        program::{BindingSlots, SlotLease},
+        program::BindingSlots,
         PreparationHandoff, PreparationLayout, PreparationSlotLayout,
     },
     Error, Result,
@@ -70,7 +60,7 @@ pub(crate) fn preparation_layout(
 /// through its device fence.
 pub struct Preparation<'a> {
     pub(crate) template: alloc::rc::Rc<modelos_core::image::activation::resources::TemplateSources<'a>>,
-    slots: BindingSlots<'a>,
+    pub slots: BindingSlots<'a>,
     // One layout per shape for this model, retained with its command source.
     pub(crate) hybrid_layouts: UnsafeCell<Vec<crate::qwen3_5::workspace::Layout>>,
 }
@@ -98,112 +88,5 @@ impl<'a> Preparation<'a> {
             slots: BindingSlots::new(first.ok_or(Error::Invalid)?, second),
             hybrid_layouts: UnsafeCell::new(Vec::new()),
         })
-    }
-
-    pub fn slots(&self) -> &BindingSlots<'a> {
-        &self.slots
-    }
-
-    /// Look up a native source, or select the supplied backend and its COPY ports.
-    /// # Safety
-    /// The owner excludes other cache access through recording and binding.
-    /// Native recordings stay boxed through their last ticket's retirement.
-    pub(crate) unsafe fn cached(
-        &self, key: &TemplateKey,
-        #[cfg(target_os = "linux")] vendor: Option<&mut crate::linux::Vendor<'_>>,
-        _wait: Option<&CoherentFlag<'_>>, _copies: &[CopyOperands],
-    ) -> Result<(Option<&ProgramTemplate<'a>>, Option<(&mut Vec<CopySlot>, bool)>)> {
-        let cache = &mut *self.template.cache.get();
-        #[cfg(target_os = "linux")]
-        let id = cache.len() as u64 + 1;
-        let image = match cache.entry(*key) {
-            Entry::Occupied(entry) => entry.into_mut(),
-            #[cfg(target_os = "linux")]
-            Entry::Vacant(entry) if vendor.is_some() => entry.insert(ProgramImage::Vendor(id, Vec::new())),
-            _ => return Ok((None, None)),
-        };
-        Ok(match image {
-            ProgramImage::Native(program) => (Some(program), None),
-            #[cfg(target_os = "linux")]
-            ProgramImage::Vendor(id, ports) if vendor.is_some() => {
-                let vendor = vendor.unwrap();
-                let ready = vendor.select(*id, _wait)?;
-                if ready {
-                    for (port, copy) in ports.iter().zip(_copies) { vendor.patch(port.stream_index(), *copy)?; }
-                }
-                (None, Some((ports, ready)))
-            }
-            _ => (None, None),
-        })
-    }
-
-    /// Finish a recording into the selected backend's retained command source.
-    /// # Safety
-    /// The recording and COPY ports belong to this exclusively borrowed entry.
-    pub(crate) unsafe fn finish_recording(
-        &self, sequence: Sequence<'_>, ports: &[CopySlot],
-        vendor: &mut Option<(&mut Vec<CopySlot>, bool)>, key: TemplateKey,
-    ) -> Result<Option<&ProgramTemplate<'a>>> {
-        if let Some((bindings, _)) = vendor {
-            sequence.finish_stream()?;
-            bindings.clear();
-            bindings.extend_from_slice(ports);
-            Ok(None)
-        } else {
-            self.retain_and_install(&sequence.finish_template()?, key).map(Some)
-        }
-    }
-
-    /// Materialize the original recorder's private storage from one charged
-    /// slot's fixed timing/signal layout. The relocation trace is returned beside
-    /// the storage so the same lease owns every mutable byte used by `Sequence`.
-    ///
-    /// # Safety
-    /// The caller owns the idle `slot` and retains the
-    /// supplied timing/signal layout and context windows/local allocation through
-    /// recording and every later use of the retained template. Each recording
-    /// carries the Activation's context settings, including on an unshared channel.
-    pub(crate) unsafe fn slot_recording_storage<'s>(
-        &'s self,
-        slot: &SlotLease<'s, 'a>,
-        windows: DriverWindows,
-        local: LocalStorage,
-    ) -> (Storage<'s>, &'s mut [core::mem::MaybeUninit<RelocationSlot>]) {
-        let areas = slot.storage();
-        let aliases = slot.aliases();
-        let timing = areas.extra.map(|range| Timing::after_mapping(
-            MappedRange::new(range.mapping(), range.address() - range.mapping().virtual_address(), Timing::BYTES),
-            &*aliases.extra.as_ptr().cast(),
-        ));
-        (Storage {
-            timing,
-            descriptors: areas.descriptors,
-            descriptor_source: areas.descriptor_source,
-            descriptor_bytes: aliases.descriptor_source,
-            push: areas.push,
-            push_words: aliases.push,
-            signal: areas.signal,
-            signal_cpu: &*aliases.signal.as_ptr(),
-            value: 1,
-            windows,
-            local,
-            initialize_context: true,
-        }, aliases.relocations)
-    }
-
-    /// Retain this shape in C7-owned source storage, independently of its slot.
-    /// # Safety
-    /// The serialized source allocator retains C7 and the CPU source through template readers; current Mappings stay
-    /// with each bound Step through its device fence; COPY ports belong to this recording.
-    pub(crate) unsafe fn retain_and_install(
-        &self,
-        recorded: &ProgramTemplate<'_>,
-        key: TemplateKey,
-    ) -> Result<&ProgramTemplate<'a>> {
-        let cache = &mut *self.template.cache.get();
-        let storage = self.template.allocate((recorded.descriptors.len(), recorded.push_words.len(), recorded.relocations.len()))?;
-        let installed = ProgramTemplate::retain(recorded, storage);
-        let ProgramImage::Native(program) = cache.entry(key).or_insert(ProgramImage::Native(alloc::boxed::Box::new(installed))) else { unreachable!() };
-        Ok(program)
     }
 }

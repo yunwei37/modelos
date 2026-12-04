@@ -157,8 +157,7 @@ impl<'a> Binding<'a> {
         let bound = if self.device.is_some() {
             let slot = slot.take().unwrap();
             let (program, copies, _) = slot.program.unwrap();
-            let (storage, _) = unsafe { self.stable_preparation.slot_recording_storage(
-                &slot, self.windows.unwrap(), self.local.unwrap()) };
+            let (storage, _) = unsafe { slot.recording_storage(self.windows.unwrap(), self.local.unwrap()) };
             if let RetainedRound::Mtp(flight) = &mut retained { flight.timing = storage.timing; }
             Some(unsafe { modelos_core::model::program::bind(program, slot, storage, (copies, arguments), &[]) }.map_err(stage(7))?)
         } else { None };

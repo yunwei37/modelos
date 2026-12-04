@@ -518,11 +518,12 @@ impl<'a> Binding<'a> {
             let mut key = round.template_key(&core::array::from_fn(|i| drafts[i][0].as_ref().map_or(0, |d| d.0.scratch.layout.rows())), target.inputs.summary.blocks);
             key.dimensions[ROWS + 1] = prompt_shape.map_or(0, |(chunks, conv)| u64::from(chunks) | (u64::from(conv) << 32));
             let port_operands = core::slice::from_raw_parts(copy_cpu, count);
-            let (cached, mut vendor_image) = preparation.cached(&key,
-                #[cfg(target_os = "linux")] self.vendor.as_mut(), None, port_operands)?;
+            let (cached, mut vendor_image) = preparation.template.cached(&key,
+                #[cfg(target_os = "linux")] self.vendor.as_mut().map(|v| v as &mut dyn modelos_core::gpu::program::Stream),
+                #[cfg(not(target_os = "linux"))] None, None, port_operands)?;
             let mut recording = if cached.is_none() && vendor_image.is_none() {
                 slot.begin_recording();
-                Some(preparation.slot_recording_storage(&slot, self.windows.unwrap(), self.local.unwrap()))
+                Some(slot.recording_storage(self.windows.unwrap(), self.local.unwrap()))
             } else { None };
             let sequence = if recording.is_some() || vendor_image.as_ref().is_some_and(|(_, ready)| !*ready) {
                 let mut sequence = if let Some((storage, relocations)) = recording.as_mut() {
@@ -707,7 +708,7 @@ impl<'a> Binding<'a> {
             frame.write(Flight { round, rounds, output, timing: None });
             let program = if let Some(sequence) = sequence {
                 let ports = core::slice::from_raw_parts(ports.as_ptr().cast::<CopySlot>(), count);
-                preparation.finish_recording(sequence, ports, &mut vendor_image, key)?
+                preparation.template.finish_recording(sequence, ports, &mut vendor_image, key)?
             } else { cached };
             if vendor_image.is_some() { return Ok(()); }
             slot.program = Some((program.unwrap(), port_operands, sampled));

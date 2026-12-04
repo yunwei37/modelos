@@ -117,10 +117,10 @@ fn charged_preparation_handoff_becomes_two_movable_binding_slots() {
         }
     };
     let preparation = Preparation::new(handoff).unwrap();
-    let first = preparation.slots().reserve().unwrap();
-    let second = preparation.slots().reserve().unwrap();
+    let first = preparation.slots.reserve().unwrap();
+    let second = preparation.slots.reserve().unwrap();
     assert_ne!(first.storage().rows.address(), second.storage().rows.address());
-    assert!(preparation.slots().reserve().is_none());
+    assert!(preparation.slots.reserve().is_none());
     drop((first, second));
 }
 
@@ -832,7 +832,7 @@ fn actual_image_projection(
         },
         work: &work,
         sampled: sample,
-        slots: manual_preparation.as_ref().map(|p| p.slots()),
+        slots: manual_preparation.as_ref().map(|p| &p.slots),
     };
     if automatic {
         if let Some(rows) = prefill_replays {
@@ -874,9 +874,9 @@ fn actual_image_projection(
         model_owner::drive(binding, image, round, &retained_signal, &retained_tokens);
     }
     if let Some(preparation) = manual_preparation.as_ref() {
-        let first = preparation.slots().reserve().unwrap();
-        let second = preparation.slots().reserve().unwrap();
-        assert!(preparation.slots().reserve().is_none());
+        let first = preparation.slots.reserve().unwrap();
+        let second = preparation.slots.reserve().unwrap();
+        assert!(preparation.slots.reserve().is_none());
         drop((first, second));
     }
     let setup = gpu::launch::local_pushbuffer(&local).unwrap().map(u32::to_le_bytes);

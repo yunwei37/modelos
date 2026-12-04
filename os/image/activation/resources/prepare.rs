@@ -6,7 +6,7 @@ use super::plan::{PrepareRequirements, RegionRequirement, PREPARE_BACKINGS};
 use crate::{
     gpu::{
         device::{slots::SlotStep, space::Space},
-        program::{CopySlot, ProgramTemplate, RelocationSlot, TemplateStorage},
+        program::{CoherentFlag, CopyOperands, CopySlot, ProgramTemplate, RelocationSlot, Sequence, Stream, TemplateStorage},
     },
     image::activation::retirement::Allocation,
     memory::{CoherentRam, Kind, MemoryRegion, Tier},
@@ -16,7 +16,7 @@ use crate::{
     Error, Result,
 };
 use core::{cell::UnsafeCell, mem, ptr};
-use alloc::{collections::BTreeMap, rc::Rc, vec::Vec};
+use alloc::{collections::{btree_map::Entry, BTreeMap}, rc::Rc, vec::Vec};
 
 type Regions = Rc<UnsafeCell<Vec<Option<MemoryRegion<CoherentRam>>>>>;
 
@@ -37,6 +37,61 @@ impl<'a> TemplateSources<'a> {
     pub fn new(initial: TemplateStorage<'a>) -> Self {
         Self { free: core::cell::UnsafeCell::new(initial), cache: UnsafeCell::new(BTreeMap::new()),
             ram: Rc::new(UnsafeCell::new((0..PREPARE_BACKINGS).map(|_| None).collect())) }
+    }
+    /// Select the Image's installed native source or driver graph.
+    /// # Safety
+    /// The serialized owner excludes cache mutation through every borrowed reader.
+    pub unsafe fn cached(&self, key: &crate::model::graph::TemplateKey,
+        vendor: Option<&mut dyn Stream>, wait: Option<&CoherentFlag<'_>>, copies: &[CopyOperands],
+    ) -> Result<(Option<&ProgramTemplate<'a>>, Option<(&mut Vec<CopySlot>, bool)>)> {
+        let cache = &mut *self.cache.get();
+        let id = cache.len() as u64 + 1;
+        let image = match cache.entry(*key) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) if vendor.is_some() => entry.insert(ProgramImage::Vendor(id, Vec::new())),
+            _ => return Ok((None, None)),
+        };
+        Ok(match image {
+            ProgramImage::Native(program) => (Some(program), None),
+            ProgramImage::Vendor(id, ports) if vendor.is_some() => {
+                let ready = vendor.unwrap().select(*id, wait, ports, copies)?;
+                (None, Some((ports, ready)))
+            }
+            _ => (None, None),
+        })
+    }
+
+    /// Finish a recording into the selected backend's retained command source.
+    /// # Safety
+    /// The recording and COPY ports belong to this exclusively borrowed entry.
+    pub unsafe fn finish_recording(
+        &self, sequence: Sequence<'_>, ports: &[CopySlot],
+        vendor: &mut Option<(&mut Vec<CopySlot>, bool)>, key: crate::model::graph::TemplateKey,
+    ) -> Result<Option<&ProgramTemplate<'a>>> {
+        if let Some((bindings, _)) = vendor {
+            sequence.finish_stream()?;
+            bindings.clear();
+            bindings.extend_from_slice(ports);
+            Ok(None)
+        } else {
+            self.install(&sequence.finish_template()?, key).map(Some)
+        }
+    }
+
+    /// Retain this shape in C7-owned source storage, independently of its slot.
+    /// # Safety
+    /// The serialized source allocator retains C7 and the CPU source through template readers; current Mappings stay
+    /// with each bound Step through its device fence; COPY ports belong to this recording.
+    pub unsafe fn install(
+        &self,
+        recorded: &ProgramTemplate<'_>,
+        key: crate::model::graph::TemplateKey,
+    ) -> Result<&ProgramTemplate<'a>> {
+        let cache = &mut *self.cache.get();
+        let storage = self.allocate((recorded.descriptors.len(), recorded.push_words.len(), recorded.relocations.len()))?;
+        let installed = ProgramTemplate::retain(recorded, storage);
+        let ProgramImage::Native(program) = cache.entry(key).or_insert(ProgramImage::Native(alloc::boxed::Box::new(installed))) else { unreachable!() };
+        Ok(program)
     }
     /// Retain a disjoint source range before its first binding. The existing
     /// activation grant owns the initial range; new Program Objects join its RAM floor.

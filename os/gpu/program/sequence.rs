@@ -18,6 +18,10 @@ use core::{mem::MaybeUninit, num::NonZeroUsize};
 /// Driver stream recording, at the same hardware seam as native QMD/COPY
 /// encoding. Models still supply their original entries, arguments and flags.
 pub trait Stream {
+    /// Select a retained driver graph and patch its declared COPY operands.
+    fn select(&mut self, key: u64, wait: Option<&CoherentFlag<'_>>,
+        ports: &[CopySlot], copies: &[CopyOperands]) -> crate::Result<bool>;
+
     fn kernel(&mut self, entry: u32, parameters: &[u8], grid: [u32; 3],
         block: [u32; 3], shared: u32, cluster: Option<launch::Cluster>) -> Result<()>;
     fn copy(&mut self, source: u64, destination: u64, bytes: u32) -> Result<()>;

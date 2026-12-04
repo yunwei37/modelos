@@ -186,12 +186,12 @@ with tempfile.TemporaryDirectory() as d:
             }
             let mut expected = None;
             for replay in [false, true] {
-                let slot = preparation.slots().reserve().unwrap();
-                let (mut storage, relocations) = unsafe { preparation.slot_recording_storage(&slot, windows,
+                let slot = preparation.slots.reserve().unwrap();
+                let (mut storage, relocations) = unsafe { slot.recording_storage(windows,
                     LocalStorage { address: 0x900000000, bytes: 1 << 30,
                         bytes_per_thread: modules.max_local, tpc_slots: 512 }) };
                 let (installed, storage) = if replay {
-                    let program = (unsafe { preparation.cached(&key, #[cfg(target_os = "linux")] None, None, &[]) }).unwrap().0.unwrap();
+                    let program = (unsafe { preparation.template.cached(&key, None, None, &[]) }).unwrap().0.unwrap();
                     (program, storage)
                 } else {
                     let base = storage.descriptors.address();
@@ -222,7 +222,7 @@ with tempfile.TemporaryDirectory() as d:
                         assert_eq!(&compiled.descriptors[bank+parameter..bank+parameter+8], &source.address().to_le_bytes());
                         assert_eq!(&compiled.descriptors[bank+0x380..bank+0x388], &constants[0x380..0x388]);
                     }
-                    let installed = unsafe { preparation.retain_and_install(&compiled, key) }.unwrap();
+                    let installed = unsafe { preparation.template.install(&compiled, key) }.unwrap();
                     (installed, storage)
                 };
                 let push = (storage.push_words.as_ptr(), storage.push_words.len());

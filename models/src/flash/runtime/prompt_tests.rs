@@ -184,7 +184,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                     position: position + draft, token: 17, count: 1,
                     handle: modelos_core::Handle { slot: 0 }, request: 1 }, rows + draft, draft) };
             }
-            let lease = native.preparation.slots().reserve().unwrap();
+            let lease = native.preparation.slots.reserve().unwrap();
             let mut round = PromptRound {
                 captured: None,
                 groups: native_batch::tests::groups(&lease, &[BankGroup {
@@ -219,7 +219,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             assert_eq!(template_key(&round), key,
                 "bank selection is binding data, not command geometry");
             round.groups[0].bank = &bank;
-            let installed = unsafe { native.preparation.cached(&key, #[cfg(target_os = "linux")] None, None, &[]) }.unwrap().0.unwrap() as *const _;
+            let installed = unsafe { native.preparation.template.cached(&key, None, None, &[]) }.unwrap().0.unwrap() as *const _;
             if position == 170 || position == 172 { assert_eq!(previous, Some(installed), "reuse the installed five-row Program"); }
             previous = Some(installed);
         }
@@ -238,7 +238,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                 composition.host_pointer(HostBuffer::MtpCopies).cast::<CopyOperands>(),
                 composition.layout().capacity.div_ceil(64) as usize * 2)
                 .fill(CopyOperands { source: 0, destination: 0, bytes: 0 }); }
-            let lease = native.preparation.slots().reserve().unwrap();
+            let lease = native.preparation.slots.reserve().unwrap();
             let mut round = PromptRound {
                 captured: None,
                 groups: native_batch::tests::groups(&lease, &[BankGroup {
@@ -255,7 +255,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             assert_eq!(unsafe { core::slice::from_raw_parts(
                 composition.host_pointer(HostBuffer::MtpCopies).cast::<CopyOperands>(), expected.len()) }, expected);
             let key = template_key(&round);
-            let installed = unsafe { native.preparation.cached(&key, #[cfg(target_os = "linux")] None, None, &[]) }.unwrap().0.unwrap() as *const _;
+            let installed = unsafe { native.preparation.template.cached(&key, None, None, &[]) }.unwrap().0.unwrap() as *const _;
             if let Some(previous) = prompt_installed { if position == 49 { assert_ne!(previous, installed); } else { assert_eq!(previous, installed); } }
             prompt_installed = Some(installed);
         }
@@ -288,7 +288,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             &std::vec![strategy; (bank.layers() * bank.entries()) as usize], bank.entries() as usize, 256, 32) }.unwrap();
         publish(1);
         let mut step = Step::open(u64::MAX - 1, &prefill);
-        let mut lease = native.preparation.slots().reserve().unwrap();
+        let mut lease = native.preparation.slots.reserve().unwrap();
         slot.prepare_program_step(Phase::Prefill, &prefill, intent, &mut lease).unwrap();
         let bound = slot.seal_round(&mut step, lease, &mut || unsafe { pool.take(false) }).unwrap();
         let round = slot.native.as_ref().unwrap();
@@ -336,7 +336,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &costs },
                 TokenBudget { round: StepRound::Window, useful_tokens: 1, passes: &limits, batch_slots: 1 }).unwrap();
             let step = Step::open(100 + i as u64, batch);
-            let mut lease = native.preparation.slots().reserve().unwrap();
+            let mut lease = native.preparation.slots.reserve().unwrap();
             publish(0);
             slot.prepare_program_step(Phase::Decode, batch, intent, &mut lease).unwrap();
             let selected = unsafe { &*lease.aliases().extra.as_ptr().cast::<u8>().add(crate::activation::preparation::StepStorage::new::<PreparedRound<'_>>().frame).cast::<PreparedRound<'_>>() };
@@ -351,12 +351,12 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             assert_eq!((round.inputs.live(crate::flash::vocabulary::NATIVE_WINDOW_TOKENS).unwrap().unwrap().address(), round.inputs.live(crate::flash::vocabulary::NATIVE_WINDOW_POSITIONS).unwrap().unwrap().address()), (shared_tokens.address(), shared_positions.address()));
             assert!(!round.device_plan, "seal reads the newly published Probe table");
             assert_eq!((round.native_tail.as_ref().unwrap().generated, slot.copy_lease.is_some()), (drafts, drafts != 0), "position={position}; only declared Moves retain COPY");
-            let mut successor = native.preparation.slots().reserve().unwrap();
+            let mut successor = native.preparation.slots.reserve().unwrap();
             let before = (round.inputs.tokens().to_vec(), round.groups[0].work.position);
             let future = [Work { position: position + 1, count: 1, ..batch[0] }];
             slot.prepare_program_step(Phase::Decode, &future, intent, &mut successor).unwrap();
             assert_eq!((slot.native.as_ref().unwrap().inputs.tokens().to_vec(), slot.native.as_ref().unwrap().groups[0].work.position), before);
-            assert!(native.preparation.slots().reserve().is_none(), "the Step and its successor own both binding slots");
+            assert!(native.preparation.slots.reserve().is_none(), "the Step and its successor own both binding slots");
             assert!(matches!(slot.device.as_mut().unwrap().post(Ticket { step: 100 + i as u64, op: 0 }, &Op::Gpu, batch), Ok(Posted::Accepted)));
             unsafe { pending[0][0].release.write(pending[0][0].value) };
             assert_eq!(slot.device.as_mut().unwrap().poll().unwrap().unwrap().ticket, Ticket { step: 100 + i as u64, op: 0 });
@@ -364,7 +364,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             unsafe { while prepared.retirement().is_none() { prepared.poll(&mut [&mut gpu, &mut cpu, &mut copy]).unwrap(); } assert!(prepared.retirement().unwrap().succeeded()); }
             drop(prepared);
             slot.device.as_mut().unwrap().clear_prepared();
-            assert!(native.preparation.slots().reserve().is_some(), "a drained ticket returns its slot");
+            assert!(native.preparation.slots.reserve().is_some(), "a drained ticket returns its slot");
             slot.native = None;
             unsafe { filler.finish_prompt_inputs() }.unwrap();
             slot.release_copy().unwrap();
@@ -466,12 +466,11 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
                 bytes: (1 + i as u32 % 4) * 256,
             });
             let preparation = native.preparation;
-            let slots = preparation.slots();
+            let slots = &preparation.slots;
             let lease = slots.reserve().unwrap();
             let _successor = slots.reserve().unwrap();
             assert!(slots.reserve().is_none(), "the owner and successor hold both charged slots");
-            let (mut storage, relocations) = unsafe { preparation.slot_recording_storage(&lease,
-                DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
+            let (mut storage, relocations) = unsafe { lease.recording_storage(DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
                 LocalStorage { address: 0, bytes: 0, bytes_per_thread: 0, tpc_slots: 0 }) };
             let flag_range = composition.host(HostBuffer::Prelude)
                 .sub(core::mem::offset_of!(PreludeCopies, done) as u64, 4);
@@ -495,13 +494,12 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
                 shape: crate::flash::arch::EXECUTION_CLASS,
                 mask: u32::MAX, dimensions: [0; 20],
             };
-            let installed = unsafe { preparation.retain_and_install(&recorded, key) }.unwrap();
+            let installed = unsafe { preparation.template.install(&recorded, key) }.unwrap();
             drop(lease);
             for value in [0, 1, 0] {
                 let workers = unsafe { native.program_workers(0, [Ok(CoherentFlag::after_prepare(flag_range, value))], 0) }.unwrap();
-                let lease = preparation.slots().reserve().unwrap();
-                let (storage, _) = unsafe { preparation.slot_recording_storage(&lease,
-                    DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
+                let lease = preparation.slots.reserve().unwrap();
+                let (storage, _) = unsafe { lease.recording_storage(DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
                     LocalStorage { address: 0, bytes: 0, bytes_per_thread: 0, tpc_slots: 0 }) };
                 let push = storage.push_words.as_ptr();
                 let bound = unsafe { modelos_core::model::program::bind(installed, lease, storage, (&[patch], &|port| [][port]), workers) }.unwrap();
@@ -510,9 +508,8 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
                 drop(bound);
             }
             let workers = unsafe { native.program_workers(0, [Ok(CoherentFlag::after_prepare(flag_range, 0))], 0) }.unwrap();
-            let lease = preparation.slots().reserve().unwrap();
-            let (storage, _) = unsafe { preparation.slot_recording_storage(&lease,
-                DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
+            let lease = preparation.slots.reserve().unwrap();
+            let (storage, _) = unsafe { lease.recording_storage(DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
                 LocalStorage { address: 0, bytes: 0, bytes_per_thread: 0, tpc_slots: 0 }) };
             let bound = unsafe { modelos_core::model::program::bind(installed, lease, storage, (&[patch], &|port| [][port]), workers) }.unwrap();
             let mut flags = core::array::from_fn::<_, 4, _>(|_| core::sync::atomic::AtomicU32::new(1));

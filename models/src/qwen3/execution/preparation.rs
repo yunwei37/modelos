@@ -75,9 +75,9 @@ impl<'a> Preparation<'a> {
         let upload_count = copy_count - select_count;
         let copies = core::slice::from_raw_parts(copies, copy_count);
         key.dimensions[4..6].copy_from_slice(&[config.kv_slots, copy_count as u64]);
-        if let Some(program) = self.cached(&key, #[cfg(target_os = "linux")] None, None, &[])?.0 { return Ok((program, copies)); }
+        if let Some(program) = self.template.cached(&key, None, None, &[])?.0 { return Ok((program, copies)); }
         slot.begin_recording();
-        let (mut storage, relocations) = self.slot_recording_storage(slot, windows, local);
+        let (mut storage, relocations) = slot.recording_storage(windows, local);
         let mut config = plan.config;
         let mut layers = plan.layers.to_vec();
         let fields = core::slice::from_raw_parts_mut(core::ptr::addr_of_mut!(config).byte_add(core::mem::offset_of!(model::ForwardConfig, ids)).cast(), plan.config.addresses().len());
@@ -115,7 +115,7 @@ impl<'a> Preparation<'a> {
             })
         })?;
         let recorded = sequence.finish_template()?;
-        let program = self.retain_and_install(&recorded, key).map_err(super::stage(64))?;
+        let program = self.template.install(&recorded, key).map_err(super::stage(64))?;
         Ok((program, copies))
     }
 

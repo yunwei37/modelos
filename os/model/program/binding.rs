@@ -3,9 +3,11 @@
 use crate::{
     gpu::{
         execution::Submission,
+        entry::DriverWindows,
+        launch::LocalStorage,
         page_tables::Mapping,
         program::{
-            CoherentFlag, CopyOperands, ProgramTemplate, Recording, Storage,
+            CoherentFlag, CopyOperands, ProgramTemplate, Recording, RelocationSlot, Storage, Timing,
         },
     },
     memory::state::transfer::MappedRange,
@@ -95,6 +97,42 @@ impl<'s, 'a> SlotLease<'s, 'a> {
     /// these exclusive CPU aliases inside this lease's lifetime.
     pub unsafe fn aliases(&self) -> &'s mut PreparationSlot<'a> {
         &mut *self.slot.preparation.get()
+    }
+
+    /// Materialize the original recorder's private storage from one charged
+    /// slot's fixed timing/signal layout. The relocation trace is returned beside
+    /// the storage so the same lease owns every mutable byte used by `Sequence`.
+    ///
+    /// # Safety
+    /// The caller owns the idle `slot` and retains the
+    /// supplied timing/signal layout and context windows/local allocation through
+    /// recording and every later use of the retained template. Each recording
+    /// carries the Activation's context settings, including on an unshared channel.
+    pub unsafe fn recording_storage(
+        &self,
+        windows: DriverWindows,
+        local: LocalStorage,
+    ) -> (Storage<'s>, &'s mut [core::mem::MaybeUninit<RelocationSlot>]) {
+        let areas = self.storage();
+        let aliases = self.aliases();
+        let timing = areas.extra.map(|range| Timing::after_mapping(
+            MappedRange::new(range.mapping(), range.address() - range.mapping().virtual_address(), Timing::BYTES),
+            &*aliases.extra.as_ptr().cast(),
+        ));
+        (Storage {
+            timing,
+            descriptors: areas.descriptors,
+            descriptor_source: areas.descriptor_source,
+            descriptor_bytes: aliases.descriptor_source,
+            push: areas.push,
+            push_words: aliases.push,
+            signal: areas.signal,
+            signal_cpu: &*aliases.signal.as_ptr(),
+            value: 1,
+            windows,
+            local,
+            initialize_context: true,
+        }, aliases.relocations)
     }
 
     /// Discard CPU relocation before the recorder overwrites this slot.

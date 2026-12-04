@@ -154,7 +154,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
         }))
     }
     fn program_slots(&self) -> &'a os_model::program::BindingSlots<'a> {
-        self.stable_preparation.slots()
+        &self.stable_preparation.slots
     }
     fn prepare_program_step(
         &mut self, phase: Phase, batch: &[Work], intent: modelos_core::engine::policy::batch::BatchIntent<'_>, slot: &mut os_model::program::SlotLease<'a, 'a>,

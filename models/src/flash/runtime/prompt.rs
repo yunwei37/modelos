@@ -284,7 +284,7 @@ impl<'a> FlashSlot<'a> {
         }
         let frame = self.native_execution;
         let preparation = frame.preparation;
-        let (mut commands, relocations) = unsafe { preparation.slot_recording_storage(&slot, self.windows, self.local) };
+        let (mut commands, relocations) = unsafe { slot.recording_storage(self.windows, self.local) };
         let model = self.model;
         let layers = model.experts().layers() as usize;
         let roles = model.live().roles;
@@ -309,8 +309,9 @@ impl<'a> FlashSlot<'a> {
             }
         }
         let copies = &copies[..copy_count];
-        let (cached, mut vendor_image) = unsafe { preparation.cached(&key,
-            #[cfg(target_os = "linux")] self.vendor.as_mut(), copied, copies) }?;
+        let (cached, mut vendor_image) = unsafe { preparation.template.cached(&key,
+            #[cfg(target_os = "linux")] self.vendor.as_mut().map(|v| v as &mut dyn modelos_core::gpu::program::Stream),
+            #[cfg(not(target_os = "linux"))] None, copied, copies) }?;
         let installed = if let Some(installed) = cached {
             Some(installed)
         } else if vendor_image.as_ref().is_some_and(|(_, ready)| *ready) { None } else {
@@ -486,7 +487,7 @@ impl<'a> FlashSlot<'a> {
                     }
                 },
             ))?;
-            unsafe { preparation.finish_recording(sequence, &compiled[..copies.len()], &mut vendor_image, key) }?
+            unsafe { preparation.template.finish_recording(sequence, &compiled[..copies.len()], &mut vendor_image, key) }?
         };
         if vendor_image.is_some() {
             return Ok(os_model::program::BoundProgram::vendor(slot));

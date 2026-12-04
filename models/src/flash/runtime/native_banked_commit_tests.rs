@@ -419,9 +419,9 @@ pub(super) fn exercise(
                 shape: arch::EXECUTION_CLASS, mask: u32::MAX,
                 dimensions: core::array::from_fn(|i| match i { 0 => 3, 1 => u64::from(part), _ => 0 }),
             };
-            let frame_slot = preparation.slots().reserve().unwrap();
+            let frame_slot = preparation.slots.reserve().unwrap();
             frame_slot.begin_recording();
-            let (mut commands, sites) = unsafe { preparation.slot_recording_storage(&frame_slot, windows, template.local) };
+            let (mut commands, sites) = unsafe { frame_slot.recording_storage(windows, template.local) };
             commands.value = template.value;
             commands.initialize_context = true;
             let mut sequence = commands.record(sites, &[]);
@@ -429,7 +429,7 @@ pub(super) fn exercise(
             let program = sequence.finish_template().unwrap();
             assert_eq!(program.recording.kernels, [27, 256, 5, 27][part as usize]);
             let original = (program.descriptors.to_vec(), program.push_words.to_vec());
-            let installed = unsafe { preparation.retain_and_install(&program, key) }.unwrap();
+            let installed = unsafe { preparation.template.install(&program, key) }.unwrap();
             drop(frame_slot);
             let variants = [
                 vec![BankGroup::new(&banks[0], 0, 1), BankGroup::new(&banks[1], 1, 2)],
@@ -445,9 +445,9 @@ pub(super) fn exercise(
                     native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
                     native.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
                 unsafe { next.prepare_banked_commit(banks, &variant.iter().map(|g| g.rows).collect::<Vec<_>>()) }.unwrap();
-                let slot = preparation.slots().reserve().unwrap();
+                let slot = preparation.slots.reserve().unwrap();
                 slot.begin_recording();
-                let (mut fresh, sites) = unsafe { preparation.slot_recording_storage(&slot, windows, template.local) };
+                let (mut fresh, sites) = unsafe { slot.recording_storage(windows, template.local) };
                 fresh.value = template.value;
                 fresh.initialize_context = true;
                 let mut sequence = fresh.record(sites, &[]);
@@ -458,22 +458,22 @@ pub(super) fn exercise(
                 short_key.dimensions[0] = u64::from(rows);
                 let current = if rows == 3 { installed } else {
                     assert_ne!(expected, original);
-                    unsafe { preparation.retain_and_install(&reference, short_key) }.unwrap()
+                    unsafe { preparation.template.install(&reference, short_key) }.unwrap()
                 };
                 drop(slot);
                 // Reuse one retained Program across 2+1, 1+2, and one Request,
                 // then switch row shape. Compare every descriptor and push word.
                 for _ in 0..2 {
-                    let slot = preparation.slots().reserve().unwrap();
-                    let (mut replay, _) = unsafe { preparation.slot_recording_storage(&slot, windows, template.local) };
+                    let slot = preparation.slots.reserve().unwrap();
+                    let (mut replay, _) = unsafe { slot.recording_storage(windows, template.local) };
                     replay.value = template.value;
                     replay.initialize_context = true;
                     let bound = unsafe { modelos_core::model::program::bind(current, slot, replay,
                         (&[], &|port| arguments(banks, port)), &[]) }.unwrap();
                     unsafe { bound.submission(&maps) };
                     drop(bound);
-                    let slot = preparation.slots().reserve().unwrap();
-                    let (replay, _) = unsafe { preparation.slot_recording_storage(&slot, windows, template.local) };
+                    let slot = preparation.slots.reserve().unwrap();
+                    let (replay, _) = unsafe { slot.recording_storage(windows, template.local) };
                     let actual = &replay.descriptor_bytes[..current.descriptors.len()];
                     assert_eq!(actual.len(), expected.0.len());
                     assert_eq!(actual.iter().zip(&expected.0).position(|(a, b)| a != b), None, "part={part} rows={rows}");

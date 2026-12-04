@@ -86,8 +86,8 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
         let preparation = Preparation::new(handoff).unwrap();
         unsafe { modelos_core::platform::objects::with_memory(|m| m.replace_ram_shares(vec![(1, m.owned(1, Tier::Ram).1)])) };
         let config = workspace_layout.bind(&model,workspace.virtual_address(),64,11,1).unwrap();
-        let held = (requested_slot==1).then(|| preparation.slots().reserve().unwrap());
-        let slot=preparation.slots().reserve().unwrap();
+        let held = (requested_slot==1).then(|| preparation.slots.reserve().unwrap());
+        let slot=preparation.slots.reserve().unwrap();
         let areas=slot.storage();
         let work:Vec<_> = counts.iter().enumerate().filter(|(_,count)| **count != 0).map(|(i,&count)| Work { handle:Handle { slot:i as u32 },request:i as u32+1,position:0,count,token:7 }).collect();
         let mut last=[0;3];
@@ -105,7 +105,7 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
         let (program,copies)=unsafe { preparation.record_dense(&model,&forward,&last[..work.len()],registry,&slot,core::iter::once(upload),windows,local,sampled) }.unwrap();
         assert_eq!(copies.len(),if forward.config.phase==1 || !sampled || work.len()==1 { 1 } else { work.len()+1 });
         let bound=unsafe {
-            let (storage, _) = preparation.slot_recording_storage(&slot,windows,local);
+            let (storage, _) = slot.recording_storage(windows,local);
             modelos_core::model::program::bind(program,slot,storage,(copies, &|port| if port < forward.config.addresses().len() { forward.config.addresses()[port] } else { let port = port - forward.config.addresses().len(); layers[port / 10].addresses()[port % 10] }),&[])
         }.unwrap();
         let f = &forward.config;

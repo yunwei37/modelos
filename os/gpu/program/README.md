@@ -11,6 +11,10 @@ borrows charged descriptors, commands and coherent release. Neither selects
 models or placement, allocates Objects, submits work, or polls devices.
 Dependencies are the original CUBIN ABI, entry/launch/DMA encoders and fenced
 Mapping owners. Model adapters own argument semantics and source admission.
+`TemplateSources` in C7 owns source installation and lookup for native templates
+and driver graphs. `Stream::select` selects the driver graph and patches its COPY
+ports. Models borrow those results; the charged `SlotLease::recording_storage`
+provides the recording aliases and relocation storage.
 Worker ports borrow the retained `CoherentFlag` slice in declaration order and
 resolve by Mapping address and flag value, including rebuilt flags. Recipe launches
 check the entry, argument count, pointer slots and GPU dimensions while retaining

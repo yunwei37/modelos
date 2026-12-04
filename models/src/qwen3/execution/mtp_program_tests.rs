@@ -197,8 +197,8 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let mut speculation = native.inputs.speculation(work);
         speculation.previous = previous as u32;
         native.inputs.set_speculation(work, speculation);
-        let held = (requested_slot == 1).then(|| preparation.slots().reserve().unwrap());
-        let mut slot = preparation.slots().reserve().unwrap();
+        let held = (requested_slot == 1).then(|| preparation.slots.reserve().unwrap());
+        let mut slot = preparation.slots.reserve().unwrap();
         let areas = slot.storage();
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
             TokenBudget { round: StepRound::Slots, useful_tokens: 1, passes: &limits, batch_slots: 16 }).unwrap();
@@ -225,7 +225,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let bytes = unsafe { core::slice::from_raw_parts((base + (areas.descriptor_source.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8,
             areas.descriptor_source.unwrap().bytes() as usize) };
         let key = flight.round.template_key(&[model.schema().recipe.physical_rows(b"sample", target_rows).unwrap(); ROWS], 1);
-        let installed = (unsafe { preparation.cached(&key, #[cfg(target_os = "linux")] None, None, &[]) }).unwrap().0.unwrap();
+        let installed = (unsafe { preparation.template.cached(&key, None, None, &[]) }).unwrap().0.unwrap();
         std::println!("hybrid target_rows={target_rows} previous={previous} recording={:?}", installed.recording);
         let bytes = &bytes[..installed.descriptors.len()];
         let push = unsafe { core::slice::from_raw_parts(
@@ -274,7 +274,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
             };
             assert_eq!(push.windows(4).any(|w| w == [(source>>32) as u32, source as u32, (destination>>32) as u32, destination as u32]), previous != 0);
         }
-        if let Some(mut successor) = preparation.slots().reserve() {
+        if let Some(mut successor) = preparation.slots.reserve() {
             let before = (native.inputs.assigned.as_ptr(), native.inputs.reservation(work).writer(), bytes.to_vec());
             assert_eq!((native.drafts(Work { position: work.position + 1, ..work }).mtp_len, native.speculation(Work { position: work.position + 1, ..work }).previous), (2, 0));
             native.prepare_hybrid_program(rounds, Phase::Decode, &[Work { position: work.position + 1, ..work }], intent, &mut successor).unwrap();
@@ -313,8 +313,8 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let batch = &batches[group];
         let ready = ready(batch);
         let demands = demands(&ready);
-        let held = (requested_slot == 1).then(|| preparation.slots().reserve().unwrap());
-        let mut slot = preparation.slots().reserve().unwrap();
+        let held = (requested_slot == 1).then(|| preparation.slots.reserve().unwrap());
+        let mut slot = preparation.slots.reserve().unwrap();
         let areas = slot.storage();
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
             TokenBudget { round: StepRound::Slots, useful_tokens: 8, passes: &limits, batch_slots: 16 }).unwrap();
@@ -356,7 +356,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let batch = &batches[0];
     let ready = ready(batch);
     let demands = ready.map(|r| PassDemand { request: r.work.handle, pass: 0, target_rows: 4, target_query_work: 4 });
-    let mut slot = preparation.slots().reserve().unwrap();
+    let mut slot = preparation.slots.reserve().unwrap();
     let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
         TokenBudget { round: StepRound::Slots, useful_tokens: 8, passes: &limits, batch_slots: 16 }).unwrap();
     native.prepare_hybrid_program(rounds, Phase::Prefill, batch, intent, &mut slot).unwrap();
@@ -461,7 +461,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let mut owner_batch = [work; 16];
     unsafe { gpu.bind_batch_storage(owner_batch.as_mut_ptr(), owner_batch.len()); }
     gpu.bind_model(&mut runtime).ok().unwrap();
-    let areas = preparation.slots().reserve().unwrap().storage();
+    let areas = preparation.slots.reserve().unwrap().storage();
     let readback = unsafe { (base + (areas.readback.address() - preparation_map.virtual_address()) as usize) as *mut i64 };
     let signal = unsafe { (base + (areas.signal.address() - preparation_map.virtual_address()) as usize) as *mut u32 };
     let timing = unsafe { (base + (areas.extra.unwrap().address() - preparation_map.virtual_address()) as usize) as *mut u64 };
@@ -593,8 +593,8 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
             ready_tokens: 1, proposals: 2, ..Default::default() });
         let demands = ready.iter().zip(counts).flat_map(|(r, count)| [0, 1, 2].map(|pass|
             PassDemand { request: r.work.handle, pass, target_rows: if pass == 2 { 1 } else { count }, target_query_work: u64::from(count) })).collect::<Vec<_>>();
-        let held = (requested_slot & 1 != 0).then(|| preparation.slots().reserve().unwrap());
-        let mut slot = preparation.slots().reserve().unwrap();
+        let held = (requested_slot & 1 != 0).then(|| preparation.slots.reserve().unwrap());
+        let mut slot = preparation.slots.reserve().unwrap();
         let areas = slot.storage();
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
             TokenBudget { round: StepRound::Slots, useful_tokens: 2, passes: &limits, batch_slots: 16 }).unwrap();
