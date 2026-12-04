@@ -73,6 +73,9 @@ here with their original ABI frames. Flash resolves retained operands and
 the declared state-pointer offsets; OS Recipe evaluates these frames for the common recorder.
 Native window PLE declares its batch projections and eight ordered row launches
 in the same recipe; Rust binds retained weights, row addresses and bank relocations.
+Prompt and shared projections use that same CUTLASS matrix frame with runtime
+geometry, input/output row strides and accumulation. BF16 and F16 retain the
+original wide/narrow kernels; quantized inputs keep their original dequantizers.
 Other Flash ABI layouts supply scalar widths and values to shared Recipe
 parameter frames, including by-value row tables and their original padding.
 Join and Expert grouping keep their existing vocabulary and host callbacks.

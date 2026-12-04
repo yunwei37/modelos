@@ -484,7 +484,7 @@ def launch_recipe(g, chunk, scale):
                 return len(args) + constants.index(value)
             a, b = reg(value[1]), reg(value[2])
             result = len(args) + len(constants) + len(ops)
-            ops.append([{'add': 0, 'mul': 2, 'ceil': 3, 'min': 6}[value[0]], result, a, b, a])
+            ops.append([{'add': 0, 'sub': 1, 'mul': 2, 'ceil': 3, 'min': 6, 'shl': 10, 'le': 13}[value[0]], result, a, b, a])
             return result
         fields = [(at, width, reg(v)) for at, width, v in fields]
         grids = [reg(v) for v in grid]
@@ -509,28 +509,37 @@ def launch_recipe(g, chunk, scale):
     linear = lambda factor: ('mul', 'rows', factor)
     grid = lambda factor: [('ceil', linear(factor), 256), 1, 1]
     convert = frame(18, 32, [(24, 8, linear(n))], [(0, 0), (1, 8), (2, 16)], grid(n))
-    def matrix_frame(columns, depth, stride=None, accumulate=False):
+    def matrix_frame(columns, depth, stride=None, accumulate=False, *, narrow=None,
+                     input_stride=None, args=('rows',), name=None):
         stride = columns if stride is None else stride
-        narrow = columns % 128 != 0
+        input_stride = depth if input_stride is None else input_stride
+        narrow = columns % 128 != 0 if narrow is None else narrow
         tile, bsteps, shared = (64, 24, 98304) if narrow else (128, 56, 73728)
-        seed = bytearray(360)
-        tiles = (columns + tile - 1) // tile
-        log = 3 if tiles >= 6 else 2 if tiles >= 3 else 1 if tiles >= 2 else 0
-        swizzle = 1 << log
-        for at, value in [(4, columns), (8, depth), (16, tiles), (20, 1), (24, log),
-                          (32, 1), (36, (depth + 63) // 64 * 64), (248, 0x3f800000),
-                          (252, 0x3f800000 if accumulate else 0), (256, 0xffffffff)]:
-            struct.pack_into('<I', seed, at, value)
-        for at, value in [(56, depth), (64, 8*depth), (72, 128-24*depth), (80, 128),
-                          (88, depth), (96, 8*depth), (104, 128-bsteps*depth), (112, 128)]:
-            struct.pack_into('<q', seed, at, value)
-        for i, factor in enumerate((4, 8, -4, -4, 32, 128, 256, 64)):
-            for at in (120 + 8*i, 184 + 8*i):
-                struct.pack_into('<q', seed, at, factor * stride)
-        return frame(46 if narrow else 44, 360,
-            [(0, 4, 'rows'), (12, 4, ('ceil', 'rows', 64))],
+        tiles = ('ceil', columns, tile)
+        log = ('add', ('add', ('le', 2, tiles), ('le', 3, tiles)), ('le', 6, tiles))
+        swizzle = ('shl', 1, log)
+        fields = [(0, 4, 'rows'), (4, 4, columns), (8, 4, depth),
+                  (12, 4, ('ceil', 'rows', 64)), (16, 4, tiles), (20, 4, 1),
+                  (24, 4, log), (32, 4, 1), (36, 4, ('mul', ('ceil', depth, 64), 64)),
+                  (248, 4, 0x3f800000), (252, 4, ('mul', accumulate, 0x3f800000)),
+                  (256, 4, 0xffffffff)]
+        for at, value in [(56, input_stride), (64, ('mul', 8, input_stride)),
+                          (72, ('sub', 128, ('mul', 24, input_stride))), (80, 128),
+                          (88, depth), (96, ('mul', 8, depth)),
+                          (104, ('sub', 128, ('mul', bsteps, depth))), (112, 128)]:
+            fields.append((at, 8, value))
+        fields += [(at + 8*i, 8, ('mul', factor, stride))
+                   for i, factor in enumerate((4, 8, -4, -4, 32, 128, 256, 64))
+                   for at in (120, 184)]
+        return frame(46 if narrow else 44, 360, fields,
             [(0, 280), (1, 288), (2, 296), (2, 304)],
-            [('mul', ('ceil', 'rows', 64), swizzle), (tiles + swizzle - 1)//swizzle, 1], 128, seed, shared)
+            [('mul', ('ceil', 'rows', 64), swizzle), ('ceil', tiles, swizzle), 1],
+            128, shared=shared, args=args, name=name)
+    for narrow in (False, True):
+        matrix_frame('columns', 'depth', 'output_stride', 'accumulate', narrow=narrow,
+                     input_stride='input_stride',
+                     args=('rows', 'columns', 'depth', 'input_stride', 'output_stride', 'accumulate'),
+                     name='matrix_narrow' if narrow else 'matrix_wide')
     matrices = {(columns, accumulate): matrix_frame(columns, n, accumulate=accumulate)
                 for columns in (d, n) for accumulate in (False, True)}
     norm = frame(26, 24, [], [(0, 0), (1, 8), (2, 16)], [linear(hc), 1, 1], 1024)

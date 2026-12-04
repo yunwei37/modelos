@@ -146,11 +146,10 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
                     let (x,w,n,k,stride) = if output == addresses[3] { (2,12,g.lr,g.n*g.hc,g.lr) }
                         else if output == addresses[5] { (4,13,g.n*g.hc,g.lr,g.n*g.hc) }
                         else { assert_eq!(output, addresses[10]); (2,14,g.hc,g.n*g.hc,8) };
-                    let (_, reference) = crate::flash::linear::Matrix {
-                        precision: crate::flash::linear::Precision::Bf16, rows: rows as u32,
-                        columns: n, depth: k, input: addresses[x], input_stride: k,
-                        weight: addresses[w], output, output_stride: stride, accumulate: false,
-                    }.build();
+                    let reference = model.recipe.launch_frame::<360>(model.recipe.entry(
+                        if n % 128 == 0 { b"matrix_wide" } else { b"matrix_narrow" }).unwrap(),
+                        &[rows, i64::from(n), i64::from(k), i64::from(k), i64::from(stride), 0],
+                        &[addresses[x], addresses[w], output]).unwrap();
                     assert_eq!((parameters,grid,block,shared), (reference.bytes(),reference.grid,reference.block,reference.shared));
                 }
                 Ok(())
