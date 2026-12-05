@@ -593,26 +593,21 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     &mut sink,
                 )
             }
-            "native_mtp_experts" => self.model.native_mtp_experts_calls(self.registry,
-                &super::native_mtp_experts::Buffers {
-                    rows,
-                    mixed: range(0)?,
-                    ids: range(1)?,
-                    tables: super::native_moe::GroupTables {
-                        pointers: range(2)?,
-                        starts: range(3)?,
-                        counts: range(4)?,
-                        tokens: range(5)?,
-                        destinations: range(6)?,
-                    },
-                    input_blocks: range(7)?,
-                    input_scales: range(8)?,
-                    scratch: range(9)?,
-                    parts: range(10)?,
-                },
-                self.operands,
-                &mut sink,
-            ),
+            "native_mtp_experts" => {
+                // The GPU router supplies ten distinct IDs per token in 0..512.
+                // Its publication precedes these calls; mappings stay retained
+                // through the Step. Counts has two int32 slots: groups and hits.
+                let w = self.model.prompt().weights().global(4 + 3 + mtp::tensor::COUNT)?;
+                let pool = retained_range(self.operands, w.data, u64::from(w.ne0))?;
+                self.model.recipe.stage(b"native_mtp_experts", 0, |_| Ok(i64::from(rows)), &[
+                    range(1)?.address(), pool.address(), range(2)?.address(), range(3)?.address(), range(4)?.address(),
+                    range(6)?.address(), range(5)?.address(), range(0)?.address(), range(7)?.address(), range(8)?.address(),
+                    range(9)?.address(), range(10)?.address(),
+                ], (&|_| (0, 0), &[]), &mut |step, _| {
+                    let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { return Err(gpu::Error::Invalid) };
+                    sink(Command::Kernel { role: (self.registry.role(role)?, None, &[], &[]), parameters, grid, block, shared })
+                })
+            }
             "native_router" => {
                 let (logits, ids, weights) = (range(0)?, range(1)?, range(2)?);
                 let entry = role(super::native_moe::router_key(rows)?)?;

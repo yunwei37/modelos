@@ -3,7 +3,7 @@
 //! Q8_0 blocks AND a separate FP32 scale plane. No native GGUF/Q8_1 Expert
 //! entry can substitute for these original kernels.
 mod execute;
-pub use execute::{Buffers, ScratchLayout};
+pub use execute::ScratchLayout;
 
 // Compiled geometry in the unchanged cpu/expert.hpp and grouped kernels.
 pub const EMBEDDING: u32 = 2560;

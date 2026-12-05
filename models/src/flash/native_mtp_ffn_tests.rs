@@ -4,7 +4,7 @@ use super::*;
 use crate::flash::{
     self, arch::segment, mtp::tensor as W, vocabulary as V,
     linear::WeightId,
-    native_mmvf, native_mmvq, native_moe, native_mtp_experts,
+    native_mmvf, native_mmvq, native_moe,
     program::Command,
 };
 use core::cell::RefCell;
@@ -113,29 +113,10 @@ impl Trace<'_, '_, '_> {
                     &mut sink,
                 )
             }
-            "native_mtp_experts" => self.model.native_mtp_experts_calls(registry,
-                &native_mtp_experts::Buffers {
-                    rows,
-                    mixed: r(0),
-                    ids: r(1),
-                    tables: native_moe::GroupTables {
-                        pointers: r(2),
-                        starts: r(3),
-                        counts: r(4),
-                        tokens: r(5),
-                        destinations: r(6),
-                    },
-                    input_blocks: r(7),
-                    input_scales: r(8),
-                    scratch: r(9),
-                    parts: r(10),
-                },
-                self.maps,
-                &mut sink,
-            ),
-            "native_mmvq" | "native_quantize" | "native_shared_swiglu" | "native_shared_scale" | "native_router" | "native_combine" => {
+            "native_mmvq" | "native_quantize" | "native_shared_swiglu" | "native_shared_scale" | "native_router" | "native_combine" | "native_mtp_experts" => {
                 if op == "native_mmvq" { assert_eq!(o[4].value, 1); }
                 let key = match op {
+                    "native_mtp_experts" => 288,
                     "native_mmvq" => 0,
                     "native_quantize" => native_mmvq::QUANTIZE_KEY,
                     "native_shared_swiglu" => native_moe::SWIGLU_KEY,
@@ -147,7 +128,7 @@ impl Trace<'_, '_, '_> {
                     model: self.model, registry, operands: self.maps,
                     banks: V::BankGroups::new(&[], rows), plans: &[], positions: None, input: None, patch_copies: false,
                 }, op, 0, rows, o, key);
-                if op == "native_mmvq" {
+                if matches!(op, "native_mmvq" | "native_mtp_experts") {
                     assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == self.model.entry(registry, c.role).unwrap()
                         .resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                 }

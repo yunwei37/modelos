@@ -27,18 +27,6 @@ pub trait Places {
     fn live(&self, layer: u32, role: u32) -> Result<(u64, u64)>;
 }
 
-impl<P: Places + ?Sized> Places for &P {
-    fn weight(&self, layer: u32, role: u32) -> Result<(u64, u64)> {
-        (**self).weight(layer, role)
-    }
-    fn state(&self, group: u32) -> Result<(u64, u64)> {
-        (**self).state(group)
-    }
-    fn live(&self, layer: u32, role: u32) -> Result<(u64, u64)> {
-        (**self).live(layer, role)
-    }
-}
-
 /// Resolve each selected stage in layer order and emit its operands.
 /// The arena address and offsets come from the bound frame for these rows.
 /// Returns the number of emitted stage instances.
@@ -110,7 +98,7 @@ pub fn compose_program<E, C>(
         let mut index = 0;
         while bind(op, stage.first, index, &mut |fragment| {
             if let Some(graph) = fragment.graph {
-                compose(&graph, &fragment.places, stage.first..stage.last + 1,
+                compose(&graph, fragment.places, stage.first..stage.last + 1,
                     stage.segment, fragment.rows, fragment.arena, &graph_error,
                     |op, layer, rows, operands| emit(&fragment.context, op, layer, rows, operands))?;
             } else {
