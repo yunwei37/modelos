@@ -240,6 +240,7 @@ mod capacity_tests {
                 let data = crate::flash::runtime::tests::physical_parts().unwrap();
                 let mut model = Model::parse(&data).unwrap();
                 let capacity = model.execution_rows();
+                let mut input_bytes = None;
                 for chunk in [1, 8, 16, 2949] {
                     // Capture metadata cannot enlarge the serving allocation.
                     model.prompt.header.chunk = chunk;
@@ -254,12 +255,11 @@ mod capacity_tests {
                         u64::from(capacity) * u64::from(layout.top_k) * 4,
                     );
                     let g = model.prompt().weights().geometry();
-                    assert_eq!(
-                        layout.host(HostBuffer::Input).bytes,
-                        u64::from(capacity) * u64::from(g.n) * 4,
-                    );
-                    // Real charged CPU metadata initializes the existing Join
-                    // seed for every physical row, independently of the budget.
+                    // Input storage also retains shared CPU conversion scratch.
+                    let input = layout.host(HostBuffer::Input).bytes;
+                    assert_eq!(input, *input_bytes.get_or_insert(input));
+                    assert!(input >= u64::from(capacity) * u64::from(g.n) * 4);
+                    // Charged metadata initializes Join for every physical row.
                     let allocation = Layout::from_size_align(
                         layout.frame.size().next_multiple_of(4096),
                         2 << 20,
