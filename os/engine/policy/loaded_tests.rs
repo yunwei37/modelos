@@ -7,8 +7,8 @@
 extern crate std;
 use super::*;
 
-/// Build the sample once into `OUT_DIR`, with the same self-contained core
-/// and memory builtins as the default policy; no `.so` is checked in.
+/// Build the sample once into `OUT_DIR`, with the same prebuilt core
+/// and local memory builtins as the default policy; no `.so` is checked in.
 /// The loaded object is `no_std`, `panic = "abort"` and linked `-nostartfiles`.
 pub(crate) fn sample() -> &'static [u8] {
     static BYTES: std::sync::OnceLock<std::vec::Vec<u8>> = std::sync::OnceLock::new();
@@ -19,7 +19,6 @@ pub(crate) fn sample() -> &'static [u8] {
         let output = std::process::Command::new(cargo)
             .args(["build", "--offline", "--release", "--target=x86_64-unknown-linux-gnu", "--manifest-path"])
             .arg(manifest)
-            .args(["-Zbuild-std=core,compiler_builtins", "-Zbuild-std-features=compiler-builtins-mem"])
             .args(["--target-dir"])
             .arg(target)
             // The link flag is the build shape; a `RUSTFLAGS` inherited from
@@ -27,8 +26,7 @@ pub(crate) fn sample() -> &'static [u8] {
             // this object a different one, so it is set here and not passed.
             .env_remove("CARGO_ENCODED_RUSTFLAGS")
             .env("RUSTC_BOOTSTRAP", "1")
-            .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "256")
-            .env("RUSTFLAGS", "-C link-arg=-nostartfiles")
+            .env("RUSTFLAGS", concat!("-C link-arg=-nostartfiles -C link-arg=-Wl,--exclude-libs=ALL -C link-arg=-T", env!("CARGO_MANIFEST_DIR"), "/policy.ld"))
             .output()
             .expect("cargo builds the sample policy");
         assert!(

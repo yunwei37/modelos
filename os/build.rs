@@ -39,32 +39,27 @@ fn main() {
     default_policy(&root.join("os"));
 }
 
-/// Build the policy object every Instance loads (`os/policy-default`) the way
-/// any policy is built, for `policy::loaded` to include. Its
-/// own `core` and `compiler_builtins` (with the `mem` routines) are built in,
-/// so the object imports no symbol and the loader has nothing to resolve.
+/// Build the standalone policy every Instance loads for `policy::loaded` to include.
+/// It links memory builtins directly and reuses the toolchain's prebuilt `core`.
 fn default_policy(os: &std::path::Path) {
-    for path in ["policy-default/src", "policy-default/Cargo.toml", "policy-abi/src"] {
+    for path in ["policy-default/src", "policy-default/Cargo.toml", "policy.ld", "policy-abi/src"] {
         println!("cargo:rerun-if-changed={}", os.join(path).display());
     }
-    // Feature/test variants share the host object, its core and Cargo's build lock.
+    // Feature/test variants share the host object and Cargo's build lock.
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let target = out.ancestors().nth(3).unwrap().join("policy-default");
     println!("cargo:rustc-env=MODELOS_DEFAULT_POLICY={}/x86_64-unknown-linux-gnu/release/libmodelos_policy_default.so", target.display());
     let output = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["build", "--release", "--target", "x86_64-unknown-linux-gnu"])
-        .args(["-Zbuild-std=core,compiler_builtins", "-Zbuild-std-features=compiler-builtins-mem"])
         .arg("--manifest-path")
         .arg(os.join("policy-default/Cargo.toml"))
         .arg("--target-dir")
         .arg(&target)
-        // A kernel build's flags (a different code model, no redzone) would
-        // make this object a different one, so the policy's own are set here.
+        // A policy uses its own host flags and aborts on panic. Discard the prebuilt
+        // core's unwind metadata instead of importing an unwinder into the object.
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
-        .env_remove("CARGO_TARGET_DIR")
         .env("RUSTC_BOOTSTRAP", "1")
-        .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "256")
-        .env("RUSTFLAGS", "-C link-arg=-nostartfiles")
+        .env("RUSTFLAGS", format!("-C link-arg=-nostartfiles -C link-arg=-Wl,--exclude-libs=ALL -C link-arg=-T{}/policy.ld", os.display()))
         .output()
         .expect("cargo builds the default policy");
     assert!(

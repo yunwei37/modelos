@@ -10,6 +10,7 @@ path = "src/lib.rs"
 
 [dependencies]
 modelos-policy-abi = { path = "../policy-abi" }
+compiler_builtins = { version = "=0.1.160", default-features = false, features = ["mem"] }
 
 # The shape a run-time policy is built in (docs/todo.md 4a): a
 # `panic = "abort"` release object, linked with `-nostartfiles` so its

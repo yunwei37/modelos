@@ -11,6 +11,8 @@
 
 #![no_std]
 
+extern crate compiler_builtins;
+
 use modelos_policy_abi::{
     Context, Join, HOOK_DRAFT, HOOK_JOIN, HOOK_PLACEMENT, HOOK_PLAN, HOOK_ROUTE, HOOK_TIER, OK,
 };

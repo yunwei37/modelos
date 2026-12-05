@@ -22,6 +22,8 @@
 
 #![no_std]
 
+extern crate compiler_builtins;
+
 pub mod adapt;
 pub mod draft;
 pub mod join;
