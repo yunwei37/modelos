@@ -909,5 +909,303 @@
     "evidence": "/workspaces/.agent-state/coordinator/pod-agents/t-0520-vfio-perf-rq1-8model-slo-above-90/evidence",
     "device": "Only the next already scheduled frozen RQ1 rotation; no new GPU time or guest requested."
   },
-  "preserved": "Frozen benchmark settings, request corpus, original numbers/logs, design, paper and hardware mechanisms. No GPU, guest or new device window started."
+  "preserved": "Frozen benchmark settings, request corpus, original numbers/logs, design, paper and hardware mechanisms. No GPU, guest or new device window started.",
+  "integrated_validation": {
+    "source_commit": "d46a68267f974c5ab1e929a010c0a272aade27bb",
+    "upstream_changes": [
+      "e750e1c0f: Rebuild Program sources when activation mappings change",
+      "5c3c8ef4f: Recover committed benchmark history after local read failures"
+    ],
+    "task_files": "All four task files are identical to the initially validated version fa08c6cb2; the integrated checks additionally cover image::activation::resources.",
+    "checks": [
+      {
+        "name": "compile-os-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 57.005
+      },
+      {
+        "name": "compile-models-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 156.39
+      },
+      {
+        "name": "focused-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--",
+          "engine::",
+          "server::stage",
+          "image::activation::resources::",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 111.168
+      },
+      {
+        "name": "compile-os-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 78.646
+      },
+      {
+        "name": "compile-models-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 102.504
+      },
+      {
+        "name": "focused-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "--",
+          "engine::",
+          "server::stage",
+          "image::activation::resources::",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 30.441
+      },
+      {
+        "name": "arch",
+        "args": [
+          "build",
+          "--release",
+          "--manifest-path",
+          "tools/arch/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 51.271
+      },
+      {
+        "name": "role",
+        "args": [
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 47.577
+      }
+    ],
+    "test_comparison": {
+      "plain": {
+        "passed": 232,
+        "shared_with_baseline": 204,
+        "changed_shared_results": {},
+        "failures": []
+      },
+      "kernel": {
+        "passed": 232,
+        "shared_with_baseline": 204,
+        "changed_shared_results": {},
+        "failures": []
+      }
+    },
+    "production_before": 68920,
+    "production_after": 68915,
+    "production_delta": -5,
+    "test_delta": -2,
+    "line_counter": "coordinator/prod-lines.py with explicit commit names, since its HEAD resolves in the shared checkout",
+    "evidence": "/workspaces/.agent-state/coordinator/pod-agents/t-0520-vfio-perf-rq1-8model-slo-above-90/evidence/integrated"
+  },
+  "final_validation": {
+    "code_commit": "2d0a914bce9e06a2333ba17a94430c811c075bc7",
+    "upstream_parent": "51d42779a196034caa8d8d1464882d4e524b7b7c",
+    "upstream_activation_change": "2d7432a58: inline existing engine/Image helpers; all caller changes preserved.",
+    "source_equivalence": {
+      "service_creation_matches_initially_validated_version": true,
+      "unchanged_task_files": {
+        "os/engine/image_activation/owner/mod.rs": true,
+        "os/engine/README.md": true
+      },
+      "upstream_changes": "The new consume implementation inlines its existing bind helper. The wake admission function and task tests are unchanged."
+    },
+    "checks": [
+      {
+        "name": "compile-os-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 43.328
+      },
+      {
+        "name": "compile-models-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 44.457
+      },
+      {
+        "name": "focused-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--",
+          "engine::",
+          "server::stage",
+          "image::activation::resources::",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 48.391
+      },
+      {
+        "name": "compile-os-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 62.642
+      },
+      {
+        "name": "compile-models-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 322.55
+      },
+      {
+        "name": "focused-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "--",
+          "engine::",
+          "server::stage",
+          "image::activation::resources::",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 335.964
+      },
+      {
+        "name": "arch",
+        "args": [
+          "build",
+          "--release",
+          "--manifest-path",
+          "tools/arch/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 368.705
+      },
+      {
+        "name": "role",
+        "args": [
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 138.612
+      }
+    ],
+    "test_comparison": {
+      "plain": {
+        "passed": 232,
+        "shared_with_baseline": 204,
+        "changed_shared_results": {},
+        "failures": []
+      },
+      "kernel": {
+        "passed": 232,
+        "shared_with_baseline": 204,
+        "changed_shared_results": {},
+        "failures": []
+      }
+    },
+    "production_and_test_count": [
+      "51d42779a 12-05 05:46 total 111122 test-files 25260 cfg(test) 16959 production 68903",
+      "2d0a914bc 12-05 05:57 total 111115 test-files 25260 cfg(test) 16957 production 68898"
+    ],
+    "production_delta": -5,
+    "test_delta": -2,
+    "queue_boundary": "Elapsed host-check times include shared Cargo-slot queueing. The final model-kernel, kernel tests and arch checks waited behind model tests whose fixture subprocesses requested nested arch builds; no other task was stopped and no queue/guard was changed.",
+    "device": "90-percent model SLO attainment has no post-change device number; physical RAM capacity waits and cold-wake cost remain for the next existing frozen rotation.",
+    "evidence": "/workspaces/.agent-state/coordinator/pod-agents/t-0520-vfio-perf-rq1-8model-slo-above-90/evidence/final"
+  }
 }
