@@ -594,8 +594,7 @@ pub(super) fn stages(schema: &Schema<'_>, source: &Source<'_>, frames: &mut Vec<
     out
 }
 
-/// Variable-length verification visits these data stages for each Request and
-/// temporal row. The Rust caller supplies row identities, never launch arguments.
+/// Verification visits fixed physical rows; the row table supplies state slots.
 pub(super) fn verification(schema: &Schema<'_>, source: &Source<'_>, entry: &dyn Fn(&str) -> i64) -> Vec<Stage> {
     let conv = source.table.unique(Op::Convolution).unwrap();
     let [kh, vh, _, _, _] = schema.linear_geometry();
@@ -620,7 +619,7 @@ pub(super) fn verification(schema: &Schema<'_>, source: &Source<'_>, entry: &dyn
                 for (view,width) in views.iter_mut().zip(widths) {
                     let bytes = s.prog.mulk(width,2); let offset = s.prog.mul(token,bytes); *view = s.prog.add(*view,offset);
                 }
-                let indices = s.input("indices"); let request = s.input("request"); let offset = s.prog.mulk(request,4); let indices = s.prog.add(indices,offset);
+                let indices = s.input("indices"); let offset = s.prog.mulk(token,4); let indices = s.prog.add(indices,offset);
                 let weight = s.input("conv_weight");
                 let tile = s.prog.k(conv.constants()[0].into()); let grid_y = s.prog.divc(channels,tile); let threads = s.prog.k(conv.launch_witness().1[0].into()); let one = s.prog.k(1); let zero = s.prog.k(0);
                 let args = [one,grid_y,one,threads,one,one,zero];

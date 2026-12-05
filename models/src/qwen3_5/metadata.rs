@@ -57,6 +57,7 @@ impl Layout {
     pub fn for_model(schema: &Schema<'_>, tokens: u32) -> Result<Self> {
         let f = schema.facts();
         let rows = f.rows.min(schema.recipe.rows(b"gdn_prompt").max().ok_or(Error::Missing)?);
+        let state_rows = f.batch.max(schema.recipe.rows(b"sample").max().ok_or(Error::Missing)?);
         let state = state::Layout::for_tokens(schema, tokens);
         let chunk = schema.program.fact(0);
         let conv_tokens = schema.program.fact(1);
@@ -95,7 +96,7 @@ impl Layout {
             (Field::DraftIds, rows as u64, 4),
             (Field::Store, rows as u64, 8),
             (Field::Positions, rows as u64 * 3, 8),
-            (Field::Gdn, f.batch as u64, 4),
+            (Field::Gdn, state_rows as u64, 4),
             (Field::Initial, f.batch as u64, 4),
             (Field::Expert, 1, 4),
             (Field::QueryIndptr, f.batch as u64 + 1, 4),
@@ -317,13 +318,14 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                     out[at..at + 8].copy_from_slice(&u64::from(value).to_le_bytes());
                 }
                 put(out, span(Field::DraftIds), row, token);
+                if verifying { put(out, span(Field::Gdn), row, requests[i].slot); }
                 for axis in 0..3 {
                     let at = span(Field::Positions).offset as usize + (axis * rows + row) * 8;
                     out[at..at + 8].copy_from_slice(&u64::from(position).to_le_bytes());
                 }
                 row += 1;
             }
-            put(out, span(Field::Gdn), i, w.handle.slot + u32::from(l.state.has_mtp()));
+            if !verifying { put(out, span(Field::Gdn), i, requests[i].slot); }
             if w.position == 0 && !drafting {
                 put(
                     out,

@@ -259,7 +259,7 @@ fn verification_keeps_each_convolution_prefix_by_lease_and_restores_before_overw
     let ba = alloc(rows * 2 * vh * 2);
     let state = alloc(f.state_slots as u64 * cell);
     let weight = alloc(channels * f.conv_width as u64 * 2);
-    let indices = alloc(2 * 4);
+    let indices = alloc(rows * 4);
     let qkv = alloc(rows * channels * 2);
     let z = alloc(rows * value * 2);
     let b = alloc(rows * vh * 2);
@@ -319,7 +319,7 @@ fn verification_keeps_each_convolution_prefix_by_lease_and_restores_before_overw
     }
     let pointer = |p: &[u8], offset| u64::from_le_bytes(p[offset..offset + 8].try_into().unwrap());
     let mut row = 0;
-    for (request, q) in requests.iter().enumerate() {
+    for q in &requests {
         for column in 0..q.tokens {
             match &events[2 + row * 2] {
                 Event::Kernel(program, grid, p) => {
@@ -331,7 +331,7 @@ fn verification_keeps_each_convolution_prefix_by_lease_and_restores_before_overw
                         pointer(p, 32),
                         packed.address() + row as u64 * (channels + value) * 2
                     );
-                    assert_eq!(pointer(p, 64), indices.address() + request as u64 * 4);
+                    assert_eq!(pointer(p, 64), indices.address() + row as u64 * 4);
                     assert_eq!(pointer(p, 0), qkv.address() + row as u64 * channels * 2);
                 }
                 _ => panic!("convolution must precede its history snapshot"),

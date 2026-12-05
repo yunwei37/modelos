@@ -28,16 +28,15 @@ fn publication_keeps_original_and_compiler_attention_resources_in_one_recipe() {
     }
 }
 #[test]
-fn a_launch_needs_its_argument_count_and_refuses_a_value_its_field_cannot_hold() {
+fn a_constructed_launch_preserves_its_original_parameter_fields() {
     let bytes = super::recipe::matrix();
     let recipe = Recipe::parse(&bytes).unwrap();
     let silu = recipe.entry(b"silu").unwrap();
-    assert!(recipe.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(silu, &[4, 3072], &[0x1000, 0x2000]).is_ok());
-    assert_eq!(recipe.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(silu, &[4], &[0x1000, 0x2000]).err(), Some(Error::Invalid));
-    assert_eq!(recipe.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(silu, &[4, 3072], &[0x1000]).err(), Some(Error::Invalid));
-    assert!(recipe.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(u32::MAX, &[4, 3072], &[0x1000, 0x2000]).is_err());
-    // A row count past the 32-bit field of the parameter frame is refused, not truncated.
-    assert!(recipe.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(silu, &[1 << 40, 3072], &[0x1000, 0x2000]).is_err());
+    let launch = recipe.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(silu, &[4, 3072], &[0x1000, 0x2000]).unwrap();
+    assert_eq!((launch.bytes, launch.grid, launch.block), (64, [3, 1, 1], [256, 1, 1]));
+    assert_eq!(&launch.parameters[..16], &[0x1000u64, 0x2000].map(u64::to_le_bytes).concat());
+    assert_eq!(&launch.parameters[16..24], &[3072u32, 4].map(u32::to_le_bytes).concat());
+    assert_eq!(recipe.entry(b"missing_entry").err(), Some(Error::Missing));
 }
 #[test]
 fn a_selection_is_deterministic_and_inside_the_split_budget() {

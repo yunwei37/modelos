@@ -34,7 +34,7 @@ pub struct Mtp {
     pub epsilon_bits: u32,
 }
 /// Original SG convolution plus original fused MTP GDN recurrence. The SG
-/// convolution runs serially for each Request's candidate tokens; each compact
+/// convolution runs serially in physical row order; each compact
 /// history is saved by an ordered copy. This retains the original SG layout
 /// rather than allocating the vLLM convolution's large fixed slot strides.
 /// The owner retains pointers and COPY operands through the enclosing Program fence.
@@ -46,14 +46,14 @@ pub fn verify(
     mut sink: impl FnMut(Step<'_>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>) -> Result<()>,
 ) -> Result<()> {
     let mut port = 0;
-    let mut run = |name: &[u8], request: usize, token: u32| {
+    let mut run = |name: &[u8], token: u32| {
         let copy = copies.get(port);
         let input = |name: &[u8]| -> Result<i64> {
             if let Some((_,v,_)) = pointers.iter().find(|(n,_,_)| *n == name) { return Ok(v.address() as i64); }
             Ok(match name {
                 b"copy.source" => copy.unwrap().source as i64, b"copy.destination" => copy.unwrap().destination as i64,
                 b"copy.bytes" => copy.unwrap().bytes.into(),
-                b"token" => token.into(), b"request" => request as i64, b"requests" => requests.len() as i64,
+                b"token" => token.into(), b"requests" => requests.len() as i64,
                 _ => return Err(modelos_core::gpu::Error::Invalid),
             })
         };
@@ -63,15 +63,11 @@ pub fn verify(
         })
     };
     // Restore every prior selection before replacing any history bank.
-    for (i, _) in requests.iter().enumerate().filter(|(_, q)| q.previous != 0) {
-        run(b"gdn_verify_begin", i, 0)?;
+    for _ in requests.iter().filter(|q| q.previous != 0) {
+        run(b"gdn_verify_begin", 0)?;
     }
-    let mut token = 0;
-    for (i, q) in requests.iter().enumerate() {
-        for column in 0..q.tokens {
-            run(b"gdn_verify_row", i, token + column)?;
-        }
-        token += q.tokens;
+    for token in 0..requests.iter().map(|q| q.tokens).sum() {
+        run(b"gdn_verify_row", token)?;
     }
-    run(b"gdn_verify_finish",0,0)
+    run(b"gdn_verify_finish",0)
 }

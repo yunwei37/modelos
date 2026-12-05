@@ -59,16 +59,17 @@ jobs:
               if any(existing.get(name) != data.hex() for name, data in values.items()):
                   with build_locks(paths['build'], exclusive=True):
                       publish(image, image, values)
-          manifest = paths['cache'] / 'flash-live8-captured/flash-parts.json'
-          with build_locks(paths['build']):
-              parts = json.loads(manifest.read_text())
-              footer = directory_footer(parts['path'])
-              with open(parts['path'], 'rb') as stream:
-                  stream.seek(parts['parts']['8']['offset'] + int.from_bytes(footer[:8], 'little'))
-                  changed = stream.read() != footer[8:]
-          if changed:
-              with build_locks(paths['build'], exclusive=True):
-                  refresh(json.loads(manifest.read_text()), manifest)
+          for manifest in (paths['cache'] / 'flash-live8-captured/flash-parts.json',
+                           paths['model_disks'] / 'flash-live8/flash-parts.json'):
+              with build_locks(paths['build']):
+                  parts = json.loads(manifest.read_text())
+                  footer = directory_footer(parts['path'])
+                  with open(parts['path'], 'rb') as stream:
+                      stream.seek(parts['parts']['8']['offset'] + int.from_bytes(footer[:8], 'little'))
+                      changed = stream.read() != footer[8:]
+              if changed:
+                  with build_locks(paths['build'], exclusive=True):
+                      refresh(json.loads(manifest.read_text()), manifest)
           PYTHON
       - name: Run unit tests with retained inputs
         run: |

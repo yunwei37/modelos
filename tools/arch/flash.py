@@ -964,13 +964,25 @@ def catalogue(graphs, origin):
 
 
 def directory_footer(parts):
-    """Current graph/State suffix over the original unchanged tensor/program payload.
+    """Current declarations over the original unchanged tensor/program payload.
 
     Return its retained prefix length followed by the original producer's
     suffix. Publication and host fixtures consume this same declaration.
     """
     from kernels.capture.image.flash_descriptor import ROOT, LOCATOR, CONTEXT_FIELDS, encode
     from tools.arch.flash import catalogue, from_weights
+    from pathlib import Path
+    import json
+    from models.flash.tier import encode as encode_experts
+    from kernels.capture.image.metadata import source_arguments
+    build = json.loads(Path(parts).with_name('rebuild.json').read_text())
+    data = build['data']
+    manifest = json.loads(Path(data['manifest']).read_text()) if data.get('manifest') else {}
+    native = bool(data['live_roles'].get('declaration'))
+    arguments = data['live_roles']['arguments'] if native else source_arguments(manifest['source_run'])
+    objects = json.loads(Path(data['source_catalog']).with_name('catalog.json').read_text())['objects']
+    experts = encode_experts(manifest, data['prefill']['weights']['geometry'], objects,
+                             arguments=arguments, native=native)
     with open(parts, 'rb') as stream:
         header = stream.read(512)
         if header.startswith(b'MOSFLC01'):
@@ -1027,7 +1039,7 @@ def directory_footer(parts):
             name=directory[root[7]:].split(b'\0',1)[0].decode(),programs=None,
             data=source(root[13]),controls=source(root[14]),graphs=dict(context=context,templates=[]),
             text=part(root[17]),prompt=part(root[18]),catalog=part(root[19]),
-            live=directory[root[20]:root[21]],experts=directory[root[21]:root[7]],
+            live=directory[root[20]:root[21]],experts=experts,
             architecture_weights=weights,architecture_mmq=mmq,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
         return struct.pack('<Q',origin)+footer
     insertion = root[22] or root[20]
@@ -1039,6 +1051,8 @@ def directory_footer(parts):
     for key in (7, 20, 21):
         if root[key]:
             root[key] += delta
+    directory = directory[:root[21]] + experts + directory[root[7]:]
+    root[7] = root[21] + len(experts)
     root[22] = insertion
     ROOT.pack_into(directory, 0, *root)
     total = (origin + len(directory) + LOCATOR.size + 511) & ~511

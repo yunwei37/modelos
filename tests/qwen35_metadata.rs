@@ -752,6 +752,7 @@ fn verification_packs_candidate_rows_and_keeps_state_columns_with_the_lease() {
     };
     for (row, &token) in candidates.iter().enumerate() {
         assert_eq!(read64(bound.inputs.ids, row), u64::from(token));
+        assert_eq!(read32(bound.inputs.gdn_indices, row), if row < 3 { 3 } else { 1 });
         assert_eq!(
             read64(bound.inputs.store_indices, row),
             u64::from(reservations[usize::from(row >= 3)].slot((4 + if row >= 3 { row - 3 } else { row }) as u32))

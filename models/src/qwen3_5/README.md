@@ -14,8 +14,8 @@ graph-resolved buffer, weight and table operands to `Recipe::stage`; named
 inputs carry only scalar round facts. The Image producer resolves weight names
 to tensor ordinals, and `Places` binds those ordinals directly through the
 retained Mapping. Variable-length GDN
-verification visits the same data stages for every Request and candidate,
-restoring all prior selections before replacing histories. Original parameter
+verification visits fixed physical rows, with each token's state slot in the
+existing GDN index table, restoring prior selections before replacing histories. Original parameter
 banks are compared through the public `Recipe::launch_frame` evaluator. The GDN
 fixture retains only consumed ABI values, without a production metadata type.
 Verification saves each convolution column, then runs the fused recurrence;

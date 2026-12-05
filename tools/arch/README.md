@@ -37,6 +37,9 @@ Image write leases; Flash refresh reuses it without another build inside those
 leases. The unit entry prepares and exports `MODELOS_ARCH_COMPILER` before
 starting Cargo tests, so their fixture subprocesses reuse its retained executable
 without requesting another build slot. Direct Cargo tests can use the same variable.
+Flash refresh regenerates Expert declarations from each Image's retained producer
+receipt alongside graph and State records. Native inputs retain unfilled disk
+placements; captured inputs retain their recorded residency.
 The Image builder writes the records into its directory:
 prompt at index 0, the two hidden-normalization E-9 forms (prefix/full) at 1–4,
 native prelude at 5, head writing the shared target IDs at 6, then two connected

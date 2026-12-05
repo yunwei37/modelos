@@ -431,7 +431,7 @@ impl<'a> Binding<'a> {
             let ranges = [readback, rounds.workspace, rounds.state, rounds.metadata.destination, rounds.metadata.zeros]
                 .into_iter().chain(batch.iter().copied().map(indices)).chain(rounds.model.binding.parts().iter().map(|p|
                     MappedRange::over(p.mapping, p.more, 0, p.source.bytes)));
-            let base_ports = if mtp { ARGUMENTS * batch.len() + rows } else { 0 };
+            let base_ports = if mtp { ARGUMENTS * batch.len() } else { 0 };
             let arguments = core::slice::from_raw_parts_mut(
                 extra_cpu.add(layout.bytes + capacity * (core::mem::size_of::<CopyOperands>() + core::mem::size_of::<CopySlot>())).cast::<u64>(),
                 base_ports + ranges.clone().count(),
@@ -449,10 +449,6 @@ impl<'a> Binding<'a> {
                     geometry.mtp_hidden(rounds.state, w.handle.slot, 0).address(),
                     readback.address() + row as u64 * 8, u64::from(w.count), 0, 0,
                 ]);
-                if round.verify {
-                    arguments[ARGUMENTS*batch.len()+row..ARGUMENTS*batch.len()+row+w.count as usize]
-                        .fill(target.inputs.gdn_indices.address() + i as u64 * 4);
-                }
                 row += w.count as usize;
             }
             let prompt_shape = match &target.round {
@@ -566,9 +562,6 @@ impl<'a> Binding<'a> {
                         (&|_| (0, 0), &ports.map(argument)), &mut |step, pointers| record(sequence, step, pointers, patches, None).map(|_| ()))
                 };
                 let append = |sequence: &mut gpu::program::Sequence<'_>, wave: &Wave<'_, '_>, sample, start: usize, mut bound: qwen3_5::forward::CopyPorts<'_>, copies: &mut [MaybeUninit<CopySlot>], tail: Option<(MappedRange<'_>, usize)>, indices_port: usize| -> gpu::Result<()> {
-                    let mut convolution = 0;
-                    let requests = wave.inputs.requests;
-                    let histories: usize = requests.iter().map(|q| q.tokens as usize).sum();
                     let layout = &wave.scratch.layout;
                     let graph = rounds.model.architecture().with_facts(layout.facts());
                     let mask = if matches!(wave.round, qwen3_5::forward::Round::Draft { .. }) {
@@ -595,13 +588,7 @@ impl<'a> Binding<'a> {
                                 })
                             }).collect();
                             wave.lower(op, layer, operands, &bindings, &mut bound, &mut |command, pointers, port| {
-                                let patches = if wave.inputs.verification.is_some()
-                                    && matches!(&command, gpu::program::Step::Kernel { role, .. } if role.get(4..8) == Some((qwen3_5::Op::Convolution as u32).to_le_bytes().as_slice())) {
-                                    let patch = (64, ARGUMENTS*requests.len() + convolution % histories);
-                                    convolution += 1;
-                                    Some(patch)
-                                } else { None };
-                                if let (Some(port), Some(copy)) = (port, record(sequence, command, pointers, patches.as_slice(), port.map(|port| start + port))?) {
+                                if let (Some(port), Some(copy)) = (port, record(sequence, command, pointers, &[], port.map(|port| start + port))?) {
                                     copies[start+port].write(copy);
                                 }
                                 Ok(())
