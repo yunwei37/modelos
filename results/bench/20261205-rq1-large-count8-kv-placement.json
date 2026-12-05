@@ -1,0 +1,187 @@
+{
+  "source_commit": "51d42779a",
+  "receipt_commit": "5a39f7361",
+  "run_id": 47486617386,
+  "requests": 40,
+  "complete": 7,
+  "errors": {
+    "TimeoutError('timed out')": 33
+  },
+  "moves": 230,
+  "unique_move_objects": 63,
+  "objects_moved_repeatedly": 47,
+  "move_bytes": 1834725376,
+  "zero_heat_promotions": 91,
+  "zero_heat_promotion_bytes": 723107840,
+  "by_instance": {
+    "2": {
+      "moves": 16,
+      "zero_heat_promotions": 7
+    },
+    "6": {
+      "moves": 10,
+      "zero_heat_promotions": 5
+    },
+    "7": {
+      "moves": 204,
+      "zero_heat_promotions": 79
+    }
+  },
+  "observed_boundaries": "Heat is the block heat logged at move completion. Guest log contains 230 moves; this count does not measure time saved by changing policy.",
+  "fix": {
+    "file": "os/policy-default/src/lib.rs",
+    "behavior": "A RAM KV block needs observed heat before promotion. Existing VRAM blocks can remain within the published budget; cold VRAM still yields when room is exhausted.",
+    "mechanism": "Existing loaded placement table, COPY Move and original fences are unchanged.",
+    "scope": "No model identity, new abstraction, timer, threshold, or GPU execution was added."
+  },
+  "cause": {
+    "path": [
+      "Retained::block_placement",
+      "Resources::block_placement",
+      "mos_policy HOOK_PLACEMENT",
+      "Copies::place_blocks",
+      "BlockMove"
+    ],
+    "behavior": "The default policy filled every spare byte with RAM blocks even at zero heat. Recomputed cross-model shares could therefore reverse a previous cold demotion. Every selected block holds Instance admission/submission while COPY and MMU fences drain.",
+    "separate_wake_fix": "origin/main aee63b7ef keeps memory-blocked wake placements pending; it is integrated before delivery.",
+    "limits": "The recorded KV migrations are one identified contributor. The existing device rotation must measure completion and latency after the changes; no speedup or completion improvement is inferred from these host checks."
+  },
+  "regression": {
+    "file": "os/engine/policy/loaded_tests.rs",
+    "existing_test": "loaded_placement_controls_block_targets_and_refusals_publish_no_moves",
+    "cases": [
+      "hot RAM promotion",
+      "hot VRAM priority at equal heat",
+      "cold VRAM retention with sufficient budget",
+      "cold VRAM demotion under pressure",
+      "cold RAM remains in RAM after budget expansion",
+      "attached policy replacement",
+      "refused or malformed policy publishes no moves"
+    ],
+    "original_policy_with_extended_test_exitcode": 101,
+    "baseline_focused_plain_passed": 108,
+    "baseline_focused_kernel_passed": 108,
+    "changed_focused_plain_passed": 108,
+    "changed_focused_kernel_passed": 108,
+    "test_line_delta": -2,
+    "production_rust_line_delta": 0
+  },
+  "validation_base": "5a39f7361",
+  "validation": [
+    {
+      "name": "baseline-kernel",
+      "exitcode": 0,
+      "seconds": 13.939
+    },
+    {
+      "name": "compile-os-plain",
+      "exitcode": 0,
+      "seconds": 14.295
+    },
+    {
+      "name": "compile-models-plain",
+      "exitcode": 0,
+      "seconds": 25.169
+    },
+    {
+      "name": "compile-os-kernel",
+      "exitcode": 0,
+      "seconds": 14.207
+    },
+    {
+      "name": "compile-models-kernel",
+      "exitcode": 0,
+      "seconds": 23.789
+    },
+    {
+      "name": "focused-kernel",
+      "exitcode": 0,
+      "seconds": 0.083
+    },
+    {
+      "name": "role",
+      "exitcode": 0,
+      "seconds": 32.929
+    }
+  ],
+  "device_confirmation": "Requested through the existing frozen RQ1-large rotation; no additional GPU time was started.",
+  "production_lines_before": 68845,
+  "production_lines_after": 68845,
+  "remaining": "The original 33 timed-out requests and end-to-end TPOT need the existing frozen device rotation. Per-Step engine timing counters in this receipt profile.json are null, so the remaining long-prefill and large-model wake cost cannot be apportioned from these records.",
+  "initial_integrated_base": "4d0aee68a927e6a624f581fb64472a459a1def66",
+  "initial_integrated_validation": [
+    {
+      "name": "compile-os-plain",
+      "exitcode": 0,
+      "seconds": 14.975
+    },
+    {
+      "name": "compile-models-plain",
+      "exitcode": 0,
+      "seconds": 24.401
+    },
+    {
+      "name": "focused-plain",
+      "exitcode": 0,
+      "seconds": 0.116
+    },
+    {
+      "name": "compile-os-kernel",
+      "exitcode": 0,
+      "seconds": 14.865
+    },
+    {
+      "name": "compile-models-kernel",
+      "exitcode": 0,
+      "seconds": 23.298
+    },
+    {
+      "name": "focused-kernel",
+      "exitcode": 0,
+      "seconds": 0.083
+    },
+    {
+      "name": "role",
+      "exitcode": 0,
+      "seconds": 15.241
+    }
+  ],
+  "integrated_base": "7289afeb7e2283356d9b3388e04156ea5afc15d0",
+  "integrated_validation": [
+    {
+      "name": "compile-os-plain",
+      "exitcode": 0,
+      "seconds": 16.431
+    },
+    {
+      "name": "compile-models-plain",
+      "exitcode": 0,
+      "seconds": 25.258
+    },
+    {
+      "name": "focused-plain",
+      "exitcode": 0,
+      "seconds": 10.157
+    },
+    {
+      "name": "compile-os-kernel",
+      "exitcode": 0,
+      "seconds": 14.181
+    },
+    {
+      "name": "compile-models-kernel",
+      "exitcode": 0,
+      "seconds": 22.897
+    },
+    {
+      "name": "focused-kernel",
+      "exitcode": 0,
+      "seconds": 10.117
+    },
+    {
+      "name": "role",
+      "exitcode": 0,
+      "seconds": 14.808
+    }
+  ]
+}

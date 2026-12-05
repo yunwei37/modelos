@@ -130,22 +130,20 @@ fn the_models_counter_inputs_cross_the_abi_boundary() {
 #[test]
 fn loaded_placement_controls_block_targets_and_refusals_publish_no_moves() {
     let mut inputs = Inputs { block_room: 8192, ..Default::default() };
-    let rows = [0, 1, 2].map(|index| abi::Block { index, object_namespace: 42, object_slot: 10 + index, version: 3, bytes: 4096,
-        heat: if index == 0 { 0 } else { 100 }, tier: u32::from(index != 1), target: u32::from(index != 1) });
+    let rows = [0, 1, 2, 3].map(|index| abi::Block { index, object_namespace: 42, object_slot: 10 + index, version: 3, bytes: 4096,
+        heat: if index % 3 == 0 { 0 } else { 100 }, tier: u32::from(index % 2 == 0), target: u32::from(index % 2 == 0) });
     let mut policy = Policy::new(DEFAULT).unwrap();
     inputs.blocks = rows.into();
     policy.place(abi::Placement::NONE, Default::default(), 0, None, &mut inputs);
-    assert_eq!(inputs.blocks.iter().map(|r| (r.index, r.target)).collect::<std::vec::Vec<_>>(), [(2, 1), (1, 1), (0, 0)]);
+    assert_eq!(inputs.blocks.iter().map(|r| (r.index, r.target)).collect::<std::vec::Vec<_>>(), [(2, 1), (1, 1), (0, 0), (3, 0)]);
     assert!(inputs.blocks.iter().all(|r| r.object_namespace == 42 && r.object_slot == 10 + r.index && r.version == 3));
-    inputs.block_room = 4096;
-    inputs.blocks = rows.into();
-    policy.place(abi::Placement::NONE, Default::default(), 0, None, &mut inputs);
-    assert_eq!(inputs.blocks.iter().map(|r| (r.index, r.target)).collect::<std::vec::Vec<_>>(), [(2, 1), (1, 0), (0, 0)]);
-    for room in [0, u64::MAX] {
+    for room in [0, 4096, u64::MAX, 4096, u64::MAX] {
         inputs.block_room = room;
         inputs.blocks = rows.into();
         policy.place(abi::Placement::NONE, Default::default(), 0, None, &mut inputs);
-        assert!(inputs.blocks.iter().all(|r| r.target == u32::from(room != 0)));
+        assert!(inputs.blocks.iter().all(|r| r.target == u32::from(room != 0 &&
+            (r.index == 2 || room == u64::MAX && r.index != 3))),
+            "a larger budget keeps cold VRAM but never promotes unobserved RAM");
     }
     policy = Policy::new(sample()).unwrap();
     inputs.blocks = rows.into();
@@ -162,7 +160,7 @@ fn loaded_placement_controls_block_targets_and_refusals_publish_no_moves() {
     assert!(instance.policy_inputs.blocks.is_empty());
     extern "C" fn refused(c: *mut abi::Context) -> i32 { unsafe { (*(*c).blocks).target = 0; } abi::INVALID }
     extern "C" fn bad_target(c: *mut abi::Context) -> i32 { unsafe { (*(*c).blocks).target = 2; } abi::OK }
-    extern "C" fn bad_index(c: *mut abi::Context) -> i32 { unsafe { (*(*c).blocks).index = 3; } abi::OK }
+    extern "C" fn bad_index(c: *mut abi::Context) -> i32 { unsafe { (*(*c).blocks).index = 4; } abi::OK }
     for entry in [refused as abi::Entry, bad_target, bad_index] {
         policy.object.entry = entry;
         inputs.blocks = rows.into();

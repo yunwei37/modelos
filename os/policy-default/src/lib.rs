@@ -111,7 +111,7 @@ pub extern "C" fn mos_policy(context: *mut Context) -> i32 {
             blocks.sort_unstable_by_key(|row| (core::cmp::Reverse(row.heat), row.tier != 1, row.index));
             let mut room = context.block_room;
             for row in blocks.iter_mut() {
-                row.target = u32::from(row.bytes <= room);
+                row.target = u32::from(row.bytes <= room && (row.tier == 1 || row.heat != 0));
                 if row.target == 1 { room -= row.bytes; }
             }
         }
