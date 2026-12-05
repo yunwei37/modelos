@@ -59,6 +59,10 @@ pub struct Storage<'a> {
     states: Vec<State>,
 }
 
+impl Storage<'_> {
+    pub(crate) const EMPTY: Self = Self { nodes: Vec::new(), states: Vec::new() };
+}
+
 /// Nodes are copied as the owner discovers work; referenced operands/Move
 /// plans remain borrowed until fenced. Empty batches are allowed for
 /// activation Steps; empty graphs complete at once.
@@ -384,7 +388,7 @@ impl<'a> Gpu<'a> {
             task: None,
             training: None,
             training_result: None,
-            spare: Storage { nodes: Vec::new(), states: Vec::new() },
+            spare: Storage::EMPTY,
             program_demands: Vec::new(),
             program_limits: Vec::new(),
             program_planner: None,

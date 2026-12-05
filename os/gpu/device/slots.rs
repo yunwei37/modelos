@@ -7,7 +7,7 @@ use crate::{
     memory,
     model::program::StepTicket,
     resources::{Completion, Device, Op, Posted, SlotBatch, Status, Ticket, Work},
-    step::{Node, Step},
+    step::{Node, Step, Storage},
     Error, Result,
 };
 /// The one Op a SlotDevice accepted and has not completed.
@@ -151,9 +151,9 @@ impl SlotDevice<'_, '_> {
 /// One batch as its own Step, driven a pass at a time by the owner that holds
 /// the slots until the batch is fenced.
 #[derive(Default)]
-pub(crate) struct SlotStep(Option<(StepTicket<'static, ()>, Inflight)>);
+pub(crate) struct SlotStep(Option<(StepTicket<'static, ()>, Inflight)>, Storage<'static>);
 impl SlotStep {
-    pub(crate) const EMPTY: Self = Self(None);
+    pub(crate) const EMPTY: Self = Self(None, Storage::EMPTY);
     /// Map the batch. `Ok(true)` once every map is fenced; the Step is gone
     /// and the next call opens another. A refused map post is `Capacity` and
     /// a later call retries it.
@@ -171,17 +171,16 @@ impl SlotStep {
     /// An error leaves nothing open: the slots hold the state, and the next
     /// call opens its own batch.
     fn drive(&mut self, op: Op<'static>, space: &mut Space<'_>) -> Result<bool> {
-        let (step, inflight) = match &mut self.0 {
-            Some(open) => open,
-            none => {
-                let node = Node { device: 0, op, after: 0 };
-                none.insert((StepTicket::new(Step::new(1, &[node], &[])?, (), None), None))
-            }
-        };
+        let (step, inflight) = self.0.get_or_insert_with(|| {
+            let mut step = Step::open_in(1, &[], core::mem::take(&mut self.1));
+            step.append(Node { device: 0, op, after: 0 }).unwrap();
+            step.seal();
+            (StepTicket::new(step, (), None), None)
+        });
         let mut slots = SlotDevice { inflight, space };
         let done = unsafe { step.poll(&mut [&mut slots]) };
         if done.is_err() || step.step.status() == Status::Complete {
-            self.0 = None;
+            if let Ok(((), storage)) = self.0.take().unwrap().0.retire() { self.1 = storage; }
         }
         done.map(|()| self.0.is_none())
     }

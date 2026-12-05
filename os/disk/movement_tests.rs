@@ -200,9 +200,9 @@ fn flush_publishes_one_object_then_restores_at_different_ram_address() {
         let block = m.allocate(Kind::Tensor, Tier::Ram, 1536, 512).unwrap();
         assert_eq!(m.get(block).unwrap().location.address, 4096);
         q.0.borrow_mut().ram[1536..3072].fill(0);
-        let mut back = job(q.clone());
-        back.as_mut().begin(&mut m, id, &mut None, Tier::Ram, 512, None, 32).unwrap();
-        assert_eq!(drain(&mut back, &mut m, &q), MoveStatus::Committed);
+        j.as_mut().rearm();
+        j.as_mut().begin(&mut m, id, &mut None, Tier::Ram, 512, None, 32).unwrap();
+        assert_eq!(drain(&mut j, &mut m, &q), MoveStatus::Committed);
         let restored = m.get(id).unwrap();
         assert_eq!(restored.id, old.id);
         assert_eq!(restored.location.address, 5632);
@@ -288,13 +288,13 @@ fn the_handed_off_frame_pin_covers_flush_and_readback_into_a_different_ram_exten
         let block = m.allocate(Kind::Tensor, Tier::Ram, 1536, 512).unwrap();
         assert_eq!(m.get(block).unwrap().location.address, 4096);
         q.0.borrow_mut().ram[1536..3072].fill(0);
-        let mut back = job(q.clone());
+        j.as_mut().rearm();
         let mut disk_pin = Some(m.pin(id).unwrap());
-        back.as_mut()
+        j.as_mut()
             .begin(&mut m, id, &mut disk_pin, Tier::Ram, 512, None, 22)
             .unwrap();
         assert!(disk_pin.is_none());
-        assert_eq!(drain(&mut back, &mut m, &q), MoveStatus::Committed);
+        assert_eq!(drain(&mut j, &mut m, &q), MoveStatus::Committed);
         let restored = m.get(id).unwrap();
         assert_eq!(restored.id, original.id);
         assert_eq!(restored.location.address, 5632);

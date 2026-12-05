@@ -4,7 +4,7 @@ use super::{BlockQueue, DiskDevice};
 use crate::{
     memory::{self, Move, ObjectId, ObjectMemory, Range, Tier},
     model::program::StepTicket,
-    step::{Node, Op, Status, Step},
+    step::{Node, Op, Status, Step, Storage},
     Error, Result,
 };
 use core::{marker::PhantomPinned, pin::Pin};
@@ -23,6 +23,7 @@ pub enum MoveStatus {
 pub struct ObjectMove<Q> {
     device: DiskDevice<Q>,
     step: Option<StepTicket<'static, ()>>,
+    spare: Storage<'static>,
     plan: Option<Move>,
     status: MoveStatus,
     _pin: PhantomPinned,
@@ -35,6 +36,7 @@ impl<Q: BlockQueue> ObjectMove<Q> {
         Self {
             device,
             step: None,
+            spare: Storage::default(),
             plan: None,
             status: MoveStatus::Pending,
             _pin: PhantomPinned,
@@ -77,7 +79,6 @@ impl<Q: BlockQueue> ObjectMove<Q> {
         step_id: u64,
     ) -> Result<()> {
         let j = self.get_unchecked_mut();
-        let mut step = Step::open(step_id, &[]);
         let plan = match (source.take(), within) {
             (Some(lease), _) => memory
                 .begin_move_from_lease(lease, tier, alignment, within)
@@ -92,17 +93,14 @@ impl<Q: BlockQueue> ObjectMove<Q> {
         j.plan = Some(plan);
         // The reservation lives in this pinned metadata through the Step.
         let plan = &*(j.plan.as_ref().unwrap() as *const Move);
-        let queued = step.append(Node {
+        let mut step = Step::open_in(step_id, &[], core::mem::take(&mut j.spare));
+        step.append(Node {
             device: 0,
             op: Op::Move { plan },
             after: 0,
-        });
+        }).unwrap();
         step.seal();
         j.step = Some(StepTicket::new(step, (), None));
-        if queued.is_err() {
-            j.status = MoveStatus::DeviceFault;
-            return Err(Error::Engine);
-        }
         Ok(())
     }
     pub fn cancel(self: Pin<&mut Self>) {
@@ -133,16 +131,16 @@ impl<Q: BlockQueue> ObjectMove<Q> {
         if j.step.as_mut().unwrap().poll(&mut [&mut j.device]).is_err() {
             return Ok(j.fault());
         }
-        let status = match j.step.as_ref().unwrap().step.status() {
+        j.status = match j.step.as_ref().unwrap().step.status() {
             Status::Complete => MoveStatus::Committed,
             Status::Cancelled => MoveStatus::Cancelled,
             Status::Failed(error) => MoveStatus::Failed(error),
             _ => return Ok(MoveStatus::Pending),
         };
         // End every Step borrow BEFORE moving the plan or either allocation.
-        j.step = None;
+        j.spare = j.step.take().unwrap().retire().ok().unwrap().1;
         let plan = j.plan.take().unwrap();
-        let result = if status == MoveStatus::Committed {
+        let result = if j.status == MoveStatus::Committed {
             memory.commit_move(plan)
         } else {
             memory.abort_move(plan)
@@ -151,8 +149,7 @@ impl<Q: BlockQueue> ObjectMove<Q> {
             j.plan = Some(plan);
             return Ok(j.fault());
         }
-        j.status = status;
-        Ok(status)
+        Ok(j.status)
     }
 }
 
