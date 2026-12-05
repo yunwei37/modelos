@@ -12,7 +12,7 @@ from tools.arch.flash import launch_recipe
 from models.flash.weights import GEOMETRY
 g=dict.fromkeys((name for name,_ in GEOMETRY),1)
 g.update(n=2560,hc=4,lr=320,head_dim=256,eps=1)
-sys.stdout.buffer.write(launch_recipe(g,128,1))
+sys.stdout.buffer.write(launch_recipe(g,128,1,[(8,0,64,128,128,1,0,0,600,601)]))
 "#]).output().unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         output.stdout
@@ -78,6 +78,21 @@ fn grid_tiles_rows_and_columns_at_all_swizzle_boundaries() {
             assert_eq!((word(&l.parameters, 12), word(&l.parameters, 16), word(&l.parameters, 24)),
                 (((rows + 63) / 64) as u32, tiles as u32, log));
             assert_eq!(l.grid, [((rows + 63) / 64) as u32 * swizzle, (tiles as u32).div_ceil(swizzle), 1]);
+        }
+    }
+}
+
+#[test]
+fn original_fast_divisor_represents_exact_u32_division() {
+    let recipe = recipe();
+    let (entry, _) = recipe.select(b"mmq", &[8, 128, 1], 170).unwrap();
+    for d in [1, 2, 3, 7, 16, 127, 640, 2560, 65537, 0x80000001, u32::MAX] {
+        let launch = recipe.launch_frame::<256>(entry, &[1, 128, i64::from(d), 1, 1, 170], &[0; 7]).unwrap();
+        let [mp, l, stored] = core::array::from_fn(|i| word(launch.bytes(), 56 + 4*i));
+        assert_eq!(stored, d);
+        for n in [0, 1, 17, 65535, 0x7fffffff, 0xfffffffe, u32::MAX] {
+            let hi = (u64::from(n) * u64::from(mp)) >> 32;
+            assert_eq!(((u64::from(n) + hi) >> l) as u32, n / d, "n={n} d={d}");
         }
     }
 }

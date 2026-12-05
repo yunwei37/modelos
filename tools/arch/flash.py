@@ -457,17 +457,17 @@ def program(g, window):
 
 
 
-def launch_recipe(g, chunk, scale):
+def launch_recipe(g, chunk, scale, mmq):
     """Original Flash parameter frames and launch geometry as Image data."""
     n, hc = g['n'], g['hc']
     d = n * hc
-    frames, entries, launches = [], [], []
+    frames, entries, launches, selectors = [], [], [], []
 
     def text(data):
         return [len(data), *struct.unpack('<%dI' % ((len(data) + 3) // 4),
                                         data + bytes(-len(data) % 4))]
 
-    def frame(role, size, fields, pointers, grid, block=256, seed=b'', shared=0, state=0, args=('rows',), name=None):
+    def frame(role, size, fields, pointers, grid, block=256, seed=b'', shared=0, state=0, args=('rows',), name=None, workspace=None):
         constants, ops = [], []
         def collect(value):
             if isinstance(value, tuple):
@@ -475,23 +475,28 @@ def launch_recipe(g, chunk, scale):
                     collect(child)
             elif value not in args and value not in constants:
                 constants.append(value)
-        for value in [*(v for _, _, v in fields), *grid, *(block if isinstance(block, list) else [block]), shared, 1, 0]:
+        for value in [*(v for _, _, v in fields), *grid, *(block if isinstance(block, list) else [block]), shared, 1, 0, *([] if workspace is None else [workspace])]:
             collect(value)
+        registers = {}
         def reg(value):
             if value in args:
                 return args.index(value)
             if not isinstance(value, tuple):
                 return len(args) + constants.index(value)
+            if value in registers: return registers[value]
             a, b = reg(value[1]), reg(value[2])
+            c = reg(value[3]) if len(value) == 4 else a
             result = len(args) + len(constants) + len(ops)
-            ops.append([{'add': 0, 'sub': 1, 'mul': 2, 'ceil': 3, 'min': 6, 'shl': 10, 'le': 13}[value[0]], result, a, b, a])
+            ops.append([{'add': 0, 'sub': 1, 'mul': 2, 'ceil': 3, 'div': 4, 'rem': 5, 'min': 6, 'bits': 9, 'shl': 10, 'le': 13, 'sel': 15}[value[0]], result, a, b, c])
+            registers[value] = result
             return result
         fields = [(at, width, reg(v)) for at, width, v in fields]
         grids = [reg(v) for v in grid]
         blocks = [reg(v) for v in (block if isinstance(block, list) else [block, 1, 1])]
         shared_reg = reg(shared)
+        workspace_reg = 0xffffffff if workspace is None else reg(workspace)
         w = [0, size, len(args), 0, len(constants), len(ops), len(fields), len(pointers), 0,
-             *grids, *blocks, shared_reg, 0xffffffff, 0xffffffff]
+             *grids, *blocks, shared_reg, workspace_reg, 0xffffffff]
         for value in constants:
             w.extend(struct.unpack('<2I', struct.pack('<q', value)))
         w += [v for instruction in ops for v in instruction]
@@ -684,6 +689,72 @@ def launch_recipe(g, chunk, scale):
         stages.append(stage)
 
     o = lambda i: ('o', i)
+    # The original MMQ table supplies candidates in tie-breaking order.
+    args = ('rows', 'columns', 'depth', 'elements', 'bytes', 'units')
+    blocks = ('div', 'depth', 'elements')
+    def divisor(d):
+        bits = ('bits', ('sub', d, 1), 0)
+        return [('add', ('div', ('mul', 1 << 32, ('sub', ('shl', 1, bits), d)), d), 1), bits, d]
+    candidates = []
+    for kind, fallback, j, i, threads, sk, shared, layout, kernel, fixup in mmq:
+        x, y = ('ceil', 'rows', j), ('ceil', 'columns', i)
+        tiles = ('mul', x, y)
+        efficiency = ('div', ('mul', tiles, 100), ('mul', 'units', ('ceil', tiles, 'units')))
+        gx = ('sel', ('sel', tiles, 'units', ('le', 90, efficiency)), y, sk)
+        gy = ('sel', 1, x, sk)
+        workspace = ('sel', ('mul', gx, i*j*4), 0, ('sel', ('rem', tiles, gx), 0, sk))
+        words = [*divisor(blocks), 'columns', 'rows', blocks, 'rows', 'columns',
+                 *divisor(1), *divisor(1), ('mul', blocks, 'columns'), 0, 0,
+                 *divisor(1), *divisor(1), 0, 0, 0, *divisor(x)]
+        index = frame(kernel, 172, [(56+4*k, 4, v) for k, v in enumerate(words)],
+                      [(k, 8*k) for k in range(7)], [gx, gy, 1], [32, threads//32, 1],
+                      shared=shared, args=args, workspace=workspace)
+        words = [*divisor(blocks), 'columns', 'rows', 'columns', *divisor(1), 0,
+                 *divisor(1), 0, *divisor(x)]
+        frame(fixup, 100, [(32+4*k, 4, v) for k, v in enumerate(words)],
+              [(0, 0), (1, 8), (2, 16), (3, 24)], [gx, i//32, 1], [32, threads//64, 1], args=args)
+        candidates += [index, kind, 0, fallback, 0, j, 0, shared, 0]
+    if candidates:
+        # Selector registers: kind/columns/rows, cores/splits, candidate kind/fallback/j/shared,
+        # constants 0/1/128/102400, then fallback, mismatch predicates and tile count.
+        ops = [[5,13,1,11,0], [14,13,13,9,0], [14,13,13,9,0],
+               [14,14,0,5,0], [14,14,14,9,0], [14,15,13,6,0], [14,15,15,9,0],
+               [12,16,12,8,0], [0,14,14,15,0], [0,14,14,16,0], [3,17,2,7,0]]
+        name = b'mmq'
+        selector = [0,len(name),3,len(mmq),4,len(ops),0,10,14,17,9,9,9,4,
+                    0,0,1,0,128,0,102400,0,*(v for op in ops for v in op),*candidates,*text(name)[1:]]
+        selector[0] = len(selector)
+        selectors.append(selector)
+        inputs = ('rows','kind','columns','depth','elements','bytes','units')
+        launch_args, addresses = [0,2,3,4,5,6], list(range(7,14))
+        launches = [[0,1,14,0,16,3,0,0,1,2,0,0],
+                    [0,3,14,16,18,6,7,0,*launch_args,*addresses,0],
+                    [0,0,14,16,0,6,7,1,15,12,12,15,18,*launch_args,*addresses,0],
+                    [0,0,18,20,0,6,4,1,0,20,16,14,0,*launch_args,9,10,11,12,0]]
+        for launch in launches: launch[0] = len(launch)
+        stage = [0,3,7,7,2,0,len(launches),1,0,0,0,*(v for launch in launches for v in launch)]
+        for name in inputs: stage += text(name.encode())
+        stage += text(b'mmq')[1:]
+        stage[0] = len(stage)
+        stages.append(stage)
+    candidates = []
+    inputs = ('kind', 'columns', 'depth', 'elements', 'bytes')
+    for kind, role in [(8,60), (12,58), (13,59), (14,61), (20,63), (23,62)]:
+        stride = ('mul', ('div', 'depth', 'elements'), 'bytes')
+        index = frame(role, 56, [(8,8,stride), (16,8,0), (24,8,'columns'),
+                      (32,8,('div','depth',32)), (40,8,'depth')], [(0,0),(1,48)],
+                      [('ceil',('mul','columns',('div','depth',32)),256),1,1], args=inputs)
+        candidates += [index, kind, 0]
+    selector = [0,7,1,6,2,2,0,5,6,4,4,4,4,1,0,0,1,0,
+                14,6,0,3,0,14,6,6,4,0,*candidates,*text(b'dequant')[1:]]
+    selector[0] = len(selector)
+    launches = [[10,1,7,len(selectors),8,1,0,0,0,0], [16,0,7,8,0,5,2,0,0,1,2,3,4,5,6,0]]
+    selectors.append(selector)
+    stage = [0,7,5,2,1,0,2,1,0,*(v for launch in launches for v in launch)]
+    for name in inputs: stage += text(name.encode())
+    stage += text(b'dequant')[1:]
+    stage[0] = len(stage)
+    stages.append(stage)
     embed = frame(75, 48, [(0, 4, 'kind'), (16, 8, 'row_bytes'), (32, 8, n)],
                   [(0, 8), (1, 24), (2, 40)], [n//256, 'rows', 1], 32,
                   args=('rows', 'kind', 'row_bytes'))
@@ -821,15 +892,16 @@ def launch_recipe(g, chunk, scale):
     frame(253, 200, [(32, 4, 'rows'), (40, 8, 'blocks'), (56, 1, 'early'), (192, 4, 'count')],
           list(enumerate([0, 8, 16, 24, 48, *range(64, 192, 8)])), [256, 1, 1],
           args=('rows', 'blocks', 'early', 'count'), name='qsa_scores')
-    out = [0x52534f4d, 0x31305043, len(frames), len(entries), 0, 0, 0]
+    out = [0x52534f4d, 0x31305043, len(frames), len(entries), len(selectors), 0, 0]
     out += [v for frame in frames for v in frame]
     out[5] = len(out)
     out += [v for entry in entries for v in entry]
     out[6] = len(out)
+    out += [v for selector in selectors for v in selector]
     out += [len(stages), *(v for stage in stages for v in stage)]
     return struct.pack('<%dI' % len(out), *out)
 
-def records(geometry, pooled, *, chunk, ple_scale, block=4, head=None, draft_head=None, per_stream=False, shapes=()):
+def records(geometry, pooled, *, chunk, ple_scale, block=4, head=None, draft_head=None, per_stream=False, shapes=(), mmq):
     graphs = [prompt(geometry, pooled, shapes),
               *(draft(geometry, per_stream, cache)
                 for per_stream in (False, True) for cache in (False, True)),
@@ -841,10 +913,10 @@ def records(geometry, pooled, *, chunk, ple_scale, block=4, head=None, draft_hea
                    b'' if qsa else native(geometry, layer, 'gdn-keep', pooled)]
     return (graphs + [ple(geometry), commit(geometry)]
             + (native_mtp(geometry, per_stream, draft_head) if draft_head else [b''] * 5)
-            + [program(geometry, False), program(geometry, True), launch_recipe(geometry, chunk, ple_scale)])
+            + [program(geometry, False), program(geometry, True), launch_recipe(geometry, chunk, ple_scale, mmq)])
 
 
-def from_weights(data, pooled, block, *, chunk, live, captured):
+def from_weights(data, pooled, block, *, chunk, live, captured, mmq):
     """Use the same immutable geometry and head roles as the prompt reader."""
     # Bound the serving Program, not the original capture's row arena. All
     # prompt scratch, recipe tiles and descriptor slots use this same budget.
@@ -876,7 +948,7 @@ def from_weights(data, pooled, block, *, chunk, live, captured):
             passes += [(1, chunk if cls == 2 else 16, 0xffffffff)]
         shapes.append((cls, batch, 1 if cls == 2 else 8, (kernels, copies), passes))
     return records(geometry, pooled, block=block, head=head, draft_head=draft_head, per_stream=bool(flags & 1), chunk=chunk,
-                     ple_scale=struct.unpack_from('<I', data, geometry_at + 88)[0], shapes=shapes)
+                     ple_scale=struct.unpack_from('<I', data, geometry_at + 88)[0], shapes=shapes, mmq=mmq)
 
 
 def catalogue(graphs, origin):
@@ -919,6 +991,8 @@ def directory_footer(parts):
             raise ValueError('Flash prompt exceeds original payload')
         stream.seek(base + prompt_at)
         prompt_header = stream.read(96)
+        from models.flash.prompt import mmq_rows
+        mmq = mmq_rows(stream, base + prompt_at)
         weights_at, weights_size = struct.unpack_from('<QQ', prompt_header, 80)
         if weights_at + weights_size > prompt_bytes:
             raise ValueError('Flash weights record exceeds prompt')
@@ -954,11 +1028,11 @@ def directory_footer(parts):
             data=source(root[13]),controls=source(root[14]),graphs=dict(context=context,templates=[]),
             text=part(root[17]),prompt=part(root[18]),catalog=part(root[19]),
             live=directory[root[20]:root[21]],experts=directory[root[21]:root[7]],
-            architecture_weights=weights,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
+            architecture_weights=weights,architecture_mmq=mmq,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
         return struct.pack('<Q',origin)+footer
     insertion = root[22] or root[20]
     live = directory[root[20]:root[21]]
-    graphs = from_weights(weights, pooled, block, chunk=struct.unpack_from('<I', prompt_header, 72)[0], live=live, captured=struct.unpack_from('<I', directory, root[15] + 12)[0] == 1)
+    graphs = from_weights(weights, pooled, block, mmq=mmq, chunk=struct.unpack_from('<I', prompt_header, 72)[0], live=live, captured=struct.unpack_from('<I', directory, root[15] + 12)[0] == 1)
     table = catalogue(graphs, insertion)
     delta = len(table) - (root[20] - insertion)
     directory = directory[:insertion] + table + directory[root[20]:]

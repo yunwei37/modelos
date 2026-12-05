@@ -44,6 +44,8 @@ Replay fixtures read `{cache}/flash-live8-captured/flash-parts.raw` and its
 `rebuild.json`, regenerated from that recipe through the current producers.
 Both producers publish Live v8 with the same slot/window/input/append layout;
 native input extents have zero addresses until activation binds their storage.
+They carry the original prompt MMQ table into the Image recipe for tile, stream-k
+and fixup selection. Cold-parts refresh and host fixtures use that same producer.
 Both captured and composed inputs contain v6 weight declarations (Tensor tags
 and byte offsets) and a v7 prompt with its explicit native launch geometry, including
 an empty native table when unused. No runtime reader accepts older formats.

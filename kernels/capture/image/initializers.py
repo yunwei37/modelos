@@ -330,11 +330,14 @@ def prepare(config, header, *, programs=None, graphs=None):
         context=parser.parse_known_args(arguments)[0].max_context
         description = dict(key=2, name=text_meta['model'], context=context, vocab=text_meta['vocab'])
         pooled = None if not prefill_bytes or not graphs['templates'] else struct.unpack_from('<I', checkpoint_bytes, 96 + 36)[0]
+        from models.flash.prompt import mmq_rows
+        with payload.open('rb') as stream:
+            architecture_mmq = mmq_rows(stream, prompt_offset) if prefill_bytes else ()
         footer = flash_descriptor(payload_bytes=payload.stat().st_size, programs=programs,
             data=tensor_source,catalog=catalog_source,live=live_binding,experts=expert_binding,controls=control_report['source'] if control_report else None,graphs=graphs,
             prompt=dict(offset=prompt_offset,bytes=prefill_bytes) if prefill_bytes else None,
             text=dict(offset=text_offset,bytes=text_bytes),state=checkpoint_source,initialization=payload,
-            architecture_weights=weight_data if prefill_bytes else None,pooled_rows=pooled,
+            architecture_weights=weight_data if prefill_bytes else None,architecture_mmq=architecture_mmq,pooled_rows=pooled,
             architecture_chunk=prompt_chunk(arguments,graphs) if prefill_bytes else 64,**description)
         if checkpoint_source is None and prefill_bytes:
             root_at=LOCATOR.unpack_from(footer,len(footer)-LOCATOR.size)[1]-payload.stat().st_size

@@ -41,17 +41,16 @@ fn dense_projection_accepts_stream_rows_and_original_kernel_abis() {
                     };
                     let matrix_bytes =
                         u64::from(columns) * u64::from(g.n / block.elements) * u64::from(block.bytes);
-                    let plan = model
-                        .select_mmq_shape(kind, columns, rows, 170)
-                        .unwrap();
+                    let (selected, _) = model.recipe.select(b"mmq", &[kind.into(), columns.into(), rows.into()], 170).unwrap();
+                    let plan = model.recipe.launch_frame::<256>(selected, &[rows.into(), columns.into(), g.n.into(), block.elements.into(), block.bytes.into(), 170], &[0; 7]).unwrap();
                     let buffers = ProductBuffers {
                         weights: take(matrix_bytes + 4096),
                         quantized: take(q8_bytes(rows, g.n).unwrap()),
                         bounds: take(8),
                         identity: take(u64::from(rows) * 4),
                         output: take(u64::from(rows) * u64::from(columns) * 4),
-                        fixup: if plan.fixup {
-                            Some(take(plan.fixup_bytes))
+                        fixup: if plan.workspace_bytes != 0 {
+                            Some(take(plan.workspace_bytes))
                         } else {
                             None
                         },
@@ -81,27 +80,20 @@ fn dense_projection_accepts_stream_rows_and_original_kernel_abis() {
                                 .map(|p| usize::from(p.offset) + usize::from(p.bytes))
                                 .max()
                                 .unwrap();
-                            assert_eq!(parameters.len(), end, "{}", entry.name);
-                            for parameter in params {
-                                assert!(
-                                    usize::from(parameter.offset) + usize::from(parameter.bytes)
-                                        <= parameters.len()
-                                );
-                            }
-                            assert!(!grid.contains(&0));
+                            assert_eq!((parameters.len(), grid[0]), (end, plan.grid[0]), "{}", entry.name);
                             assert_eq!(
                                 block.iter().product::<u32>(),
                                 if count == 0 {
-                                    plan.entry.threads
+                                    plan.block.iter().product::<u32>()
                                 } else {
-                                    plan.entry.threads / 2
+                                    plan.block.iter().product::<u32>() / 2
                                 }
                             );
                             count += 1;
                             Ok(())
                         })
                         .unwrap();
-                    assert_eq!(count, if plan.fixup { 2 } else { 1 });
+                    assert_eq!(count, if plan.workspace_bytes != 0 { 2 } else { 1 });
                     // The owner supplies operand extents and ownership;
                     // lowering consumes the selected views without rechecking.
                     let mut overlapping = p;

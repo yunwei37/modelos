@@ -9,6 +9,15 @@ QUANTIZE = struct.Struct('<II')
 NATIVE_HEADER = struct.Struct('<4I')
 NATIVE_MMVQ = struct.Struct('<12I')
 
+def mmq_rows(stream, origin=0):
+    stream.seek(origin)
+    header = stream.read(96)
+    count, offset = struct.unpack_from('<I12xI', header, 32)
+    stream.seek(0, 2)
+    if origin + offset + count * MMQ.size > stream.tell(): raise ValueError("MMQ table exceeds input")
+    stream.seek(origin + offset)
+    return list(MMQ.iter_unpack(stream.read(count * MMQ.size)))
+
 def encode(modules, entries, mmq, quantize, *, nv_module, nv_asm, chunk, parallel, weights,
            native_mmvq=None):
     """One immutable part: typed host metadata, names, then original ELF bytes."""

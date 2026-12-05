@@ -82,6 +82,8 @@ def registered_footer(geometry, cache_blob, *, mtp=True, prompt=None, head=True)
         original.seek(base+locator[1]);root=ROOT.unpack(original.read(ROOT.size))
         original.seek(base+locator[1]+root[18]);prompt_origin,_=struct.unpack('<QQ',original.read(16))
         original.seek(base+prompt_origin);prompt_header=original.read(96)
+        from models.flash.prompt import mmq_rows
+        architecture_mmq=mmq_rows(original,base+prompt_origin)
         weights_at,weights_size=struct.unpack_from('<QQ',prompt_header,80)
         original.seek(base+prompt_origin+weights_at);architecture_weights=original.read(weights_size)
     prompt_at=(data['tokenizer']['offset']+data['tokenizer']['bytes']+7)&~7
@@ -93,6 +95,7 @@ def registered_footer(geometry, cache_blob, *, mtp=True, prompt=None, head=True)
         weights_at,weights_size=struct.unpack_from('<QQ',prompt,80)
         architecture_weights=prompt[weights_at:weights_at+weights_size]
         import io
+        architecture_mmq=mmq_rows(io.BytesIO(prompt))
         payload=io.BytesIO()
         if head:
             _,report=source_weights(payload,context=int(arguments[arguments.index('--max-context')+1]))
@@ -114,7 +117,7 @@ def registered_footer(geometry, cache_blob, *, mtp=True, prompt=None, head=True)
         data=tensor_source,controls=None,graphs=dict(context=build['graph']['source']['context'],templates=[]),
         text=dict(offset=data['tokenizer']['offset'],bytes=data['tokenizer']['bytes']),
         prompt=prompt_source,catalog=data['catalog'],
-        architecture_weights=architecture_weights, architecture_chunk=struct.unpack_from('<I', prompt_header if prompt is None else prompt, 72)[0],
+        architecture_weights=architecture_weights, architecture_mmq=architecture_mmq, architecture_chunk=struct.unpack_from('<I', prompt_header if prompt is None else prompt, 72)[0],
         live=native(geometry,arguments,
                     cache_blob=cache_blob),experts=experts({},geometry,objects,native=True))
     return struct.pack('<Q',root[3])+addition+footer

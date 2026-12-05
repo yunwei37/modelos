@@ -104,6 +104,8 @@ class FlashParts(unittest.TestCase):
             prompt_at=(data['tokenizer']['offset']+data['tokenizer']['bytes']+7)&~7
             prompt=dict(offset=prompt_at,bytes=data['prefill']['bytes'])
             original.seek(base+prompt_at);prompt_header=original.read(96)
+            from models.flash.prompt import mmq_rows
+            architecture_mmq=mmq_rows(original,base+prompt_at)
             weights_at,weights_size=struct.unpack_from('<QQ',prompt_header,80)
             original.seek(base+prompt_at+weights_at);architecture_weights=original.read(weights_size)
             # Anonymous sparse host input, never an Image/parts publication.
@@ -123,7 +125,7 @@ class FlashParts(unittest.TestCase):
                         data=data['source'],controls=controls,graphs=graph,
                         state=state,text=dict(offset=data['tokenizer']['offset'],bytes=data['tokenizer']['bytes']),
                         prompt=prompt,catalog=data['catalog'],live=live_bytes,experts=expert_bytes,
-                        architecture_weights=architecture_weights,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
+                        architecture_weights=architecture_weights,architecture_mmq=architecture_mmq,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
                     fixture.seek(payload_bytes);fixture.write(footer);fixture.truncate();fixture.flush()
                     return subprocess.run([str(self.decoder),'--initializer',f'/proc/self/fd/{fixture.fileno()}'],
                         pass_fds=(fixture.fileno(),),capture_output=True,text=True)

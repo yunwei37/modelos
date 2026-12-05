@@ -17,8 +17,9 @@ shared/combine and native GDN/QSA stages lower directly in the vocabulary
 without temporary operand records.
 Embedding, broadcast, E-9 identity/add and native HC reads/writes take their
 launches and parameter frames from the Image recipe. Rust resolves their
-weight and buffer bindings; resident planning stays at its Join boundary. Dense MMQ owns its matrix launch and split-K fixup;
-it has no intermediate Expert product adapter. Commit roles select their buffer
+weight and buffer bindings; resident planning stays at its Join boundary. Dense MMQ
+tile selection, stream-k geometry and split-K fixup use the Image recipe and
+original prompt-table order, without an intermediate selection or Expert adapter. Commit roles select their buffer
 directly from the parsed layer ports, without a second mapped-input enum.
 Prompt, E-9 and native HC reads/output use Image launch recipes and operand bindings.
 Native QSA normalization, index append/scores, snapshot, KV append, attention
@@ -34,7 +35,7 @@ Program sources, including the module extent and original symbol, in that same o
 vocabulary ordinals before variable MMQ rows. Recording launches that Entry directly.
 CUTLASS BF16/F16 projections evaluate one Image matrix frame with caller geometry,
 row strides and accumulation. Rust binds the original Registry entry into the common
-OS Step; quantized weights retain their original dequantizers. State and row patches
+OS Step; the Image recipe selects each quantized format's original dequantizer. State and row patches
 and cluster geometry stay attached at the shared Sequence recording point.
 H/X dependencies and the
 final Channel fence remain distinct results of the original Step.
@@ -63,7 +64,8 @@ borrowed Image graph views and the existing OS composer lowers them directly.
 Execution sizing retains capacity-based offsets for both native layer graph forms,
 PLE and the head; subsequent windows supply actual rows without repacking their arenas. The head
 overwrites active target rows; CPU acceptance seeds overwrite their selected cells.
-MMQ rejects zero row counts/divisors and bounds its original ABI output storage.
+MMQ quantized storage sizing rejects zero rows and overflow; Recipe evaluates
+its original launch ABI.
 PLE row preparation borrows the charged destination slice and rejects excess rows.
 Expert catalogue parsing bounds each Image record array. Model binding resolves
 source keys once into each layer's Format and three CachePart declarations;

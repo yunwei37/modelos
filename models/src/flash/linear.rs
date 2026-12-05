@@ -70,39 +70,18 @@ impl<'image> Model<'image> {
                     .map(|i| weights.block(i))
                     .find(|b| b.kind == w.kind)
                     .ok_or(gpu::Error::Unsupported)?;
-                let stride = u64::from(k / block.elements) * u64::from(block.bytes);
-
-                let dequant = match w.kind {
-                    8 => 60,
-                    12 => 58,
-                    13 => 59,
-                    14 => 61,
-                    20 => 63,
-                    23 => 62,
-                    _ => return Err(gpu::Error::Unsupported),
-                };
-                let mut args = [0u8; 56];
-                for (i, v) in [
-                    w.native,
-                    stride,
-                    0,
-                    u64::from(n),
-                    u64::from(k / 32),
-                    u64::from(k),
-                    scratch.address(),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    args[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
-                }
-                let groups = u64::from(n) * u64::from(k / 32);
-                let grid = groups.div_ceil(256) as u32;
                 let gemm = matrix(input.address(), scratch.address(), 0)?;
-                {
-                    sink(Command::Kernel { role: (self.entry(registry, dequant)?, None, &[], &[]), parameters: &args, grid: [grid, 1, 1], block: [256, 1, 1], shared: 0 })?;
-                    sink(Command::Kernel { role: (self.entry(registry, index + 1)?, None, &[], &[]), parameters: gemm.bytes(), grid: gemm.grid, block: gemm.block, shared: gemm.shared })
-                }
+                self.recipe.stage(b"dequant", 0, |name| Ok(i64::from(match name {
+                    b"kind" => w.kind, b"columns" => n, b"depth" => k,
+                    b"elements" => block.elements, b"bytes" => block.bytes,
+                    _ => return Err(gpu::Error::Missing),
+                })), &[w.native, scratch.address()], (&|_| (0, 0), &[]), &mut |step, _| {
+                    let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step
+                        else { return Err(gpu::Error::Invalid) };
+                    let dequant = u32::from_le_bytes(role[..4].try_into().unwrap());
+                    sink(Command::Kernel { role: (self.entry(registry, dequant)?, None, &[], &[]), parameters, grid, block, shared })
+                })?;
+                sink(Command::Kernel { role: (self.entry(registry, index + 1)?, None, &[], &[]), parameters: gemm.bytes(), grid: gemm.grid, block: gemm.block, shared: gemm.shared })
             }
         }
     }

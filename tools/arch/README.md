@@ -77,7 +77,10 @@ Native window PLE declares its batch projections and eight ordered row launches
 in the same recipe; Rust binds retained weights, row addresses and bank relocations.
 Prompt and shared projections use that same CUTLASS matrix frame with runtime
 geometry, input/output row strides and accumulation. BF16 and F16 retain the
-original wide/narrow kernels; quantized inputs keep their original dequantizers.
+original wide/narrow kernels. Publication reads MMQ candidates from the original
+prompt table; Recipe selects tiles in that order and evaluates stream-k geometry,
+fixup storage and both launch ABIs. The same record maps quantized formats to
+their original dequantizers and evaluates their parameters and grids.
 Other Flash ABI layouts supply scalar widths and values to shared Recipe
 parameter frames, including by-value row tables and their original padding.
 Join and Expert grouping keep their existing vocabulary and host callbacks.
