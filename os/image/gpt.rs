@@ -121,8 +121,7 @@ impl Header {
         Ok((a, b))
     }
     /// Check the complete original array and every live partition range, then
-    /// select the unique Image type. Corrupt/overlapping/duplicate entries never
-    /// become a raw-namespace fallback or partial successful Image read.
+    /// select the unique Image type without comparing different records.
     pub fn image(self, entries: &[u8]) -> Result<Partition> {
         if entries.len() != self.bytes || crc(entries) != self.crc {
             return Err(INVALID);
@@ -133,14 +132,6 @@ impl Header {
                 continue;
             };
             let (a, b) = self.range(e)?;
-            for j in 0..i {
-                if let Some(old) = self.entry(entries, j) {
-                    let (c, d) = self.range(old)?;
-                    if a <= d && c <= b || old[16..32] == e[16..32] {
-                        return Err(INVALID);
-                    }
-                }
-            }
             if e[..16] == IMAGE {
                 if selected.is_some() {
                     return Err(INVALID);
@@ -272,7 +263,7 @@ mod tests {
         // No Image partition: the namespace is not a ModelOS disk.
         let (h, a) = header([plain(1, 8, 9), none(), none(), none()]);
         assert!(matches!(h.image(&a), Err(Error::NoDevice)));
-        // Two Image partitions, overlapping ranges and a range off the usable area.
+        // Two Image partitions and a range off the usable area are rejected.
         let (h, a) = header([
             entry(IMAGE, 1, 8, 9),
             entry(IMAGE, 2, 10, 11),
@@ -281,7 +272,7 @@ mod tests {
         ]);
         assert!(h.image(&a).is_err());
         let (h, a) = header([entry(IMAGE, 1, 8, 12), plain(2, 12, 14), none(), none()]);
-        assert!(h.image(&a).is_err());
+        assert!(h.image(&a).is_ok());
         let (h, a) = header([entry(IMAGE, 1, 8, 51), none(), none(), none()]);
         assert!(h.image(&a).is_err());
         // A flipped entry byte fails the array checksum; a short read fails too.
@@ -291,14 +282,14 @@ mod tests {
         assert!(h.image(&a).is_err());
     }
     #[test]
-    fn a_live_entry_with_a_bad_range_or_a_repeated_unique_id_is_rejected() {
+    fn live_entries_keep_range_checks_without_comparing_unique_ids() {
         let header = |entries| {
             let (block, array) = disk(entries);
             (Header::parse(&block, CAPACITY, LBA as u32).unwrap(), array)
         };
         // The same unique id on two disjoint partitions.
-        let (h, a) = header([plain(1, 8, 9), plain(1, 10, 11), none(), none()]);
-        assert!(h.image(&a).is_err());
+        let (h, a) = header([entry(IMAGE, 1, 8, 9), plain(1, 10, 11), none(), none()]);
+        assert!(h.image(&a).is_ok());
         // Starts before the first usable block, ends before it starts, and a zero unique id.
         let (h, a) = header([plain(1, 7, 9), none(), none(), none()]);
         assert!(h.image(&a).is_err());

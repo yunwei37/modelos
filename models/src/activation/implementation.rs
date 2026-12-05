@@ -322,23 +322,6 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
             shared: context.shared_window,
         })
     }
-    /// The largest low plus high local size any captured QMD asks for
-    /// (word 37; 16-byte units). On the shipped Image every one asks for a
-    /// high size of 0x72, 1,824 bytes a thread: the captured stack.
-    fn local_bytes_per_thread(&self) -> u32 {
-        let graphs = &self.model.image().graphs;
-        let mut most = 0u32;
-        for index in 0..graphs.count() {
-            let Ok(template) = graphs.get(index) else {
-                continue;
-            };
-            for q in 0..template.qmds() {
-                let words = template.qmd(q).words[37];
-                most = most.max(((words & 0xffff) + (words >> 16)).saturating_mul(16));
-            }
-        }
-        most
-    }
     fn kernel_bindings(&self) -> &[Program<'a>] {
         &self.programs
     }

@@ -598,10 +598,10 @@ impl<'a> Binding<'a> {
                 };
                 let mut target_ports = Some(target_ports);
                 modelos_core::model::graph::compose_program(&rounds.model.schema().program, |e| e,
-                    |name, request, index| {
+                    |name, request, index, bind| {
                         use modelos_core::model::graph::Fragment;
                         let i = request as usize;
-                        if index != 0 || i >= batch.len() { return Ok(None); }
+                        if index != 0 || i >= batch.len() { return Ok(false); }
                         let present = match name {
                             "target" => true,
                             "accept" | "columns" => mtp && round.verify,
@@ -612,7 +612,8 @@ impl<'a> Binding<'a> {
                             "second_metadata" | "second_hidden" | "second_ids" | "second" => round.pass(i, false),
                             _ => return Err(Error::Invalid),
                         };
-                        Ok(present.then_some(Fragment { graph: None, places: &target, context: i, rows: 1, arena: (0, &[]) }))
+                        if present { bind(Fragment { graph: None, places: &target, context: i, rows: 1, arena: (0, &[]) })?; }
+                        Ok(present)
                     },
                     |&i, op, _, _, _| {
                         let column = bank(COLUMN_BANK).sub((i*8) as u64, 8);

@@ -96,18 +96,19 @@ pub struct Fragment<'a, P, C> {
 
 /// Compose an ordered Image recipe. Each record names a bound fragment,
 /// selects its inclusive layer interval and carries its segment bit mask.
-/// The binding index enumerates repeated inputs (for example draft batches);
-/// None ends that record. A binding without a graph is a vocabulary operation.
-pub fn compose_program<'a, E, P: Places, C>(
+/// The binding index enumerates repeated inputs (for example draft batches).
+/// The binder consumes temporary port views through the callback; false ends
+/// that record. A binding without a graph is a vocabulary operation.
+pub fn compose_program<E, C>(
     recipe: &Graph<'_>,
     graph_error: impl Fn(Error) -> E,
-    mut bind: impl FnMut(&str, u32, usize) -> core::result::Result<Option<Fragment<'a, P, C>>, E>,
+    mut bind: impl FnMut(&str, u32, usize, &mut dyn FnMut(Fragment<'_, &dyn Places, C>) -> core::result::Result<(), E>) -> core::result::Result<bool, E>,
     mut emit: impl FnMut(&C, &str, u32, u32, &[Resolved]) -> core::result::Result<(), E>,
 ) -> core::result::Result<(), E> {
     for stage in recipe.stage_records() {
         let op = recipe.name(stage.op);
         let mut index = 0;
-        while let Some(fragment) = bind(op, stage.first, index)? {
+        while bind(op, stage.first, index, &mut |fragment| {
             if let Some(graph) = fragment.graph {
                 compose(&graph, &fragment.places, stage.first..stage.last + 1,
                     stage.segment, fragment.rows, fragment.arena, &graph_error,
@@ -115,8 +116,8 @@ pub fn compose_program<'a, E, P: Places, C>(
             } else {
                 emit(&fragment.context, op, stage.first, fragment.rows, &[])?;
             }
-            index += 1;
-        }
+            Ok(())
+        })? { index += 1; }
     }
     Ok(())
 }

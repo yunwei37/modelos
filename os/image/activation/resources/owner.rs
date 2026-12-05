@@ -871,8 +871,8 @@ impl<'c> Resources<'c> {
     }
 
     /// One shader-local geometry for cache preview, tier selection and allocation.
-    fn local_layout(model: &dyn Model<'_>, compiled: u32) -> Result<(u32, u64)> {
-        let local_thread = compiled.max(16).max(model.local_bytes_per_thread());
+    fn local_layout(compiled: u32) -> Result<(u32, u64)> {
+        let local_thread = compiled.max(16);
         let (_, local_bytes) =
             LocalStorage::requirements(local_thread, 512).map_err(|_| Error::Invalid)?;
         Ok((local_thread, local_bytes))
@@ -895,7 +895,7 @@ impl<'c> Resources<'c> {
         compiled: crate::image::modules::upload::Layout,
         tokens: u32,
     ) -> Result<[Ask; 4]> {
-        let (_, local) = Self::local_layout(model, compiled.local_bytes)?;
+        let (_, local) = Self::local_layout(compiled.local_bytes)?;
         let kv = KvLayout::of(model, tokens)?;
         let [state, local, metadata] = Self::device_bytes(kv, local, false)?;
         let mut preparation = Ask::from((0, 4096));
@@ -925,7 +925,7 @@ impl<'c> Resources<'c> {
         let model = code.model().map_err(|e| (e, None))?;
         let uploaded = code.uploaded().map_err(|e| (e, None))?;
         let upstream = uploaded.code;
-        let (local_thread, local_bytes) = Self::local_layout(model, code.layout.local_bytes)
+        let (local_thread, local_bytes) = Self::local_layout(code.layout.local_bytes)
             .map_err(|e| (e, None))?;
         let share = crate::engine::owner::registry::vram_share(code.instance).unwrap_or(0);
         let held = objects::with_memory(|memory| held_vram(memory,

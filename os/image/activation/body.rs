@@ -373,9 +373,18 @@ impl Body {
     /// borrow the same layout and ordered module asks from this charged frame.
     pub(crate) unsafe fn code_requests(&mut self) -> Result<(crate::image::modules::upload::Layout, &'static [crate::memory::Ask], &'static [crate::image::modules::upload::ModuleInfo<'static>])> {
         if self.programs.as_ref().ok_or(Error::State)?.code.is_none() {
-            let payload = self.directory().program_payload();
+            let directory = self.directory();
             let table = self.programs.as_mut().unwrap();
-            table.code = Some(super::code::Code::device_requests(table.modules, payload, table.requests)?);
+            let (count, mut layout) = super::code::Code::device_requests(table.modules, directory.program_payload(), table.requests)?;
+            // Captured QMDs declare their stack beyond the module's local size.
+            for index in 0..directory.graphs.count() {
+                let Ok(template) = directory.graphs.get(index) else { continue };
+                for q in 0..template.qmds() {
+                    let words = template.qmd(q).words[37];
+                    layout.local_bytes = layout.local_bytes.max(((words & 0xffff) + (words >> 16)).saturating_mul(16));
+                }
+            }
+            table.code = Some((count, layout));
         }
         let table = self.programs.as_ref().unwrap();
         let (count, layout) = table.code.unwrap();

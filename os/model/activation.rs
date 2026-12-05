@@ -278,14 +278,6 @@ pub trait Model<'a> {
     fn driver_windows(&self) -> Option<crate::gpu::DriverWindows> {
         None
     }
-    /// Local memory each thread of this Image's own captured launches needs,
-    /// beyond what its modules' entries declare: a captured QMD asks for its
-    /// low and high local sizes itself (`SHADER_LOCAL_MEMORY_{LOW,HIGH}_SIZE`),
-    /// and the context's local pool must hold them. 0 for a model whose
-    /// launches the OS encodes from its entries.
-    fn local_bytes_per_thread(&self) -> u32 {
-        0
-    }
     /// The resident cache this model's code reads in place, if any.
     fn cache(&self) -> Option<Cache> {
         None

@@ -313,8 +313,6 @@ impl<'a> FlashSlot<'a> {
             Some(installed)
         } else if vendor_image.as_ref().is_some_and(|(_, ready)| *ready) { None } else {
             slot.begin_recording();
-            let batches: Vec<_> = round.draft.iter().flat_map(|draft| draft.batches.clone()
-                .map(move |batch| draft.record(batch, model, operands))).collect();
             let c = self.composition;
             let registry = self.registry;
             // Recording shares the live group tables; replay binds current row data.
@@ -390,19 +388,14 @@ impl<'a> FlashSlot<'a> {
                 }
                 Some(tensors)
             } else { None };
-            let fronts: Vec<_> = round.fronts.iter().enumerate().filter_map(|(row, front)| front.as_ref()
-                .map(|(frame, input, bank, _)| (frame, frame.places(tensors.as_ref().unwrap(), *input),
-                    [BankGroup::new(*bank, row as u32, 1)])))
-                .collect();
-            let tails = round.native_tail.iter().flat_map(|tail| tail.parts.iter().flatten())
-                .map(|frame| (frame, frame.places(tensors.as_ref().unwrap(), frame.chain_input())))
-                .collect::<Vec<_>>();
             let draft_facts = round.draft.as_ref().map(|draft|
                 crate::flash::arch::draft_facts(model, draft.capacity, c.layout().units)).transpose()?;
             let draft_graph = draft_facts.as_ref().map(|facts|
                 crate::flash::arch::draft_graph(model, model.prompt().weights().draft_options().unwrap(), true, facts)).transpose()?;
-            let draft_offsets = batches.iter().map(|batch| layout(&draft_graph.unwrap(), batch.rows)).collect::<Result<Vec<_>>>()?;
-            let mtp_offsets = fronts.first().map(|(frame, _, _)| *frame).or_else(|| tails.first().map(|(frame, _)| *frame))
+            let draft_offsets = round.draft.iter().flat_map(|draft| draft.batches.clone())
+                .map(|batch| layout(&draft_graph.unwrap(), batch.rows)).collect::<Result<Vec<_>>>()?;
+            let mtp_offsets = round.fronts.iter().flatten().next().map(|front| &front.0)
+                .or_else(|| round.native_tail.as_ref().and_then(|tail| tail.parts.iter().flatten().next()))
                 .map(|frame| layout(frame.graph(), 1)).transpose()?;
             let mut sequence = if vendor_image.is_some() {
                 #[cfg(target_os = "linux")]
@@ -420,30 +413,37 @@ impl<'a> FlashSlot<'a> {
             let mut compiled = Vec::new();
             sequence.append(|sequence| modelos_core::model::graph::compose_program(
                 &model.programs[usize::from(round.window.is_some())], modelos_core::gpu::Error::from,
-                |name, layer, index| {
+                |name, layer, index, bind| {
                     use modelos_core::model::graph::Fragment;
                     let mut selected_banks = banks;
+                    let (batch, mtp);
+                    let mut group = None;
                     let (graph, arena, rows, mut places) = match name {
                         "prompt" if index == 0 => (Some(c.graph), (c.arena.address(), &prompt_offsets.as_ref().unwrap()[..]), round.inputs.rows(), PlanPlaces::new(c)),
                         "draft_setup" | "draft" => {
-                            let Some(batch) = batches.get(if name == "draft_setup" { 0 } else { index })
-                                .filter(|_| name != "draft_setup" || index == 0) else { return Ok(None) };
-                            (draft_graph, (batch.arena.address(), &draft_offsets[if name == "draft_setup" { 0 } else { index }][..]), batch.rows, PlanPlaces::new(batch))
+                            if name == "draft_setup" && index != 0 { return Ok(false); }
+                            let Some(draft) = &round.draft else { return Ok(false) };
+                            let Some(rows) = draft.batches.clone().nth(index) else { return Ok(false) };
+                            batch = draft.record(rows, model, operands);
+                            (draft_graph, (batch.arena.address(), &draft_offsets[index][..]), batch.rows, PlanPlaces::new(&batch))
                         }
                         "front" => {
-                            let Some((frame, places, group)) = fronts.get(index) else { return Ok(None) };
-                            selected_banks = BankGroups::new(group, 1);
+                            let Some((row, (frame, input, bank, _))) = round.fronts.iter().enumerate()
+                                .filter_map(|(row, front)| front.as_ref().map(|front| (row, front))).nth(index) else { return Ok(false) };
+                            group = Some([BankGroup::new(*bank, row as u32, 1)]);
+                            mtp = frame.places(tensors.as_ref().unwrap(), *input);
                             (Some(*frame.graph()), (frame.arena().address(), &mtp_offsets.as_ref().unwrap()[..]),
-                                1, PlanPlaces::new(places))
+                                1, PlanPlaces::new(&mtp))
                         }
                         "tail" => {
-                            let Some((frame, places)) = tails.get(index) else { return Ok(None) };
+                            let Some(frame) = round.native_tail.as_ref().and_then(|tail| tail.parts.iter().flatten().nth(index)) else { return Ok(false) };
+                            mtp = frame.places(tensors.as_ref().unwrap(), frame.chain_input());
                             (Some(*frame.graph()), (frame.arena().address(), &mtp_offsets.as_ref().unwrap()[..]),
-                                1, PlanPlaces::new(places))
+                                1, PlanPlaces::new(&mtp))
                         }
                         _ => {
                             let Some(window) = round.window.as_ref().filter(|_| index == 0 && round.captured.is_none())
-                                else { return Ok(None) };
+                                else { return Ok(false) };
                             let (graph, arena, stage) = match name {
                                 "inputs" => (Some(*window.inputs.graph()), (window.inputs.arena().address(), window.inputs.offsets()), Stage::Inputs),
                                 "layer" => {
@@ -458,20 +458,22 @@ impl<'a> FlashSlot<'a> {
                                     if banked { selected_banks.commit_stride = Some(window.layout.capacity + 2); }
                                     (Some(*window.commit()), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked })
                                 }
-                                "commit" => return Ok(None),
+                                "commit" => return Ok(false),
                                 _ => return Err(modelos_core::gpu::Error::Unsupported),
                             };
                             (graph, arena, round.inputs.rows(), PlanPlaces::window(c, window, stage))
                         }
                     };
                     places.plans = plans;
-                    Ok(Some(Fragment { graph, arena, rows, places, context: selected_banks }))
+                    bind(Fragment { graph, arena, rows, places: &places, context: (selected_banks, group) })?;
+                    Ok(true)
                 },
-                |banks, op, layer, rows, operands| {
+                |(banks, group), op, layer, rows, operands| {
+                    let banks = group.as_ref().map_or(*banks, |group| BankGroups::new(group, 1));
                     if op == "acceptance" {
                         round.window.unwrap().record_acceptance(model, registry, sequence)
                     } else {
-                        Vocabulary { model, banks: *banks, operands: round.operands, registry, plans, patch_copies: round.window.is_none(),
+                        Vocabulary { model, banks, operands: round.operands, registry, plans, patch_copies: round.window.is_none(),
                             input: round.inputs.live(crate::flash::vocabulary::PLE_INPUT).map_err(|_| modelos_core::gpu::Error::Invalid)?,
                             positions: round.window.is_none().then(|| unsafe { round.inputs.position_rows(positions) }) }
                             .emit(sequence, op, layer, rows, operands, &mut compiled)

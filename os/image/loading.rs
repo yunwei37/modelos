@@ -6,7 +6,6 @@ use super::{
     Tensors,
 };
 use super::{Error as ImageError, Result as ImageResult};
-use crate::gpu::page_tables::Mapping;
 
 /// Bank identities are local to the selected Image, never physical addresses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,18 +47,6 @@ pub fn staged_banks<'a>(directory: &'a Directory<'_>) -> impl Iterator<Item = (b
                 .filter(move |&b| { let bank = tensors.bank(b); bank.tier == 1 && bank.aliases != 0 && bank.keep_staging != 0 })
                 .map(move |b| (control, b))
         })
-}
-/// A staged bank's whole-Object mapping: the residency lists them last, in
-/// `staged_banks` order.
-pub fn staging<'m>(
-    directory: &Directory<'_>,
-    mappings: &[&'m Mapping],
-    control: bool,
-    bank: u32,
-) -> Option<&'m Mapping> {
-    let at = staged_banks(directory).position(|staged| staged == (control, bank))?;
-    let first = mappings.len().checked_sub(staged_banks(directory).count())?;
-    mappings.get(first + at).copied()
 }
 fn program_layout(directory: Directory<'_>)
     -> impl Iterator<Item = ImageResult<(u32, u64, super::ProgramBank)>> + Clone + '_ {
