@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Charged preparation storage borrowed directly from the Image resource owner.
 //! Mappings and exclusive CPU slices retain their original backing lifetimes.
-use super::{activation::PREPARATION_SLOTS, program::SlotStorage};
+use super::program::SlotStorage;
 use crate::{gpu::program::RelocationSlot, image::activation::resources::TemplateSources};
 use core::cell::UnsafeCell;
 
@@ -21,5 +21,5 @@ pub struct PreparationSlot<'a> {
 /// The complete borrow after the resource owner's mappings fence.
 pub struct PreparationHandoff<'a> {
     pub template: alloc::rc::Rc<TemplateSources<'a>>,
-    pub slots: [Option<PreparationSlot<'a>>; PREPARATION_SLOTS],
+    pub slots: (PreparationSlot<'a>, Option<PreparationSlot<'a>>),
 }

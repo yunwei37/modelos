@@ -392,7 +392,7 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
         &self, _: u64,
         preparation: modelos_core::model::PreparationHandoff<'a>,
     ) -> Result<()> {
-        *self.preparation.get() = Some(crate::activation::preparation::Preparation::new(preparation)?);
+        *self.preparation.get() = Some(crate::activation::preparation::Preparation::new(preparation));
         Ok(())
     }
     unsafe fn initialize_inputs(
@@ -786,7 +786,7 @@ impl<'a> modelos_core::model::Model<'a> for Context<'a> {
         _owner: u64,
         preparation: modelos_core::model::PreparationHandoff<'a>,
     ) -> Result<()> {
-        *self.preparation.get() = Some(crate::activation::preparation::Preparation::new(preparation)?);
+        *self.preparation.get() = Some(crate::activation::preparation::Preparation::new(preparation));
         Ok(())
     }
     unsafe fn bind_execution(

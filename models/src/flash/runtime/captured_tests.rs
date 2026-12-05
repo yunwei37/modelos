@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as d:
         let preparation_map = owner.map(0xc000000000, preparation_support::capacity(preparation_layout));
         let mut preparation_cpu = std::vec![0; preparation_map.bytes() as usize + preparation_support::alignment(preparation_layout)];
         let (handoff, _, _, _) = unsafe { preparation_support::handoff(preparation_layout, &preparation_map, &mut preparation_cpu) };
-        let preparation = crate::activation::preparation::Preparation::new(handoff).unwrap();
+        let preparation = crate::activation::preparation::Preparation::new(handoff);
         let state_layout = crate::flash::state::allocation::StateLayout::for_model(&model).unwrap();
         let state_cpu = unsafe { std::alloc::alloc_zeroed(state_layout.metadata) }; assert!(!state_cpu.is_null());
         let state_physical = Range { address:state_cpu as u64, bytes:state_layout.metadata.size() as u64 };

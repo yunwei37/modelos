@@ -26,8 +26,8 @@ pub(super) struct RowPatch {
     pub scale: u64,
 }
 impl Model<'_> {
-    /// Resolve a prompt role through its published Registry ordinal.
+    /// Resolve the Image's opaque role in the shared Registry.
     pub(super) fn entry<'a>(&self, registry: Registry<'a>, index: u32) -> gpu::Result<&'a Entry<'a>> {
-        registry.entries.get(self.prompt.program_ordinal(index) as usize).ok_or(gpu::Error::Missing)
+        registry.role(self.prompt.program_role(index))
     }
 }

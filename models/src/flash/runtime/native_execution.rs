@@ -51,7 +51,7 @@ impl<'a> NativeExecutionLayout<'a> {
             + (3 + 3 * MAX_WINDOW) * super::super::walk::MAX_LAYERS + 7 * staging.kernels;
         let mut layout = crate::activation::preparation::preparation_layout(staging, 0, 0, crate::activation::preparation::StepStorage::new::<super::prompt::PreparedRound<'_>>().bytes as u64, 0)?;
         layout.template_relocations = array::<RelocationSlot>(sites as u64)?;
-        for slot in layout.slots.iter_mut().flatten() {
+        for slot in core::iter::once(&mut layout.slots.0).chain(layout.slots.1.iter_mut()) {
             slot.relocations = layout.template_relocations;
         }
         Ok(layout)

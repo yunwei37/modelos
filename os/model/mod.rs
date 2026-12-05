@@ -16,7 +16,7 @@ pub mod speculation;
 /// The architecture adapter presented by an Image's typed factory.
 pub use activation::{
     BindFailure, Cache, CacheChunk, CachePart, ExecutionLayout, Factory, Model, PreparationLayout,
-    PreparationSlotLayout, StateLayout, MAX_CACHE_CHUNKS, PREPARATION_SLOTS,
+    PreparationSlotLayout, StateLayout, MAX_CACHE_CHUNKS,
 };
 pub use preparation::{
     PreparationHandoff, PreparationSlot,

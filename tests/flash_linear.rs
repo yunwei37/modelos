@@ -12,7 +12,7 @@ from tools.arch.flash import launch_recipe
 from models.flash.weights import GEOMETRY
 g=dict.fromkeys((name for name,_ in GEOMETRY),1)
 g.update(n=2560,hc=4,lr=320,head_dim=256,eps=1)
-sys.stdout.buffer.write(launch_recipe(g,128,1,[(8,0,64,128,128,1,0,0,600,601)]))
+sys.stdout.buffer.write(launch_recipe(g,128,1,[(8,0,64,128,128,1,0,0,600,601)], roles={}))
 "#]).output().unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         output.stdout

@@ -78,8 +78,7 @@ impl<'image> Model<'image> {
                 })), &[w.native, scratch.address()], (&|_| (0, 0), &[]), &mut |step, _| {
                     let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step
                         else { return Err(gpu::Error::Invalid) };
-                    let dequant = u32::from_le_bytes(role[..4].try_into().unwrap());
-                    sink(Command::Kernel { role: (self.entry(registry, dequant)?, None, &[], &[]), parameters, grid, block, shared })
+                    sink(Command::Kernel { role: (registry.role(role)?, None, &[], &[]), parameters, grid, block, shared })
                 })?;
                 sink(Command::Kernel { role: (self.entry(registry, index + 1)?, None, &[], &[]), parameters: gemm.bytes(), grid: gemm.grid, block: gemm.block, shared: gemm.shared })
             }

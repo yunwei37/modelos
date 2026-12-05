@@ -18,6 +18,23 @@ def mmq_rows(stream, origin=0):
     stream.seek(origin + offset)
     return list(MMQ.iter_unpack(stream.read(count * MMQ.size)))
 
+def program_roles(stream, origin=0):
+    """Opaque roles shared by the Image recipes and uploaded Registry."""
+    stream.seek(origin)
+    h = HEADER.unpack(stream.read(HEADER.size))
+    roles = {}
+    for i in range(h[5]):
+        stream.seek(origin + h[9] + i * ENTRY.size)
+        record = stream.read(ENTRY.size)
+        roles[i] = record[8:12]
+    mmq = next((row for row in mmq_rows(stream, origin) if row[0] == 8), None)
+    if mmq is not None:
+        stream.seek(origin + h[11] + mmq[7] * QUANTIZE.size)
+        quantize, _ = QUANTIZE.unpack(stream.read(QUANTIZE.size))
+        roles['mtp_quantize'] = roles.get(quantize, b'')
+    return roles
+
+
 def encode(modules, entries, mmq, quantize, *, nv_module, nv_asm, chunk, parallel, weights,
            native_mmvq=None):
     """One immutable part: typed host metadata, names, then original ELF bytes."""

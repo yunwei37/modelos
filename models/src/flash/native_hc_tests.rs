@@ -127,7 +127,7 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
                 _ => unreachable!(),
             }), &addresses, (&|_| (0, 0), &[]), &mut |step, _| {
                 let modelos_core::gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { panic!("kernel") };
-                if [44,46].contains(&u32::from_le_bytes(role[..4].try_into().unwrap())) {
+                if [model.prompt().program_role(44), model.prompt().program_role(46)].contains(&role) {
                     let output = u64::from_le_bytes(parameters[296..304].try_into().unwrap());
                     let (x,w,n,k,stride) = if output == addresses[3] { (2,12,g.lr,g.n*g.hc,g.lr) }
                         else if output == addresses[5] { (4,13,g.n*g.hc,g.lr,g.n*g.hc) }

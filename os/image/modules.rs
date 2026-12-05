@@ -89,6 +89,12 @@ pub struct Registry<'a> {
     pub entries: &'a [Entry<'a>],
 }
 
+impl<'a> Registry<'a> {
+    pub fn role(self, role: &[u8]) -> gpu::Result<&'a Entry<'a>> {
+        self.entries.iter().find(|entry| entry.source().role == role).ok_or(gpu::Error::Missing)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

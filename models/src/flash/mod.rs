@@ -134,7 +134,12 @@ impl<'a> Model<'a> {
     ) -> Result<modelos_core::image::Program<'a>> {
         let source = self.prompt.module_source(module).map_err(|_| Error::Invalid)?;
         Ok(modelos_core::image::Program {
-            role: b"graph",
+            role: if function_only { symbol } else {
+                (0..self.prompt.kernels()).find_map(|index| {
+                    self.prompt.kernel(index).unwrap().filter(|entry| entry.module == module && entry.name.as_bytes() == symbol)
+                        .map(|_| self.prompt.program_role(index))
+                }).ok_or(Error::Invalid)?
+            },
             entry: symbol,
             offset: source
                 .offset

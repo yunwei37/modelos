@@ -167,7 +167,12 @@ impl<'a> Prompt<'a> {
             )
             .ok_or(Error::Invalid)
     }
-    /// Published dispatchable Registry slot, independent of prompt role aliases.
+    /// The published Registry role bytes; aliases borrow the same role value.
+    pub fn program_role(&self, index: u32) -> &'a [u8] {
+        let at = self.header.entry_at as usize + index as usize * size_of::<Entry>() + 8;
+        &self.data[at..at + 4]
+    }
+    /// Cold catalogue enumeration order for module loading.
     pub fn program_ordinal(&self, index: u32) -> u32 {
         unsafe { read::<Entry>(self.data, u64::from(self.header.entry_at) + u64::from(index) * size_of::<Entry>() as u64) }.unwrap().ordinal
     }

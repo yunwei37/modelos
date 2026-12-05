@@ -424,37 +424,20 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 )
             }
             "native_mtp_head_tail" => {
-                // map_ids_kernel uses only threadIdx.x, with 64 threads and no loop.
-                let weights = self.model.prompt().weights();
-                let g = weights.geometry();
-                let vocab = weights
-                    .global(6 + super::mtp::tensor::FRONT_COUNT * u32::from(weights.draft_options().is_some()))
+                let w = self.model.prompt().weights();
+                let vocab = w.global(6 + mtp::tensor::FRONT_COUNT * u32::from(w.draft_options().is_some()))
                     .map_err(|_| gpu::Error::Invalid)?;
-                let vocabulary = modelos_core::image::retained_range(self.operands, vocab.data, u64::from(vocab.ne0) * 4)?;
-                let stride = u64::from(g.n) * u64::from(g.hc);
-
-                let roles = [
-                    self.model.entry(self.registry, super::native_mtp_head::PROBABILITY_KEY)?,
-                    self.model.entry(self.registry, super::native_mtp_head::MAP_KEY)?,
-                    self.model.entry(self.registry, super::native_mtp_head::SELECT_KEY)?,
-                ];
-                let probability = Recipe::arguments::<40>([
-                    (8, range(1)?.address()), (4, u64::from(vocab.ne0)), (8, range(2)?.address()),
-                    (8, range(3)?.address()), (8, range(4)?.address()),
-                ]);
-                let map = Recipe::arguments::<20>([
-                    (8, range(2)?.address()), (8, vocabulary.address()), (4, u64::from(rows)),
-                ]);
-                let select = Recipe::arguments::<80>([
-                    (8, range(5)?.address()), (8, stride), (8, range(2)?.address()), (8, range(6)?.address()),
-                    (8, range(7)?.address()), (8, range(8)?.address()), (8, range(9)?.address()),
-                    (4, u64::from(scalar(0))), (8, range(3)?.address()), (8, range(10)?.address()),
-                ]);
-                sink(
-                    Command::Kernel { role: (roles[0], None, &[], &[]), parameters: probability.bytes(), grid: [8, rows, 1], block: [128, 1, 1], shared: 0 },
-                )?;
-                sink(Command::Kernel { role: (roles[1], None, &[], &[]), parameters: map.bytes(), grid: [1, 1, 1], block: [64, 1, 1], shared: 0 })?;
-                sink(Command::Kernel { role: (roles[2], None, &[], &[]), parameters: select.bytes(), grid: [1, 1, 1], block: [256, 1, 1], shared: 0 })
+                let vocabulary = retained_range(self.operands, vocab.data, u64::from(vocab.ne0) * 4)?;
+                self.model.recipe.stage(op.as_bytes(), 0, |name| Ok(i64::from(match name {
+                    b"rows" => rows, b"vocab" => vocab.ne0, b"row" => scalar(0),
+                    _ => return Err(gpu::Error::Missing),
+                })), &[range(1)?.address(), range(2)?.address(), range(3)?.address(), range(4)?.address(),
+                    vocabulary.address(), range(5)?.address(), range(6)?.address(), range(7)?.address(),
+                    range(8)?.address(), range(9)?.address(), range(10)?.address()],
+                    (&|_| (0, 0), &[]), &mut |step, _| {
+                    let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { return Err(gpu::Error::Invalid) };
+                    sink(Command::Kernel { role: (self.registry.role(role)?, None, &[], &[]), parameters, grid, block, shared })
+                })
             }
             "native_expert_input" => {
                 if let Some(cpu) = exchange.filter(|_| !self.plans[layer as usize].resident) {
@@ -755,11 +738,9 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 Ok(())
             }
             "native_gdn_commit" => {
-                use super::native_commit::*;
                 use gpu::Error;
                 let [records, qkv, convolved, gate, beta] = [0, 1, 2, 3, 4].map(range);
                 let (records, qkv, convolved, gate, beta) = (records?, qkv?, convolved?, gate?, beta?);
-                let roles = [role(CONV_KEY)?, role(STEP_KEY)?];
                 let g = self.model.prompt().weights().geometry();
                 let channels = g.channels().ok_or(Error::Bounds)?;
                 for group in self.banks.commit_rows() {
@@ -777,29 +758,19 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     let gate = group.slice(gate, u64::from(g.hv) * 4);
                     let beta = group.slice(beta, u64::from(g.hv) * 4);
 
-                    // One retained layer per launch: unused layer strides are zero,
-                    // independent of the Request partition and other layer arenas.
-                    let conv = Recipe::arguments::<CONV_BYTES>([
-                        (8, history.address()), (8, 0), (8, qkv.address()), (8, 0),
-                        (4, u64::from(channels)), (8, records.address()),
-                    ]);
-                    let step = Recipe::arguments::<STEP_BYTES>([
-                        (8, recurrence.address()), (8, 0), (8, h.address()), (8, 0),
-                        (4, u64::from(channels)), (8, gate.address()), (8, beta.address()), (8, 0),
-                        (4, u64::from(g.hk)), (4, u64::from(g.hv)), (8, records.address()),
-                    ]);
-                    sink(
-                        Command::Kernel { role: (roles[0], None, &[(group.bank, group.first, 0, &[0])], &[]), parameters: conv.bytes(), grid: [channels.div_ceil(256), 1, 1], block: [256, 1, 1], shared: 0 },
-                    )?;
-                    sink(Command::Kernel { role: (roles[1], None, &[(group.bank, group.first, 0, &[0])], &[]), parameters: step.bytes(), grid: [g.hv, 4, 1], block: [32, 4, 1], shared: 0 })?;
+                    self.record_recipe(op, sequence, |_| Ok(0), &[
+                        history.address(), qkv.address(), records.address(), recurrence.address(),
+                        h.address(), gate.address(), beta.address(),
+                    ], &[], &[
+                        self.bank_port(group.bank, group.first, 0), (0, 0), (0, 0),
+                        self.bank_port(group.bank, group.first, 0),
+                    ])?;
                 }
                 Ok(())
             }
             "native_qsa_commit" => {
-                use super::native_commit::*;
                 use gpu::Error;
                 let (records, key, snapshot) = (range(0)?, range(1)?, range(2)?);
-                let role = role(284)?;
                 let w = self.model.prompt().weights();
                 let g = w.geometry();
                 let s = self.model.state().qsa_layer(layer / g.attention_interval);
@@ -808,22 +779,6 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let t = w.tensor(layer, 25).map_err(|_| Error::Invalid)?;
                 let gamma = modelos_core::image::retained_range(self.operands, t.data, width * 4)?;
                 let rot = self.model.rotary().map_err(|_| Error::Invalid)?;
-                let mut args = IndexAppendLayers {
-                    position_stride: 1,
-                    epsilon: g.eps.to_bits(),
-                    max_cells: s.running.max_cells,
-                    scaling: Scaling {
-                        theta: rot.theta_scale,
-                        frequency: rot.freq_scale,
-                        corr_low: rot.corr_low,
-                        corr_high: rot.corr_high,
-                        extrapolation: rot.ext_factor,
-                        magnitude: rot.attn_factor,
-                    },
-                    table: RopeTable { cos: rot.cos, sin: rot.sin, max_pos: rot.max_pos },
-                    ..Default::default()
-                };
-                args.layers.gamma[0] = gamma.address();
                 for group in self.banks.commit_rows() {
                     let records = self.banks.commit_record(&group, records).head((u64::from(group.rows) + 2) * 4);
                     let tail = group.bank.range(s.running.tail, tail_bytes).map_err(|_| Error::Invalid)?;
@@ -833,147 +788,95 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     let block_positions = group.bank.range(s.running.block_position, 4).map_err(|_| Error::Invalid)?;
                     let key = group.slice(key, width * 4);
                     let snapshot = snapshot.sub(u64::from(group.first) * tail_bytes, tail_bytes);
-                    args.layers.tail_source[0] = if group.rows != 0 { snapshot.address() } else { 0 };
-                    args.layers.tail[0] = tail.address();
-                    args.layers.dead[0] = dead.address();
-                    args.layers.pooled[0] = pooled.address();
-                    args.layers.block_positions[0] = block_positions.address();
-                    args.input = key.address();
-                    args.positions = records.address() + 8;
-                    args.steps = group.rows;
-                    let parameters = args.parameters();
-                    use super::program::{RowPatch, RowValue};
-                    let patches = [
-                        RowPatch { offset: core::mem::offset_of!(IndexAppendLayers, table), ..native_qsa::ROTARY[0] },
-                        RowPatch { offset: core::mem::offset_of!(IndexAppendLayers, table) + 8, ..native_qsa::ROTARY[1] },
-                        RowPatch { offset: 28, row: group.first, value: RowValue::ActiveRows, scale: 1 },
-                        RowPatch { offset: 168, row: group.first, value: RowValue::Active, scale: snapshot.address() },
-                    ];
-                    sink(Command::Kernel { role: (role, None, &[(group.bank, group.first, 0, &[296, 424, 552, 680])], &patches), parameters: parameters.bytes(), grid: [1, 1, 1], block: [256, 1, 1], shared: 0 })?;
+                    let port = |value: super::program::RowValue| {
+                        let ranges = self.model.slot_schema(0).ranges();
+                        ((1 + group.first * (ranges + 7) + ranges + value as u32) as u16,
+                            self.banks.row_value(group.first, value as usize, self.model))
+                    };
+                    self.record_recipe(op, sequence, |name| Ok(match name {
+                        b"rows" => i64::from(group.rows),
+                        b"active_rows" => self.banks.row_value(group.first, super::program::RowValue::ActiveRows as usize, self.model) as i64,
+                        b"active" => i64::from(group.rows != 0), b"eps" => i64::from(g.eps.to_bits()),
+                        b"max_cells" => i64::from(s.running.max_cells), b"theta" => i64::from(rot.theta_scale),
+                        b"frequency" => i64::from(rot.freq_scale), b"corr_low" => i64::from(rot.corr_low),
+                        b"corr_high" => i64::from(rot.corr_high), b"extrapolation" => i64::from(rot.ext_factor),
+                        b"magnitude" => i64::from(rot.attn_factor), b"max_pos" => i64::from(rot.max_pos),
+                        _ => return Err(gpu::Error::Missing),
+                    }), &[key.address(), records.address(), gamma.address(), snapshot.address(),
+                        tail.address(), dead.address(), pooled.address(), block_positions.address(), rot.cos, rot.sin],
+                        &[("active_rows", port(super::program::RowValue::ActiveRows)), ("active", port(super::program::RowValue::Active))],
+                        &[(0, 0), (0, 0), (0, 0), (0, 0),
+                            self.bank_port(group.bank, group.first, 0), self.bank_port(group.bank, group.first, 0),
+                            self.bank_port(group.bank, group.first, 0), self.bank_port(group.bank, group.first, 0),
+                            ((1 + self.model.slot_schema(0).ranges() + super::program::RowValue::Cos as u32) as u16, rot.cos),
+                            ((1 + self.model.slot_schema(0).ranges() + super::program::RowValue::Sin as u32) as u16, rot.sin)])?;
                 }
                 Ok(())
             }
             "native_ple_commit" => {
-                use super::native_commit::*;
                 use gpu::Error;
                 let (records, snapshots) = (range(0)?, range(1)?);
-                let role = role(COPY_KEY)?;
                 for group in self.banks.commit_rows() {
                     let records = self.banks.commit_record(&group, records).head((u64::from(group.rows) + 2) * 4);
                     let (canonical, bytes) = self.model.state().ple_history();
                     let history = group.bank.range(canonical, bytes).map_err(|_| Error::Invalid)?;
                     let snapshots = group.slice(snapshots, bytes);
 
-                    let args = CopyIndexed {
-                        output: history.address(),
-                        input: snapshots.address(),
-                        elements: bytes / 4,
-                        index: records.address() + 4,
-                        stride: bytes / 4,
-                    }
-                    .parameters();
-                    sink(Command::Kernel { role: (role, None, &[(group.bank, group.first, 0, &[0])], &[]), parameters: args.bytes(), grid: [(bytes / 4).div_ceil(256).min(64) as u32, 1, 1], block: [256, 1, 1], shared: 0 })?;
+                    self.record_recipe(op, sequence, |name| match name {
+                        b"elements" => Ok((bytes / 4) as i64), _ => Err(gpu::Error::Missing),
+                    }, &[history.address(), snapshots.address(), records.address()], &[],
+                        &[self.bank_port(group.bank, group.first, 0)])?;
                 }
                 Ok(())
             }
             "native_gdn_phase" => {
-                use crate::flash::native_gdn::{self as gdn, Groups, MAX_ROWS, AB_BYTES, CONV_BYTES, STEP_BYTES};
-                use crate::flash::program::{RowPatch, RowValue::*};
-                use gpu::Error;
-                let model = self.model;
-                let groups = self.banks;
-                let operands = self.operands;
-                let weights = model.prompt().weights();
-                let g = weights.geometry();
-                let tensor = |role, ne0, ne1, kind| {
-                    let w = weights.tensor(layer, role).map_err(|_| Error::Invalid)?;
-                    modelos_core::image::retained_range(
-                        operands,
-                        w.data,
-                        u64::from(ne0) * u64::from(ne1) * if kind == 0 { 4 } else { 2 },
-                    )
+                use super::program::RowValue;
+                let w = self.model.prompt().weights();
+                let g = w.geometry();
+                let channels = g.channels().ok_or(gpu::Error::Bounds)?;
+                let tensor = |role, elements, width| {
+                    let t = w.tensor(layer, role).map_err(|_| gpu::Error::Invalid)?;
+                    retained_range(self.operands, t.data, u64::from(elements) * width).map(|r| r.address())
                 };
-                match scalar(8) {
-                    0 => {
-                        let role = role(gdn::CONV_KEY)?;
-                        let channels = g.channels().ok_or(Error::Bounds)?;
-                        let conv_weight = tensor(13, g.conv, channels, 0)?;
-                        let (address, n) = model.state()
-                            .gdn_layer(layer - layer / g.attention_interval);
-                        let at = weights.state().map_err(|_| Error::Invalid)?.gdn_conv_offset;
-                        let qkv = range(1)?;
-                        let convolved = range(4)?;
-                        // A fixed launch per global row. The original ABI indexes both
-                        // QKV and output by the request-local first scalar.
-                        for group in groups.groups() {
-                          for (local, row) in (group.first..group.first + group.rows).enumerate() {
-                            let state = group.bank.range(address, n).map_err(|_| Error::Invalid)?;
-                            let patches = [
-                                RowPatch { offset: 8, row, value: First, scale: u64::from(channels) * 4 },
-                                RowPatch { offset: 24, row, value: First, scale: u64::from(channels) * 4 },
-                                RowPatch { offset: 40, row, value: Local, scale: 1 << 32 },
-                            ];
-                            let conv = Recipe::arguments::<CONV_BYTES>([
-                                (8, state.address() + at),
-                                (8, qkv.address() + u64::from(group.first) * u64::from(channels) * 4),
-                                (8, conv_weight.address()),
-                                (8, convolved.address() + u64::from(group.first) * u64::from(channels) * 4),
-                                (4, u64::from(channels)), (4, u64::from(2 * g.hk)), (4, u64::from(g.eps.to_bits())),
-                                (4, local as u64), (1, u64::from(o[3].bytes != 0)),
-                            ]);
-                            sink(Command::Kernel { role: (role, None, &[(group.bank, row, 0, &[0])], &patches), parameters: conv.bytes(), grid: [channels / 128, 1, 1], block: [128, 1, 1], shared: 0 })?;
-                          }
-                        }
-                    }
-                    1 => {
-                        let role = role(gdn::ab_key(rows)?)?;
-                        let ab = Recipe::arguments::<AB_BYTES>([
-                            (8, range(0)?.address()), (8, tensor(11, g.n, g.hv, 30)?.address()),
-                            (8, tensor(12, g.n, g.hv, 30)?.address()), (8, tensor(15, g.hv, 1, 0)?.address()),
-                            (8, tensor(16, g.hv, 1, 0)?.address()), (8, range(5)?.address()), (8, range(6)?.address()),
-                            (4, u64::from(g.n)), (4, u64::from(g.hv)), (4, u64::from(rows)),
-                        ]);
-                        sink(Command::Kernel { role: (role, None, &[], &[]), parameters: ab.bytes(), grid: [g.hv, 1, 1], block: [64, 1, 1], shared: 0 })?;
-                    }
-                    2 => {
-                        let keep = if o[3].bytes == 0 { None } else { Some(range(3)?) };
-                        let role = role(102 + u32::from(keep.is_none()) * 2)?;
-                        let channels = g.channels().ok_or(Error::Bounds)?;
-                        let (address, n) = model.state()
-                            .gdn_layer(layer - layer / g.attention_interval);
-                        let bank = groups.primary();
-                        let state = bank.range(address, n).map_err(|_| Error::Invalid)?;
-                        // GdnGroups has no count guard. Supply a valid bank at every fixed
-                        // grid.y entry; zero-width entries perform no recurrence or store.
-                        let mut table = Groups { count: rows as i32, ..Groups::default() };
-                        let offsets: [_; MAX_ROWS] = core::array::from_fn(|row| [112 + row * 8]);
-                        let bindings: heapless::Vec<_, { MAX_ROWS + 1 }> = core::iter::once((bank, 0, 0, &[0][..]))
-                            .chain(groups.iter_rows().map(|g| (g.bank, g.first, 0, &offsets[g.first as usize][..]))).collect();
-                        let mut patches = [RowPatch { offset: 0, row: 0, value: PairRows, scale: 1 }; MAX_ROWS / 2];
-                        for group in groups.groups() {
-                          for (local, row) in (group.first..group.first + group.rows).enumerate() {
-                            table.state[row as usize] = group.bank.range(address, n).map_err(|_| Error::Invalid)?.address();
-                            table.keep[row as usize] = keep.map_or(0, |r| r.address());
-                            table.first[row as usize] = row as i32;
-                            table.rows[row as usize] = if local == 0 { group.rows as i32 } else { 0 };
-                            if row % 2 == 0 {
-                                patches[row as usize / 2] = RowPatch { offset: 272 + row as usize * 4, row, value: PairRows, scale: 1 };
-                            }
-                          }
-                        }
-                        let step = Recipe::arguments::<STEP_BYTES>([
-                            (8, state.address()), (8, range(4)?.address()), (4, u64::from(channels)),
-                            (8, range(5)?.address()), (8, range(6)?.address()), (8, range(2)?.address()),
-                            (8, tensor(14, g.s, 1, 0)?.address()), (4, u64::from(g.eps.to_bits())), (8, range(7)?.address()),
-                            (4, u64::from(g.hk)), (4, u64::from(g.hv)), (4, u64::from(rows)),
-                            (8, keep.map_or(0, |r| r.address())), (4, 0), (8, 0),
-                        ].into_iter()
-                            .chain(table.state.into_iter().chain(table.keep).map(|v| (8, v)))
-                            .chain(table.first.into_iter().chain(table.rows).map(|v| (4, u64::from(v as u32))))
-                            .chain([(4, u64::from(table.count as u32)), (4, 0)]));
-                        sink(Command::Kernel { role: (role, None, &bindings, &patches[..rows.div_ceil(2) as usize]), parameters: step.bytes(), grid: [g.hv, rows, 1], block: [128, 4, 1], shared: 0 })?;
-                    }
-                    _ => return Err(Error::Invalid),
+                let (address, bytes) = self.model.state().gdn_layer(layer - layer / g.attention_interval);
+                let at = w.state().map_err(|_| gpu::Error::Invalid)?.gdn_conv_offset;
+                let bank = self.banks.primary();
+                let mut addresses = [0; 24];
+                addresses[..16].copy_from_slice(&[
+                    0, range(1)?.address(), tensor(13, g.conv * channels, 4)?, range(4)?.address(),
+                    range(0)?.address(), tensor(11, g.n*g.hv, 2)?, tensor(12, g.n*g.hv, 2)?,
+                    tensor(15, g.hv, 4)?, tensor(16, g.hv, 4)?, range(5)?.address(), range(6)?.address(),
+                    bank.range(address, bytes).map_err(|_| gpu::Error::Invalid)?.address(),
+                    range(2)?.address(), tensor(14, g.s, 4)?, range(7)?.address(),
+                    if o[3].bytes == 0 { 0 } else { range(3)?.address() },
+                ]);
+                let mut bindings = [(0, 0); 24];
+                bindings[11] = self.bank_port(bank, 0, 0);
+                for group in self.banks.iter_rows() {
+                    let row = group.first;
+                    addresses[16 + row as usize] = group.bank.range(address, bytes).map_err(|_| gpu::Error::Invalid)?.address();
+                    bindings[16 + row as usize] = self.bank_port(group.bank, row, 0);
+                }
+                for group in self.banks.groups() {
+                  for row in group.first..group.first + group.rows {
+                    addresses[0] = group.bank.range(address, bytes).map_err(|_| gpu::Error::Invalid)?.address() + at;
+                    bindings[0] = self.bank_port(group.bank, row, 0);
+                    let port = |r, value: RowValue| ((1 + r * (self.model.slot_schema(0).ranges() + 7)
+                        + self.model.slot_schema(0).ranges() + value as u32) as u16,
+                        self.banks.row_value(r, value as usize, self.model));
+                    self.record_recipe(op, sequence, |name| Ok(match name {
+                        b"rows" => i64::from(rows), b"phase" => i64::from(scalar(8)), b"row" => i64::from(row),
+                        b"first" => i64::from(group.first), b"local" => i64::from(row - group.first),
+                        b"keep" => i64::from(o[3].bytes != 0),
+                        b"pair0" => self.banks.row_value(0, RowValue::PairRows as usize, self.model) as i64,
+                        b"pair1" => if rows > 2 { self.banks.row_value(2, RowValue::PairRows as usize, self.model) as i64 } else { 0 },
+                        b"pair2" => if rows > 4 { self.banks.row_value(4, RowValue::PairRows as usize, self.model) as i64 } else { 0 },
+                        b"pair3" => if rows > 6 { self.banks.row_value(6, RowValue::PairRows as usize, self.model) as i64 } else { 0 },
+                        _ => return Err(gpu::Error::Missing),
+                    }), &addresses, &[("first", port(row, RowValue::First)), ("local", port(row, RowValue::Local)),
+                        ("pair0", port(0, RowValue::PairRows)), ("pair1", port(2, RowValue::PairRows)),
+                        ("pair2", port(4, RowValue::PairRows)), ("pair3", port(6, RowValue::PairRows))], &bindings)?;
+                  }
                 }
                 Ok(())
             }
@@ -993,33 +896,13 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     identity: range(8)?,
                     fixup: Some(range(9)?),
                 };
-                let mut chosen = None;
-                for i in 0..self.model.prompt().mmq_rows() {
-                    let entry = self.model.prompt().mmq(i).map_err(|_| gpu::Error::Invalid)?;
-                    if entry.kind == 8 {
-                        chosen = Some(entry);
-                        break;
-                    }
-                }
-                let entry = chosen.ok_or(gpu::Error::Missing)?;
-                let quantizer = self.model
-                    .prompt()
-                    .quantize(entry.layout)
-                    .map_err(|_| gpu::Error::Invalid)?[0]
-                    .ok_or(gpu::Error::Missing)?;
-                let input = range(4)?
-                    .head(u64::from(rows) * u64::from(g.n) * 4);
+                let input = range(4)?.head(u64::from(rows) * u64::from(g.n) * 4);
                 let quantized = buffers.quantized.head(super::mmq::q8_bytes(rows, g.n)?);
-
-                // Original quantize(x, nullptr, ..., Q8_0, N, N, rows), including
-                // channels=1. ggml's host wrapper passes n_expert_used=0 for the
-                // non-scatter device entry, independently of the host ne3=1.
-                let a = Recipe::arguments::<256>([
-                    (8, input.address()), (8, 0), (8, quantized.address()), (8, u64::from(g.n)), (8, u64::from(g.n)),
-                    (8, u64::from(rows) * u64::from(g.n)), (8, u64::from(rows) * u64::from(g.n)),
-                    (8, u64::from(g.n).next_multiple_of(512)), (4, (rows) as u64), (4, (1) as u64), (4, (0) as u64),
-                ]);
-                sink(Command::Kernel { role: (self.model.entry(self.registry, quantizer)?, None, &[], &[]), parameters: a.bytes(), grid: [rows, g.n.div_ceil(512), 1], block: [128, 1, 1], shared: 0 })?;
+                self.model.recipe.stage(b"mtp_quantize", 0, |_| Ok(i64::from(rows)),
+                    &[input.address(), quantized.address()], (&|_| (0, 0), &[]), &mut |step, _| {
+                    let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { return Err(gpu::Error::Invalid) };
+                    sink(Command::Kernel { role: (self.registry.role(role)?, None, &[], &[]), parameters, grid, block, shared })
+                })?;
                 self.model.dense_calls(self.registry,
                     &Dense {
                         kind: 8,
@@ -1052,7 +935,6 @@ impl<'a> Vocabulary<'_, 'a, '_> {
             ),
             "native_ple" => {
                 use gpu::Error;
-                use gpu::program::Step;
                 let input = range(0)?;
                 let residual = range(1)?;
                 let key = range(2)?;
@@ -1087,7 +969,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let projection_weights = [projections[0]?, projections[1]?];
                 for (row, bank) in self.banks.iter_rows().map(|group| (u64::from(group.first), group.bank)) {
                     let history = bank.range(canonical, history_bytes).map_err(|_| Error::Invalid)?;
-                    self.model.recipe.stage(b"native_ple", 0, |name| Ok(match name {
+                    self.record_recipe(op, sequence, |name| Ok(match name {
                         b"rows" => i64::from(rows), b"row" => row as i64,
                         _ => return Err(Error::Missing),
                     }), &[
@@ -1099,16 +981,12 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         conv_weight.address(), history.address(), input.address(),
                         projection_weights[0].address(), projection_weights[1].address(),
                         key.address(), value.address(),
-                    ], (&|_| (0, 0), &[]), &mut |step, _| {
-                        let Step::Kernel { role, parameters, grid, block, shared } = step
-                            else { return Err(Error::Invalid) };
-                        let index = u32::from_le_bytes(role[..4].try_into().unwrap());
-                        let state = u32::from_le_bytes(role[4..].try_into().unwrap());
-                        let offset = [state.wrapping_sub(1) as usize];
-                        let bindings = [(bank, row as u32, 0, &offset[..])];
-                        sink(Command::Kernel { role: (self.model.entry(self.registry, index)?, None,
-                            &bindings[..usize::from(state != 0)], &[]), parameters, grid, block, shared })
+                    ], &[], &{
+                        let mut bindings = [(0, 0); 19];
+                        bindings[13] = self.bank_port(bank, row as u32, 0);
+                        bindings
                     })?;
+
                 }
                 Ok(())
             }
@@ -1145,19 +1023,13 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 for (i, address) in addresses[..count].iter_mut().enumerate() {
                     *address = range(i)?.address();
                 }
-                self.model.recipe.stage(op.as_bytes(), 0, |name| Ok(i64::from(
+                let mut bindings = [(0, 0); 16];
+                bindings[13] = self.bank_port(bank, 0, 0);
+                if op == "gdn" { bindings[14] = bindings[13]; }
+                self.record_recipe(op, sequence, |name| Ok(i64::from(
                     if name == b"eps" { g.eps.to_bits() } else { rows })),
-                    &addresses[..if op == "ple" { 16 } else { 15 }], (&|_| (0, 0), &[]), &mut |step, _| {
-                    let modelos_core::gpu::program::Step::Kernel {
-                        role, parameters, grid, block, shared,
-                    } = step else { return Err(gpu::Error::Invalid) };
-                    let role: &[u8; 8] = role.try_into().map_err(|_| gpu::Error::Invalid)?;
-                    let index = u32::from_le_bytes(role[..4].try_into().unwrap());
-                    let state = u32::from_le_bytes(role[4..].try_into().unwrap());
-                    let offset = [state.wrapping_sub(1) as usize];
-                    let bindings = [(bank, 0, 0, &offset[..])];
-                    sink(Command::Kernel { role: (self.model.entry(self.registry, index)?, None, &bindings[..usize::from(state != 0)], &[]), parameters: parameters, grid: grid, block: block, shared })
-                })
+                    &addresses[..if op == "ple" { 16 } else { 15 }], &[], &bindings)
+
             }
             "projection" => {
                 let output = range(5)?;
@@ -1656,9 +1528,32 @@ impl Model<'_> {
         }), &addresses[..n], (&|_| (0, 0), &[]), &mut |step, _| {
             let modelos_core::gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step
                 else { return Err(gpu::Error::Invalid) };
-            let index = u32::from_le_bytes(role.get(..4).ok_or(gpu::Error::Invalid)?.try_into().unwrap());
-            sink(Command::Kernel { role: (self.entry(registry, index)?, None, &[], &[]),
+            sink(Command::Kernel { role: (registry.role(role)?, None, &[], &[]),
                 parameters, grid, block, shared })
         })
+    }
+}
+
+impl Vocabulary<'_, '_, '_> {
+    fn bank_port(&self, bank: &BankBinding<'_>, row: u32, index: u32) -> (u16, u64) {
+        let schema = self.model.slot_schema(bank.selected());
+        if schema.ranges() == 0 { return (0, 0); }
+        ((1 + row * (schema.ranges() + 7) + index) as u16, schema.range(index).1)
+    }
+    fn record_recipe(
+        &self, stage: &str, sequence: &mut Sequence<'_>, input: impl Fn(&[u8]) -> gpu::Result<i64>,
+        addresses: &[u64], inputs: &[(&str, (u16, u64))], bindings: &[(u16, u64)],
+    ) -> gpu::Result<()> {
+        self.model.recipe.stage(stage.as_bytes(), 0, input, addresses,
+            (&|name| inputs.iter().find(|p| p.0.as_bytes() == name).map_or((0, 0), |p| p.1), bindings),
+            &mut |step, bindings| {
+                let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { return Err(gpu::Error::Invalid) };
+                let entry = self.registry.role(role)?;
+                sequence.kernel(entry.resources(), entry.template(), parameters, grid, block, shared, None, entry.vendor)?;
+                for (offset, port, base, scale) in bindings.filter(|p| p.1 != 0) {
+                    sequence.argument(offset, port, base, scale);
+                }
+                Ok(())
+            })
     }
 }

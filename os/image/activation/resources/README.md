@@ -137,3 +137,7 @@ lookups must be recorded against their new addresses. Binding relocates slot
 descriptors, signals, timing, context roots, worker flags, COPY operands and
 declared row/state arguments within that activation. Final C7 retirement drops
 the index before releasing initial or additional RAM.
+
+Program preparation declares one required binding slot and an optional second.
+The layout, packed requirements and fenced handoff carry that same pair directly;
+the model constructs BindingSlots without an empty-first-slot refusal.

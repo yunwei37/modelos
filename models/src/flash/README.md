@@ -13,8 +13,9 @@ Program builders lower original embedding, PLE, HC, GDN, QSA, Rows
 and Expert operations into the shared GPU recorder. Prompt GDN projection order
 is declared in the Image graph; convolution selection, recurrence tiles and state
 writes use its launch recipe. Prompt QSA, MTP attention and subset-head tail,
-shared/combine, native GDN/QSA, MMVQ, PLE and banked Commit stages lower
-directly in the vocabulary without temporary operand records.
+shared/combine, native QSA and MMVQ stages lower directly in the vocabulary.
+Native GDN, PLE, MTP experts/head and banked Commit take their original
+parameter frames, launch order and selection predicates from the Image recipe.
 Embedding, broadcast, E-9 identity/add and native HC reads/writes take their
 launches and parameter frames from the Image recipe. Rust resolves their
 weight and buffer bindings; resident planning stays at its Join boundary. Dense MMQ
@@ -30,7 +31,10 @@ recorder bindings; TopK retains its cluster launch. Index and KV append consume
 bank iterators directly; the vocabulary emits banked score/TopK after all appends.
 QSA recording resolves only the pools consumed by its emitted kernels. Index
 append keeps its own tail and block-position mappings and their ownership.
-Builders resolve Image kernel roles to published Registry ordinals. Activation binds full
+Image recipes emit the Registry's opaque roles directly; recorders do not decode
+Flash kernel numbers or pack state offsets into roles. State and row operands
+declare their existing Program bindings, which the recipe carries into Sequence
+relocations. Other builders resolve the same role bytes from their admitted catalogue. Activation binds full
 Program sources, including the module extent and original symbol, in that same order.
 `models/flash/programs.py` fixes
 vocabulary ordinals before variable MMQ rows. Recording launches that Entry directly.

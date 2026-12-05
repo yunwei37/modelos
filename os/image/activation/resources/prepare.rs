@@ -206,12 +206,7 @@ impl PrepareBackings {
                 .map_or(ptr::null(), |mapped| mapped.mapping() as *const _)
         });
         let requirements = self.requirements;
-        let mut slots = [None, None];
-        for (out, declared) in slots.iter_mut().zip(requirements.slots) {
-            let Some(declared) = declared else {
-                continue;
-            };
-            *out = Some(PreparationSlot {
+        let mut slot = |declared: super::plan::SlotRequirements| Ok::<_, Error>(PreparationSlot {
                 storage: SlotStorage {
                     rows: mapped_range(declared.rows, &mappings),
                     descriptor_source: (declared.descriptor_source.bytes != 0).then(|| mapped_range(declared.descriptor_source, &mappings)),
@@ -229,7 +224,7 @@ impl PrepareBackings {
                 relocations: alias(declared.relocations, &mut *self.ram.get())?,
                 extra: alias(declared.extra, &mut *self.ram.get())?,
             });
-        }
+        let slots = (slot(requirements.slots.0)?, requirements.slots.1.map(&mut slot).transpose()?);
         if self.sources.is_none() {
             self.sources = Some(Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), free: UnsafeCell::new(TemplateStorage {
                 descriptors: alias(requirements.template_descriptors, &mut *self.ram.get())?,
@@ -342,7 +337,7 @@ mod tests {
             template_descriptors: RegionRequirement::default(),
             template_push: RegionRequirement::default(),
             template_relocations: RegionRequirement::default(),
-            slots: [None, None],
+            slots: (Default::default(), None),
             backings,
         }
     }
@@ -370,9 +365,8 @@ mod tests {
         let slots = original.allocations.as_ptr();
         let mut moved = alloc::boxed::Box::new(original);
         assert_eq!(moved.allocations.as_ptr(), slots);
-        let handoff = unsafe { moved.handoff() }.unwrap();
-        assert!(handoff.slots.iter().all(Option::is_none));
-        assert!(Rc::ptr_eq(&handoff.template, &unsafe { moved.handoff() }.unwrap().template));
+        assert_eq!(moved.requirements.slots.0, Default::default());
+        assert!(moved.requirements.slots.1.is_none());
     }
 
     #[test]
@@ -406,36 +400,47 @@ mod tests {
         assert!(unsafe { alias::<u32>(region(0, 0, 0), &mut ram) }.unwrap().is_empty());
         let (_pool, mut owner) = with_ram(4096);
         unsafe { objects::with_memory(|memory| memory.act_for(1)) };
+        let empty = core::alloc::Layout::new::<()>();
         owner.requirements = PrepareRequirements::from_layout(crate::model::PreparationLayout {
             template_descriptors: core::alloc::Layout::array::<u8>(3).unwrap(),
             template_push: core::alloc::Layout::array::<u32>(3).unwrap(),
             template_relocations: core::alloc::Layout::array::<RelocationSlot>(0).unwrap(),
-            slots: [None, None],
+            slots: (crate::model::PreparationSlotLayout {
+                rows: empty, descriptor_source: empty, descriptors: empty, push: empty,
+                readback: empty, signal: empty, relocations: empty, extra: empty,
+            }, None),
         }).unwrap();
         let base = unsafe { (&*owner.ram.get())[0].as_ref().unwrap().pointer() };
         unsafe { ptr::write_bytes(base, 0xAA, 4096) };
-        let handoff = unsafe { owner.handoff() }.unwrap();
-        let template = unsafe { &mut *handoff.template.free.get() };
+        let requirements = owner.requirements;
+        let borrow_sources = || Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), ram: owner.ram.clone(), free: UnsafeCell::new(unsafe { TemplateStorage {
+            descriptors: alias(requirements.template_descriptors, &mut *owner.ram.get()).unwrap(),
+            push_words: alias(requirements.template_push, &mut *owner.ram.get()).unwrap(),
+            relocations: alias(requirements.template_relocations, &mut *owner.ram.get()).unwrap(),
+        } }) });
+        let sources = borrow_sources();
+        let template = unsafe { &mut *sources.free.get() };
         assert_eq!(template.descriptors.as_ptr(), base.cast_const());
         template.descriptors.fill(0x11);
         template.push_words.fill(0x22334455);
         let bytes = unsafe { core::slice::from_raw_parts(base, 4096) };
         assert_eq!(&bytes[..4], &[0x11, 0x11, 0x11, 0xAA]);
         assert_eq!(&bytes[4..8], &0x22334455u32.to_ne_bytes());
-        let first = unsafe { handoff.template.allocate((512, 32, 1)) }.unwrap();
+        let first = unsafe { sources.allocate((512, 32, 1)) }.unwrap();
         first.descriptors.fill(0x6c);
-        let second = unsafe { handoff.template.allocate((256, 16, 1)) }.unwrap();
+        let second = unsafe { sources.allocate((256, 16, 1)) }.unwrap();
         unsafe { objects::with_memory(|m| m.replace_ram_shares(alloc::vec![(1, m.owned(1, Tier::Ram).1)])) };
-        assert!(matches!(unsafe { handoff.template.allocate((2 << 20, 16, 1)) }, Err(Error::Capacity)));
-        let third = unsafe { handoff.template.allocate((256, 16, 1)) }.unwrap();
+        assert!(matches!(unsafe { sources.allocate((2 << 20, 16, 1)) }, Err(Error::Capacity)));
+        let third = unsafe { sources.allocate((256, 16, 1)) }.unwrap();
         assert!(first.descriptors.iter().all(|&byte| byte == 0x6c));
-        let objects: alloc::vec::Vec<_> = unsafe { &*handoff.template.ram.get() }.iter().flatten().map(|r| r.object()).collect();
+        let objects: alloc::vec::Vec<_> = unsafe { &*sources.ram.get() }.iter().flatten().map(|r| r.object()).collect();
         assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.owner(id) == Ok(1) && m.get(id).unwrap().location.tier == Tier::Ram)) });
-        drop((first, second, third, handoff));
-        let fresh = unsafe { owner.handoff() }.unwrap();
-        assert!(unsafe { &*fresh.template.cache.get() }.is_empty());
-        assert_ne!(unsafe { &*fresh.template.free.get() }.descriptors.as_ptr(), base.cast_const());
-        assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.get(id).is_ok())) });
+        drop((first, second, third));
+        unsafe { sources.retire() }.unwrap();
+        let fresh = borrow_sources();
+        assert!(unsafe { &*fresh.cache.get() }.is_empty());
+        assert_eq!(unsafe { &*fresh.free.get() }.descriptors.as_ptr(), base.cast_const());
+        assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.get(id).is_err())) });
         unsafe { retire_regions(&mut *owner.ram.get(), 0) }.unwrap();
         assert!(unsafe { objects::with_memory(|m| objects.iter().all(|&id| m.get(id).is_err())) });
     }

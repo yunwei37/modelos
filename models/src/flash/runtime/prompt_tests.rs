@@ -103,7 +103,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let preparation_map = owner.map(0xc000000000, preparation_support::capacity(preparation_layout));
         let mut preparation_cpu = std::vec![0; preparation_map.bytes() as usize + preparation_support::alignment(preparation_layout)];
         let (handoff, _, _, _) = unsafe { preparation_support::handoff(preparation_layout, &preparation_map, &mut preparation_cpu) };
-        let preparation = crate::activation::preparation::Preparation::new(handoff).unwrap();
+        let preparation = crate::activation::preparation::Preparation::new(handoff);
         let mut arguments = unsafe { NativeExecutionArguments::initialize(&layout, &model,
             core::slice::from_raw_parts_mut(cpu, layout.frame.size())) }.unwrap();
         arguments.host = Some(MappedRange::new(&host, 0, layout.frame.size() as u64));
@@ -435,7 +435,7 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
         let preparation_map = owner.map(0xc000000000, preparation_support::capacity(preparation_layout));
         let mut preparation_cpu = std::vec![0; preparation_map.bytes() as usize + preparation_support::alignment(preparation_layout)];
         let (handoff, _, _, _) = unsafe { preparation_support::handoff(preparation_layout, &preparation_map, &mut preparation_cpu) };
-        let preparation = crate::activation::preparation::Preparation::new(handoff).unwrap();
+        let preparation = crate::activation::preparation::Preparation::new(handoff);
         let mut frame = unsafe { NativeExecutionArguments::initialize(&layout, &model,
             core::slice::from_raw_parts_mut(cpu, layout.frame.size())) }.unwrap();
         frame.host = Some(MappedRange::new(&host, 0, layout.frame.size() as u64));

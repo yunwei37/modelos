@@ -319,7 +319,7 @@ pub unsafe fn run(
     let shape = model.architecture().shape_class(qwen::arch::HYBRID_DECODE_CLASS)
         .or_else(|| model.architecture().shape_classes().next()).ok_or(Error::Invalid)?;
     let preparation_layout = model.preparation_layout(shape, state_layout, module_layout.largest_constant)?;
-    let slot_layout = preparation_layout.slots[0].as_ref().unwrap();
+    let slot_layout = &preparation_layout.slots.0;
     let output = mapping(driver, &mut memory, slot_layout.readback.size() as u64)?;
     let extra_map = mapping(driver, &mut memory, slot_layout.extra.size() as u64)?;
     let layers = model.layers().collect::<Vec<_>>();
@@ -354,14 +354,14 @@ pub unsafe fn run(
     let preparation = crate::activation::preparation::Preparation::new(PreparationHandoff {
         template: Rc::new(modelos_core::image::activation::resources::TemplateSources::new(
             gpu::program::TemplateStorage { descriptors: &mut [], push_words: &mut [], relocations: &mut [] })),
-        slots: [Some(PreparationSlot {
+        slots: (PreparationSlot {
             storage: SlotStorage { rows: range(&row_map), descriptor_source: None, descriptors: unused,
                 push: unused, readback: range(&output), signal: unused, extra: Some(range(&extra_map)) },
             rows,
             descriptor_source: &mut [], push: &mut [], readback, signal: &mut [],
             relocations: &mut [], extra,
-        }), None],
-    })?;
+        }, None),
+    });
     status((driver.sync)())?;
     let mut binding = Binding::after_vendor_activation(Source::Hybrid(rounds), inputs, &preparation, registry,
         Vendor::new(driver, false));

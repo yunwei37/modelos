@@ -245,7 +245,7 @@ fn with_committed_slot(model: &Model<'_>, test: impl FnOnce(&mut FlashSlot<'_>))
     let preparation_map = owner.map(0xc000000000, preparation_support::capacity(preparation_layout));
     let mut preparation_cpu = std::vec![0; preparation_map.bytes() as usize + preparation_support::alignment(preparation_layout)];
     let (handoff, _, _, _) = unsafe { preparation_support::handoff(preparation_layout, &preparation_map, &mut preparation_cpu) };
-    let preparation = crate::activation::preparation::Preparation::new(handoff).unwrap();
+    let preparation = crate::activation::preparation::Preparation::new(handoff);
     let mut arguments = unsafe {
         NativeExecutionArguments::initialize(
             &layout,
@@ -347,7 +347,7 @@ fn flash_declares_and_retains_the_c7_preparation_handoff() {
         let state = context.state_layout().unwrap();
         assert!(context.preparation_layout(modelos_core::model::graph::ShapeClassId(shape.0 + 100), state, 2048).unwrap().is_none());
         let preparation_layout = context.preparation_layout(shape, state, 2048).unwrap().unwrap();
-        for slot in preparation_layout.slots.map(Option::unwrap) {
+        for slot in core::iter::once(preparation_layout.slots.0).chain(preparation_layout.slots.1) {
             assert_eq!((slot.descriptor_source, slot.descriptors, slot.push),
                 (preparation_layout.template_descriptors, preparation_layout.template_descriptors, preparation_layout.template_push));
         }
@@ -355,7 +355,7 @@ fn flash_declares_and_retains_the_c7_preparation_handoff() {
         let mapping = owner.map(0xc000000000, preparation_support::capacity(preparation_layout));
         let mut bytes = std::vec![0; mapping.bytes() as usize + preparation_support::alignment(preparation_layout)];
         let (handoff, _, _, _) = unsafe { preparation_support::handoff(preparation_layout, &mapping, &mut bytes) };
-        assert_eq!((handoff.slots[0].as_ref().unwrap().storage.rows.bytes(), handoff.slots[0].as_ref().unwrap().storage.readback.bytes()), (0, 0));
+        assert_eq!((handoff.slots.0.storage.rows.bytes(), handoff.slots.0.storage.readback.bytes()), (0, 0));
         let sources = handoff.template.clone();
         unsafe { (&mut *sources.cache.get()).insert(modelos_core::model::graph::TemplateKey { shape, mask: 0, dimensions: [0; 20] }, modelos_core::image::activation::resources::ProgramImage::Vendor(1, std::vec::Vec::new())); }
         unsafe { context.initialize_program_preparation(1, handoff) }.unwrap();

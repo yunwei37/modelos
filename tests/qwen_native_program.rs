@@ -110,13 +110,10 @@ fn charged_preparation_handoff_becomes_two_movable_binding_slots() {
     let handoff = unsafe {
         PreparationHandoff {
             template: std::rc::Rc::new(modelos_core::image::activation::resources::TemplateSources::new(template)),
-            slots: [
-                Some(slot_a.bind(&slot_a_map)),
-                Some(slot_b.bind(&slot_b_map)),
-            ],
+            slots: (slot_a.bind(&slot_a_map), Some(slot_b.bind(&slot_b_map))),
         }
     };
-    let preparation = Preparation::new(handoff).unwrap();
+    let preparation = Preparation::new(handoff);
     let first = preparation.slots.reserve().unwrap();
     let second = preparation.slots.reserve().unwrap();
     assert_ne!(first.storage().rows.address(), second.storage().rows.address());
@@ -728,7 +725,7 @@ fn actual_image_projection(
     )
     .unwrap()
     .expect("dense Factory declares its fixed Program preparation");
-    if binding_slots == 1 { preparation_layout.slots[1] = None; }
+    if binding_slots == 1 { preparation_layout.slots.1 = None; }
     // QMD and push addresses must fit the GPU's 40-bit command fields.
     let preparation_mapping = owner.map_in(
         memory::Tier::Ram,
@@ -746,8 +743,8 @@ fn actual_image_projection(
             &mut preparation_cpu,
         )
     };
-    let commands = (binding_slots == 2).then(|| preparation.slots.each_ref().map(|slot| {
-        let bytes = &*slot.as_ref().unwrap().descriptor_source;
+    let commands = (binding_slots == 2).then(|| ([&preparation.slots.0, preparation.slots.1.as_ref().unwrap()]).map(|slot| {
+        let bytes = &*slot.descriptor_source;
         (bytes.as_ptr(), bytes.len())
     }));
     let manual_preparation = if bridge {
@@ -764,8 +761,7 @@ fn actual_image_projection(
         Some(
             modelos_models::activation::preparation::Preparation::new(
                 preparation,
-            )
-            .unwrap(),
+            ),
         )
     };
     let mut manual_runtime = std::mem::MaybeUninit::uninit();

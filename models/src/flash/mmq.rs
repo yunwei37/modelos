@@ -59,8 +59,7 @@ impl<'image> Model<'image> {
             p.buffers.fixup.map_or(0, |f| f.address()), 0], (&|_| (0, 0), &[]), &mut |step, _| {
             let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step
                 else { return Err(gpu::Error::Invalid) };
-            let index = u32::from_le_bytes(role[..4].try_into().unwrap());
-            sink(Command::Kernel { role: (self.entry(registry, index)?, None, &[], &[]),
+            sink(Command::Kernel { role: (registry.role(role)?, None, &[], &[]),
                 parameters, grid, block, shared })
         })
     }

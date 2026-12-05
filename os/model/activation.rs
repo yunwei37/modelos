@@ -28,9 +28,6 @@ pub const RESOURCE_MAPPINGS: usize =
     RESOURCE_MAPS + crate::memory::state::kv::KV_EXTENTS - 1 + LOCAL_EXTENTS - 1;
 /// Workspace and argument aliases retained by the activation binding.
 pub const ACCEPTANCE_MAPS: usize = 2;
-/// A recorded Program may prepare its current and next known binding without
-/// sharing writable command storage between them.
-pub const PREPARATION_SLOTS: usize = 2;
 
 /// Required state extents. The Image owner applies its real device granules.
 #[derive(Clone, Copy)]
@@ -76,7 +73,8 @@ pub struct PreparationLayout {
     pub template_descriptors: Layout,
     pub template_push: Layout,
     pub template_relocations: Layout,
-    pub slots: [Option<PreparationSlotLayout>; PREPARATION_SLOTS],
+    /// One required binding and an optional second, with disjoint writable storage.
+    pub slots: (PreparationSlotLayout, Option<PreparationSlotLayout>),
 }
 impl PreparationLayout {
     /// Command bytes and one coherent completion word in the existing extra

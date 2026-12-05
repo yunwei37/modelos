@@ -18,7 +18,7 @@ pub fn capacity(layout: PreparationLayout) -> u64 {
     add(layout.template_descriptors);
     add(layout.template_push);
     add(layout.template_relocations);
-    for slot in layout.slots.into_iter().flatten() {
+    for slot in core::iter::once(layout.slots.0).chain(layout.slots.1) {
         add(slot.rows);
         add(slot.descriptor_source);
         add(slot.descriptors);
@@ -37,7 +37,7 @@ pub fn alignment(layout: PreparationLayout) -> usize {
     add(layout.template_descriptors);
     add(layout.template_push);
     add(layout.template_relocations);
-    for slot in layout.slots.into_iter().flatten() {
+    for slot in core::iter::once(layout.slots.0).chain(layout.slots.1) {
         add(slot.rows);
         add(slot.descriptor_source);
         add(slot.descriptors);
@@ -122,27 +122,18 @@ pub unsafe fn handoff<'a>(
     let mut output = [core::ptr::null::<UnsafeCell<i64>>(); 2];
     let mut output_count = [0; 2];
     let mut signal = [core::ptr::null::<UnsafeCell<u32>>(); 2];
-    for (index, (out, slot)) in slots.iter_mut().zip(layout.slots).enumerate() {
-        let Some(slot) = slot else { continue };
+    for (index, (out, slot)) in slots.iter_mut().zip(core::iter::once(layout.slots.0).chain(layout.slots.1)).enumerate() {
         let rows = preparation_alias::<UnsafeCell<u8>>(mapping, pointer, &mut cursor, slot.rows);
         let source = preparation_alias::<u8>(mapping, pointer, &mut cursor, slot.descriptor_source);
         let descriptors = preparation_range(mapping, &mut cursor, slot.descriptors);
         let push = preparation_alias::<u32>(mapping, pointer, &mut cursor, slot.push);
         let readback =
             preparation_alias::<UnsafeCell<i64>>(mapping, pointer, &mut cursor, slot.readback);
-        {
-            output[index] = pointer
-                .add((cursor - slot.readback.size() as u64) as usize)
-                .cast();
-            output_count[index] = slot.readback.size() / 8;
-        }
+        output[index] = readback.1.as_ptr();
+        output_count[index] = readback.1.len();
         let release =
             preparation_alias::<UnsafeCell<u32>>(mapping, pointer, &mut cursor, slot.signal);
-        {
-            signal[index] = pointer
-                .add((cursor - slot.signal.size() as u64) as usize)
-                .cast();
-        }
+        signal[index] = release.1.as_ptr();
         let relocations = preparation_alias::<core::mem::MaybeUninit<RelocationSlot>>(mapping, pointer, &mut cursor, slot.relocations);
         let extra = preparation_alias::<UnsafeCell<u64>>(mapping, pointer, &mut cursor, slot.extra);
         *out = Some(PreparationSlot {
@@ -178,7 +169,7 @@ pub unsafe fn handoff<'a>(
                 push_words: template.1.1,
                 relocations: template.2.1,
             })),
-            slots: slots,
+            slots: (slots[0].take().unwrap(), slots[1].take()),
         },
         core::array::from_fn(|i| core::slice::from_raw_parts(output[i], output_count[i])),
         signal.map(|p| &*p),

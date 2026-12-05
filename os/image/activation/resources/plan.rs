@@ -18,7 +18,6 @@ use crate::{
 
 const RAM_ROLES: usize = 6;
 const DEVICE_ROLES: usize = 3;
-const PREPARE_SLOTS: usize = 2;
 pub(super) const PREPARE_BACKINGS: usize = 2;
 
 /// One physical backing charged once even when several disjoint logical
@@ -100,7 +99,7 @@ pub(super) struct PrepareRequirements {
     pub template_push: RegionRequirement,
     /// Retained sites of the sealed template, never reused as recording scratch.
     pub template_relocations: RegionRequirement,
-    pub slots: [Option<SlotRequirements>; PREPARE_SLOTS],
+    pub slots: (SlotRequirements, Option<SlotRequirements>),
     pub backings: [Option<BackingRequirement>; PREPARE_BACKINGS],
 }
 
@@ -118,10 +117,7 @@ impl PrepareRequirements {
         let template_descriptors = ram(layout.template_descriptors)?;
         let template_push = ram(layout.template_push)?;
         let template_relocations = ram(layout.template_relocations)?;
-        let mut slots = [None; PREPARE_SLOTS];
-        for (output, declared) in slots.iter_mut().zip(layout.slots) {
-            let Some(declared) = declared else { continue };
-            *output = Some(SlotRequirements {
+        let mut slot = |declared: crate::model::PreparationSlotLayout| Ok::<_, Error>(SlotRequirements {
                 rows: ram(declared.rows)?,
                 descriptor_source: ram(declared.descriptor_source)?,
                 descriptors: pack_region(
@@ -136,7 +132,7 @@ impl PrepareRequirements {
                 relocations: ram(declared.relocations)?,
                 extra: ram(declared.extra)?,
             });
-        }
+        let slots = (slot(layout.slots.0)?, layout.slots.1.map(&mut slot).transpose()?);
         let backings = [
             packed_backing(Tier::Ram, ram_bytes, ram_alignment)?,
             packed_backing(Tier::Vram, vram_bytes, vram_alignment)?,

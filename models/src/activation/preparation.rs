@@ -49,7 +49,7 @@ pub(crate) fn preparation_layout(
         template_descriptors: descriptors,
         template_push: push,
         template_relocations: relocations,
-        slots: [Some(slot), Some(slot)],
+        slots: (slot, Some(slot)),
     })
 }
 
@@ -80,13 +80,13 @@ impl StepStorage {
     }
 }
 impl<'a> Preparation<'a> {
-    pub fn new(preparation: PreparationHandoff<'a>) -> Result<Self> {
+    pub fn new(preparation: PreparationHandoff<'a>) -> Self {
         let PreparationHandoff { template, slots } = preparation;
-        let [first, second] = slots;
-        Ok(Self {
+        let (first, second) = slots;
+        Self {
             template,
-            slots: BindingSlots::new(first.ok_or(Error::Invalid)?, second),
+            slots: BindingSlots::new(first, second),
             hybrid_layouts: UnsafeCell::new(Vec::new()),
-        })
+        }
     }
 }

@@ -47,22 +47,22 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
                 .iter()
                 .map(|v| v.as_u64().unwrap() as u8)
                 .collect();
-            let (index, key, state, layout, grid, block) = if name.ends_with(crate::flash::runtime::tests::kernel_name(NORM_KEY))
+            let (index, key, layout, grid, block) = if name.ends_with(crate::flash::runtime::tests::kernel_name(NORM_KEY))
                 || name.ends_with("17weighted_rms_normILi256EEEvPKfS4_Pfif")
             {
                 assert_eq!(u32::from_le_bytes(raw[24..28].try_into().unwrap()), 2560);
-                (0, NORM_KEY, 0, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4], [4, 28, 4]]), 4, 1024)
+                (0, NORM_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4], [4, 28, 4]]), 4, 1024)
             } else if name.ends_with(crate::flash::runtime::tests::kernel_name(GATE_KEY)) {
-                (1, GATE_KEY, 0, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4]]), 4, 512)
+                (1, GATE_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4]]), 4, 512)
             } else if name.ends_with(crate::flash::runtime::tests::kernel_name(BROADCAST_KEY)) {
-                (2, BROADCAST_KEY, 0, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8]]), 40, 256)
+                (2, BROADCAST_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8]]), 40, 256)
             } else if name.ends_with(crate::flash::runtime::tests::kernel_name(CONV_KEY)) {
                 assert_eq!(raw[24..32], raw[48..56]);
-                (3, CONV_KEY, 1, serde_json::json!([
+                (3, CONV_KEY, serde_json::json!([
                     [0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 8], [4, 32, 8], [5, 40, 8], [6, 48, 8]
                 ]), 40, 256)
             } else if name.ends_with(crate::flash::runtime::tests::kernel_name(ADVANCE_KEY)) {
-                (4, ADVANCE_KEY, 1, serde_json::json!([[0, 0, 8], [1, 8, 8]]), 40, 256)
+                (4, ADVANCE_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8]]), 40, 256)
             } else {
                 continue;
             };
@@ -71,8 +71,8 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
                     let at = field[1].as_u64().unwrap() as usize;
                     u64::from_le_bytes(raw[at..at + 8].try_into().unwrap())
                 }).collect();
-            let name: Vec<_> = key.to_le_bytes().into_iter().chain(u32::to_le_bytes(state)).collect();
-            let parameters = model.recipe.launch_frame::<256>(model.recipe.entry(&name).unwrap(), &[], &addresses).unwrap();
+            let name = model.prompt().program_role(key);
+            let parameters = model.recipe.launch_frame::<256>(model.recipe.entry(name).unwrap(), &[], &addresses).unwrap();
             counts[index] += 1;
             assert_eq!(parameters.bytes(), raw);
             assert_eq!(call["layout"], layout);

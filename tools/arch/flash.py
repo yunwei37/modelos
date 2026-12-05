@@ -457,7 +457,7 @@ def program(g, window):
 
 
 
-def launch_recipe(g, chunk, scale, mmq):
+def launch_recipe(g, chunk, scale, mmq, roles):
     """Original Flash parameter frames and launch geometry as Image data."""
     n, hc = g['n'], g['hc']
     d = n * hc
@@ -467,7 +467,7 @@ def launch_recipe(g, chunk, scale, mmq):
         return [len(data), *struct.unpack('<%dI' % ((len(data) + 3) // 4),
                                         data + bytes(-len(data) % 4))]
 
-    def frame(role, size, fields, pointers, grid, block=256, seed=b'', shared=0, state=0, args=('rows',), name=None, workspace=None):
+    def frame(role, size, fields, pointers, grid, block=256, seed=b'', shared=0, args=('rows',), name=None, workspace=None):
         constants, ops = [], []
         def collect(value):
             if isinstance(value, tuple):
@@ -505,9 +505,9 @@ def launch_recipe(g, chunk, scale, mmq):
         w += list(struct.unpack('<%dI' % (len(seed) // 4), seed))
         w[0] = len(w)
         frames.append(w)
-        # Role data: original entry ordinal, then state-pointer offset + 1 (0 means none).
-        entry = [0, 0, len(frames) - 1, 0, *text(name.encode() if name else struct.pack('<2I', role, state))[1:]]
-        entry[0], entry[1] = len(entry), len(name) if name else 8
+        symbol = name.encode() if name else roles.get(role, b'')
+        entry = [0, len(symbol), len(frames) - 1, 0, *text(symbol)[1:]]
+        entry[0] = len(entry)
         entries.append(entry)
         return len(entries) - 1
 
@@ -551,8 +551,8 @@ def launch_recipe(g, chunk, scale, mmq):
     gate = frame(27, 28, [], [(0, 0), (1, 8), (2, 16)], [linear(hc), 1, 1], 512,
                  struct.pack('<7I', *([0]*6), scale))
     broadcast = frame(28, 28, [(24, 4, 'rows')], [(0, 0), (1, 8), (2, 16)], grid(d))
-    conv = frame(29, 44, [(40, 4, 'rows')], [(i, i*8) for i in range(5)], grid(d), state=1)
-    advance = frame(30, 20, [(16, 4, 'rows')], [(0, 0), (1, 8)], [(d + 255)//256, 1, 1], state=1)
+    conv = frame(29, 44, [(40, 4, 'rows')], [(i, i*8) for i in range(5)], grid(d))
+    advance = frame(30, 20, [(16, 4, 'rows')], [(0, 0), (1, 8)], [(d + 255)//256, 1, 1])
 
     # Stage input: rows. Operands: input/residual, seven scratch buffers,
     # three norms, conv/history, then the two BF16 projection weights.
@@ -605,18 +605,18 @@ def launch_recipe(g, chunk, scale, mmq):
                    grid(hv), args=('rows', 'offset', 'count', 'eps'))
     conv = [frame(role, 40, [(32, 8, 'rows')], [(i, i*8) for i in range(4)],
                   [channels // 128, 1 if role == 7 else ('ceil', 'rows', 64), 1],
-                  128, state=1, args=('rows', 'offset', 'count', 'eps')) for role in (7, 8)]
+                  128, args=('rows', 'offset', 'count', 'eps')) for role in (7, 8)]
     advance = frame(9, 24, [(16, 8, 'rows')], [(0, 0), (1, 8)],
-                    [channels // 128, 1, 1], 128, state=1, args=('rows', 'offset', 'count', 'eps'))
+                    [channels // 128, 1, 1], 128, args=('rows', 'offset', 'count', 'eps'))
     norm = frame(10, 12, [(8, 4, 'eps')], [(0, 0)], [2*hk, 'rows', 1], s,
                  args=('rows', 'offset', 'count', 'eps'))
     recur = frame(11, 48, [(40, 8, 'rows')], [(i, i*8) for i in range(5)],
-                  [hk*(s//32), 1, 1], [32, 4, heads], state=1, args=('rows', 'offset', 'count', 'eps'))
+                  [hk*(s//32), 1, 1], [32, 4, heads], args=('rows', 'offset', 'count', 'eps'))
     prep = frame(12, 64, [(48, 8, 'offset'), (56, 8, 'rows')], [(i, i*8) for i in range(6)],
                  ['count', hk, 1], 256, shared=4*(2*32*(s+1)+2*32*33), args=('rows', 'offset', 'count', 'eps'))
     scan = frame(13, 80, [(56, 8, 'offset'), (64, 4, 'count'), (72, 8, 'rows')],
                  [(i, i*8) for i in range(7)], [hk, s//16, 1], 128*heads,
-                 shared=4*(3*32*(s+4)+heads*(s*16+3*32*16)), state=1, args=('rows', 'offset', 'count', 'eps'))
+                 shared=4*(3*32*(s+4)+heads*(s*16+3*32*16)), args=('rows', 'offset', 'count', 'eps'))
     gated = frame(16, 48, [(16, 4, 'eps'), (40, 8, zv)], [(0, 0), (1, 8), (2, 24), (3, 32)],
                   ['rows', hv, 1], s, args=('rows', 'offset', 'count', 'eps'))
     # Registers after constants hold predicates, chunk offset/count and plane addresses.
@@ -850,15 +850,100 @@ def launch_recipe(g, chunk, scale, mmq):
                  [(0, 0), (1, 8), (2, 16)], [hc, 1, 1], 1024, args=())
     gate = frame(294, 28, [(24, 4, scale)], [(0, 0), (1, 8), (2, 16)], [hc, 1, 1], 512, args=())
     broadcast = frame(295, 24, [], [(0, 0), (1, 8), (2, 16)], [d//256, 1, 1], args=())
-    conv = frame(296, 56, [], [(i, i*8) for i in range(7)], [d//256, 1, 1], state=1, args=())
-    advance = frame(297, 16, [], [(0, 0), (1, 8)], [d//256, 1, 1], state=1, args=())
+    conv = frame(296, 56, [], [(i, i*8) for i in range(7)], [d//256, 1, 1], args=())
+    advance = frame(297, 16, [], [(0, 0), (1, 8)], [d//256, 1, 1], args=())
     snapshot = frame(256, 24, [(16, 8, d*9//4)], [(0, 0), (1, 8)],
-                     [min((d*9//4+255)//256, 64), 1, 1], state=9, args=())
+                     [min((d*9//4+255)//256, 64), 1, 1], args=())
     calls += [(index, [], [o(i) for i in ports], 1) for index, ports in [
         (norm, [0, 9, 3]), (norm, [1, 10, 4]), (gate, [3, 4, 5]),
         (broadcast, [2, 5, 6]), (norm, [6, 11, 4]),
         (conv, [13, 4, 12, 1, 6, 7, 1]), (advance, [13, 4]), (snapshot, [8, 13])]]
     ordinary('native_ple', ('rows', 'row'), 19, calls)
+    # Native GDN uses the original fixed per-row convolution and group tail.
+    channels, hv, hk, width = 2*g['hk']*g['s']+g['zv'], g['hv'], g['hk'], g['s']
+    inputs = ('rows', 'phase', 'row', 'first', 'local', 'keep', 'pair0', 'pair1', 'pair2', 'pair3')
+    ab_args = ('rows',)
+    calls = []
+    for count in range(1, 8):
+        ab = frame(93+count, 68, [(56,4,n),(60,4,hv),(64,4,'rows')],
+                   [(i,8*i) for i in range(7)], [hv,1,1], 64)
+        calls.append((ab, ['rows'], [o(i) for i in (4,5,6,7,8,9,10)],
+                      ('mul', ('eq','phase',1), ('mul',('eq','row',0),
+                       ('eq','rows',count) if count < 7 else ('lt',6,'rows')))))
+    conv = frame(101, 49, [(32,4,channels),(36,4,2*hk),
+                (40,8,('add',g['eps'],('mul','local',1<<32))),(48,1,'keep')],
+                [(0,0),(1,8),(2,16),(3,24)], [channels//128,1,1], 128, args=inputs)
+    calls.append((conv, list(inputs), [o(0),('add',o(1),('mul','first',channels*4)),o(2),
+                   ('add',o(3),('mul','first',channels*4))], ('eq','phase',0)))
+    for count in range(1, 9):
+        fields = [(16,4,channels),(56,4,g['eps']),(72,4,hk),(76,4,hv),(80,4,'rows'),
+                  (304,4,'rows'),(308,4,0)]
+        fields += [(240+4*i,4,i if i < count else 0) for i in range(8)]
+        fields += [(272+8*i,8,'pair'+str(i)) for i in range((count+1)//2)]
+        pointers = list(enumerate([0,8,24,32,40,48,64,88]))
+        pointers += [(8+i,112+8*i) for i in range(count)]
+        pointers += [(7,176+8*i) for i in range(count)]
+        for keep in (0, 1):
+            step = frame(102 if keep else 104, 312, fields, pointers,
+                         [hv,'rows',1], [128,4,1], args=inputs)
+            when = ('mul',('eq','phase',2),('mul',('eq','row',0),
+                    ('mul',('eq','rows',count),('eq','keep',keep))))
+            calls.append((step,list(inputs),[o(i) for i in (11,3,9,10,12,13,14,15)] +
+                          [o(16+i) for i in range(count)],when))
+    ordinary('native_gdn_phase', inputs, 24, calls)
+
+    conv = frame(280, 48, [(8,8,0),(24,8,0),(32,4,channels)],
+                 [(0,0),(1,16),(2,40)], [(channels+255)//256,1,1], args=())
+    step = frame(281, 80, [(8,8,0),(24,8,0),(32,4,channels),(56,8,0),(64,4,hk),(68,4,hv)],
+                 [(0,0),(1,16),(2,40),(3,48),(4,72)], [hv,4,1], [32,4,1], args=())
+    ordinary('native_gdn_commit', (), 7, [(conv,[],[o(0),o(1),o(2)],1),
+              (step,[],[o(i) for i in (3,4,5,6,2)],1)])
+    copy = frame(282, 40, [(16,8,'elements'),(32,8,'elements')],
+                 [(0,0),(1,8),(2,24)], [('min',('ceil','elements',256),64),1,1], args=('elements',))
+    ordinary('native_ple_commit', ('elements',), 3, [(copy,['elements'],[o(0),o(1),('add',o(2),4)],1)])
+    rotary = ('theta','frequency','corr_low','corr_high','extrapolation','magnitude','max_pos')
+    inputs = ('rows','active_rows','active','eps','max_cells',*rotary)
+    fields = [(24,4,1),(28,8,('add','active_rows',('mul','eps',1<<32))),
+              (808,4,'max_cells'),*[(812+4*i,4,v) for i,v in enumerate(rotary[:6])],(864,4,'max_pos')]
+    index = frame(284, 872, fields, list(enumerate([0,16,40,168,296,424,552,680,848,856])),
+                  [1,1,1], args=inputs)
+    ordinary('native_qsa_commit', inputs, 10, [(index,list(inputs),
+              [o(0),('add',o(1),8),o(2),('mul',o(3),'active'),*[o(i) for i in range(4,10)]],1)])
+
+    # The MTP resident pool retains its separate Q8_0 block and scale planes.
+    hits = ('mul','rows',10)
+    blocks = ('mul','rows',2560//32)
+    resident = frame(288,72,[(8,4,hits),(12,4,10),(24,8,1382400)],
+                     list(enumerate([0,16,32,40,48,56,64])),[1,1,1],128)
+    quantize = frame(289,32,[(24,8,blocks)],[(0,0),(1,8),(2,16)],
+                     [('ceil',blocks,4),1,1],128)
+    gu = frame(290,60,[(56,4,hits)],[(i,8*i) for i in range(7)],
+               [2*640//32,hits,1])
+    swiglu = frame(291,32,[(8,8,('mul',hits,640))],[(0,0),(1,16),(2,24)],
+                   [('ceil',('mul',hits,640//32),8),1,1])
+    down = frame(292,56,[],[(i,8*i) for i in range(7)],[2560//64,hits,1])
+    hidden = ('add',o(10),('mul',hits,2*640*4))
+    scales = ('add',hidden,('mul',hits,(640//32)*34))
+    ordinary('native_mtp_experts', ('rows',), 12, [
+        (resident,['rows'],[o(i) for i in (0,1,2,3,4,5,6)],1),
+        (quantize,['rows'],[o(7),o(8),o(9)],1),
+        (gu,['rows'],[o(i) for i in (2,3,4,6,8,9,10)],1),
+        (swiglu,['rows'],[o(10),hidden,scales],1),
+        (down,['rows'],[o(2),o(3),o(4),o(5),hidden,scales,o(11)],1)])
+    probability = frame(298,40,[(8,4,'vocab')],[(0,0),(1,16),(2,24),(3,32)],
+                        [8,'rows',1],128,args=('rows','vocab','row'))
+    mapped = frame(299,20,[(16,4,'rows')],[(0,0),(1,8)],[1,1,1],64,args=('rows','vocab','row'))
+    select = frame(300,80,[(8,8,d),(56,4,'row')],list(enumerate([0,16,24,32,40,48,64,72])),
+                   [1,1,1],args=('rows','vocab','row'))
+    ordinary('native_mtp_head_tail', ('rows','vocab','row'), 11, [
+        (probability,['rows','vocab','row'],[o(i) for i in (0,1,2,3)],1),
+        (mapped,['rows','vocab','row'],[o(1),o(4)],1),
+        (select,['rows','vocab','row'],[o(i) for i in (5,1,6,7,8,9,2,10)],1)])
+    quantize = frame('mtp_quantize',76,[(8,8,0),(24,8,n),(32,8,n),
+                     (40,8,linear(n)),(48,8,linear(n)),(56,8,((n+511)//512)*512),
+                     (64,4,'rows'),(68,4,1),(72,4,0)],[(0,0),(1,16)],
+                     ['rows',(n+511)//512,1],128)
+    ordinary('mtp_quantize',('rows',),2,[(quantize,['rows'],[o(0),o(1)],1)])
     # QSA frames retain state relocations and the TopK cluster at their call sites.
     frame(256, 24, [(16, 8, 'vectors')], [(0, 0), (1, 8)],
           [('min', ('ceil', 'vectors', 256), 64), 1, 1], args=('vectors',), name='qsa_snapshot')
@@ -901,7 +986,7 @@ def launch_recipe(g, chunk, scale, mmq):
     out += [len(stages), *(v for stage in stages for v in stage)]
     return struct.pack('<%dI' % len(out), *out)
 
-def records(geometry, pooled, *, chunk, ple_scale, block=4, head=None, draft_head=None, per_stream=False, shapes=(), mmq):
+def records(geometry, pooled, *, chunk, ple_scale, block=4, head=None, draft_head=None, per_stream=False, shapes=(), mmq, roles):
     graphs = [prompt(geometry, pooled, shapes),
               *(draft(geometry, per_stream, cache)
                 for per_stream in (False, True) for cache in (False, True)),
@@ -913,10 +998,10 @@ def records(geometry, pooled, *, chunk, ple_scale, block=4, head=None, draft_hea
                    b'' if qsa else native(geometry, layer, 'gdn-keep', pooled)]
     return (graphs + [ple(geometry), commit(geometry)]
             + (native_mtp(geometry, per_stream, draft_head) if draft_head else [b''] * 5)
-            + [program(geometry, False), program(geometry, True), launch_recipe(geometry, chunk, ple_scale, mmq)])
+            + [program(geometry, False), program(geometry, True), launch_recipe(geometry, chunk, ple_scale, mmq, roles)])
 
 
-def from_weights(data, pooled, block, *, chunk, live, captured, mmq):
+def from_weights(data, pooled, block, *, chunk, live, captured, mmq, roles):
     """Use the same immutable geometry and head roles as the prompt reader."""
     # Bound the serving Program, not the original capture's row arena. All
     # prompt scratch, recipe tiles and descriptor slots use this same budget.
@@ -948,7 +1033,7 @@ def from_weights(data, pooled, block, *, chunk, live, captured, mmq):
             passes += [(1, chunk if cls == 2 else 16, 0xffffffff)]
         shapes.append((cls, batch, 1 if cls == 2 else 8, (kernels, copies), passes))
     return records(geometry, pooled, block=block, head=head, draft_head=draft_head, per_stream=bool(flags & 1), chunk=chunk,
-                     ple_scale=struct.unpack_from('<I', data, geometry_at + 88)[0], shapes=shapes, mmq=mmq)
+                     ple_scale=struct.unpack_from('<I', data, geometry_at + 88)[0], shapes=shapes, mmq=mmq, roles=roles)
 
 
 def catalogue(graphs, origin):
@@ -1003,8 +1088,9 @@ def directory_footer(parts):
             raise ValueError('Flash prompt exceeds original payload')
         stream.seek(base + prompt_at)
         prompt_header = stream.read(96)
-        from models.flash.prompt import mmq_rows
+        from models.flash.prompt import mmq_rows, program_roles
         mmq = mmq_rows(stream, base + prompt_at)
+        roles = program_roles(stream, base + prompt_at)
         weights_at, weights_size = struct.unpack_from('<QQ', prompt_header, 80)
         if weights_at + weights_size > prompt_bytes:
             raise ValueError('Flash weights record exceeds prompt')
@@ -1040,11 +1126,11 @@ def directory_footer(parts):
             data=source(root[13]),controls=source(root[14]),graphs=dict(context=context,templates=[]),
             text=part(root[17]),prompt=part(root[18]),catalog=part(root[19]),
             live=directory[root[20]:root[21]],experts=experts,
-            architecture_weights=weights,architecture_mmq=mmq,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
+            architecture_weights=weights,architecture_mmq=mmq,architecture_roles=roles,architecture_chunk=struct.unpack_from('<I',prompt_header,72)[0])
         return struct.pack('<Q',origin)+footer
     insertion = root[22] or root[20]
     live = directory[root[20]:root[21]]
-    graphs = from_weights(weights, pooled, block, mmq=mmq, chunk=struct.unpack_from('<I', prompt_header, 72)[0], live=live, captured=struct.unpack_from('<I', directory, root[15] + 12)[0] == 1)
+    graphs = from_weights(weights, pooled, block, mmq=mmq, roles=roles, chunk=struct.unpack_from('<I', prompt_header, 72)[0], live=live, captured=struct.unpack_from('<I', directory, root[15] + 12)[0] == 1)
     table = catalogue(graphs, insertion)
     delta = len(table) - (root[20] - insertion)
     directory = directory[:insertion] + table + directory[root[20]:]

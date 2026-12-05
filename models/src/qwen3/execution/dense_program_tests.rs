@@ -83,7 +83,7 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
         let base = (cpu.as_mut_ptr() as usize+alignment-1)&!(alignment-1);
         let (mut handoff,_,_,_) = unsafe { charged::handoff(layout,&map,cpu) };
         handoff.template = sources.clone();
-        let preparation = Preparation::new(handoff).unwrap();
+        let preparation = Preparation::new(handoff);
         unsafe { modelos_core::platform::objects::with_memory(|m| m.replace_ram_shares(vec![(1, m.owned(1, Tier::Ram).1)])) };
         let config = workspace_layout.bind(&model,workspace.virtual_address(),64,11,1).unwrap();
         let held = (requested_slot==1).then(|| preparation.slots.reserve().unwrap());
