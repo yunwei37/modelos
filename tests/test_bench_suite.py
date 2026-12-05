@@ -20,16 +20,12 @@ class HourlySuite(unittest.TestCase):
             evidence = root/'eval/bench/evidence'
             evidence.mkdir(parents=True)
             for filename in ('libsmctrl-function-r2', 'ktransformers-v0.7.2-architecture', 'xsched-function-r3'):
-                (evidence/(filename+'.json')).write_text(json.dumps(dict(
-                    native_function_pass=True, supported=True, exit=0)))
+                (evidence/(filename+'.json')).write_text(json.dumps(dict(native_function_pass=True, supported=True, exit=0)))
             jobs = [dict(names=[name], limit_s=60, window_s=None,
                          vendor=name.startswith('baseline'), timing=dict(setup_s=None))
                     for name in ('independent-a', 'independent-b', 'baseline-a', 'baseline-b', *extra_baselines)]
-            if caps:
-                for item, cap in zip(jobs, caps):
-                    item['limit_s'] = cap
+            for item, cap in zip(jobs, caps or []): item['limit_s'] = cap
             launched, now = [], [0]
-
             def run(item, cfg, out, deadline, build):
                 name = item['names'][0]
                 launched.append(name)
@@ -54,31 +50,32 @@ class HourlySuite(unittest.TestCase):
                 self.assertTrue(args.dry_run)
                 return 0
 
-            for owner, name, replacement in (
-                (suite, 'ROOT', root), (suite, 'ONCE', root/'once'),
-                (suite, 'receipts', lambda *args: {}),
-                (suite, 'plan', lambda history: ({'RQ1' if part.startswith('RQ1') else part: jobs}, [])),
-                (suite, 'scene', lambda name: {} if name.startswith('baseline') else dict(engine='modelos')),
-                (suite.bench, 'manifest', lambda: {j['names'][0]: {} for j in jobs}),
-                (suite, 'prepare', lambda *args, **kwargs: {}),
-                (suite, 'run_job', run),
-                (suite, 'figure_inputs', lambda r, *args: r['missing_outputs'].append('unfilled figure outside the selected jobs')),
-                (suite, 'figure_numbers', lambda *args: None),
-                (suite.bench, 'cmd_run', dry_run)):
-                stack.enter_context(patch.object(owner, name, replacement))
+            stack.enter_context(patch.multiple(suite, ROOT=root, ONCE=root/'once',
+                receipts=lambda *args: {},
+                plan=lambda history: ({'RQ1' if part.startswith('RQ1') else part: jobs}, []),
+                scene=lambda name: {} if name.startswith('baseline') else dict(engine='modelos'),
+                prepare=lambda *args, **kwargs: {}, run_job=run,
+                figure_inputs=lambda r, *args: r['missing_outputs'].append('unfilled figure outside the selected jobs'),
+                figure_numbers=lambda *args: None))
+            stack.enter_context(patch.multiple(suite.bench, manifest=lambda: {j['names'][0]: {} for j in jobs}, cmd_run=dry_run))
             stack.enter_context(patch('eval.bench.inputs.provision', provision))
-            stack.enter_context(patch.object(suite.subprocess, 'check_output', return_value='fixture-commit'))
+            def git(args, **kwargs):
+                if 'show' in args and not args[-1].endswith('empty.json'): raise subprocess.CalledProcessError(128, args)
+                return '{"parts": {}}' if 'show' in args else 'fixture-commit'
+            stack.enter_context(patch.object(suite.subprocess, 'check_output', side_effect=git))
+            history = root/'results/bench'; history.mkdir(parents=True)
+            for name, content in (('empty', ''), ('partial', '{'), ('valid', '{"parts": {}}')):
+                (history/(name+'.json')).write_text(content)
             stack.enter_context(patch.dict(os.environ, RUNNER_NAME=runner))
             stack.enter_context(patch('builtins.print'))
             stack.enter_context(patch('eval.m2_model_idle.audit_w3', return_value=dict(figure_numbers=[])))
-            if consume: stack.enter_context(patch.object(suite.time, 'monotonic', side_effect=lambda: now[0]))
-            if elapsed:
-                stack.enter_context(patch.object(suite.time, 'monotonic', side_effect=[0]+[1800]*50))
-            out = root/'out'
-            stack.enter_context(patch.object(sys, 'argv', ['suite', '--out', str(out), '--part', part]
+            if consume or elapsed:
+                stack.enter_context(patch.object(suite.time, 'monotonic',
+                    side_effect=(lambda: now[0]) if consume else [0]+[1800]*50))
+            stack.enter_context(patch.object(sys, 'argv', ['suite', '--out', str(root/'out'), '--part', part]
                                               + (['--dry-run'] if dry else [])))
             self.assertEqual(suite.main(), 0 if dry and failure is None else expected)
-            report = json.loads((out/'suite.json').read_text())
+            report = json.loads((root/'out/suite.json').read_text())
             self.assertEqual(report['batch_complete'], not dry and expected == 0)
             self.assertFalse(report['complete'])
             return report, launched
@@ -97,6 +94,9 @@ class HourlySuite(unittest.TestCase):
         for failure in ('dry', None):
             report, launched = self.batch(dry=True, failure=failure)
             self.assertEqual(launched, [])
+            self.assertEqual(len(report['history_read_errors']), 2)
+            self.assertEqual(report['history_read_errors'][0]['recovered_from'], 'HEAD')
+            self.assertIn('recovery_error', report['history_read_errors'][1])
             self.assertFalse(report['gpu_started'] or report['complete'])
             self.assertIn('Dry run resolves configurations; no new measurements produced', report['missing_outputs'])
             self.assertEqual([j.get('status') for j in report['parts']['RQ2']['jobs'] if failure is None or j['points'] != ['baseline-a']], ['resolved']*(3 if failure else 4))

@@ -1130,7 +1130,20 @@ def main():
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=False)
-    history = [json.loads(p.read_text()) for p in sorted((ROOT/'results/bench').glob('*.json'))]
+    history, history_read_errors = [], []
+    for path in sorted((ROOT/'results/bench').glob('*.json')):
+        try:
+            history.append(json.loads(path.read_text()))
+        except (OSError, ValueError) as error:
+            issue = dict(path=str(path), error=str(error))
+            history_read_errors.append(issue)
+            try:
+                history.append(json.loads(subprocess.check_output(
+                    ['git', '-C', str(ROOT), 'show', f'HEAD:{path.relative_to(ROOT)}'],
+                    text=True, stderr=subprocess.PIPE)))
+                issue['recovered_from'] = 'HEAD'
+            except (OSError, ValueError, subprocess.CalledProcessError) as recovery:
+                issue['recovery_error'] = str(recovery)
     prior = [r for r in history if args.part and r.get('runner') == os.environ.get('RUNNER_NAME', 'local')]
     jobs, reused = plan(receipts(history))
     selected = dict(PARTS)
@@ -1153,6 +1166,7 @@ def main():
                 if item['window_s'] is not None and part != 'RQ3':
                     item['window_s'] *= scale
     report = dict(dry_run=args.dry_run, gpu_started=False, reused=reused, parts={}, missing_outputs=[],
+                  history_read_errors=history_read_errors,
                   margin_s=0 if args.part else 300, complete=False,
                   batch=args.part, commit=subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip(),
                   run_id=os.environ.get('GITHUB_RUN_ID'),
