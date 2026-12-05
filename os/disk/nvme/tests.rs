@@ -75,9 +75,9 @@ fn depth_cids_out_of_order_and_phase_wrap_are_per_queue() {
             Ok(Submitted::Accepted)
         );
         assert_eq!(metadata_slot as usize, depth - 2);
-        assert_eq!((*sq.add(depth - 1)).cid as usize, depth - 1); // Wire CID is not the reused metadata slot.
-        for (at, cid) in (0..depth - 2).chain(core::iter::once(depth - 1)).enumerate() {
-            let (at, cookie) = (at + 1, cid as u64 + 1);
+        assert_eq!((*sq.add(depth - 1)).cid as usize, depth - 2); // Hardware CID reuses the completed metadata slot.
+        for (at, cid) in (0..depth - 1).enumerate() {
+            let (at, cookie) = (at + 1, if cid == depth - 2 { depth as u64 } else { cid as u64 + 1 });
             ptr::write_volatile(cq.add(at), event(cid as u16, 1));
             assert_eq!(q.poll(&mut bar).unwrap().unwrap().cookie, cookie);
         }
@@ -87,7 +87,7 @@ fn depth_cids_out_of_order_and_phase_wrap_are_per_queue() {
             Ok(Submitted::Accepted)
         );
         assert_eq!(q.poll(&mut bar), Ok(None));
-        ptr::write_volatile(cq, event(depth as u16, 0));
+        ptr::write_volatile(cq, event(0, 0));
         let done = q.poll(&mut bar).unwrap().unwrap();
         assert_eq!(done.cookie, depth as u64 + 1);
         assert!(done.succeeded());

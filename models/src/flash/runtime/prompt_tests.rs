@@ -479,7 +479,7 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
             assert_eq!(&extended[0] as *const _, fixed);
             assert_eq!(extended.len(), 2);
             let mut recording = storage.record(relocations, workers);
-            recording.wait_external(&workers[0]).unwrap();
+            recording.wait_external(0).unwrap();
             recording.copy(host.virtual_address(), workspace.virtual_address(), 4, None, Some(0)).unwrap();
             let patch = CopyOperands { source: host.virtual_address(), destination: workspace.virtual_address(), bytes: 4 };
             let recorded = recording.finish_template().unwrap();
@@ -537,7 +537,7 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
                         &windows, &local, 0, 1, false,
                         &mut relocation_slots, workers, None, None,
                     );
-                    sequence.wait_external(&flag).unwrap();
+                    sequence.wait_external(0).unwrap();
                 }
                 assert_eq!(push, modelos_core::gpu::launch::acquire_words(
                     flag.range().address(), u32::from(count != 0), true));

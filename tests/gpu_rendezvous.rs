@@ -81,11 +81,11 @@ fn compute_h_external_x_and_tail_ticket_are_distinct_in_one_pushbuffer() {
     );
     seq.kernel(&p, &template, &[0; 8], [1, 1, 1], [256, 1, 1], 0, None, None)
         .unwrap();
-    seq.publish(&workers[0]).unwrap();
+    seq.publish(0).unwrap();
     // Independent GPU work remains before the CPU producer's X wait.
     seq.kernel(&p, &template, &[0; 8], [2, 1, 1], [256, 1, 1], 0, None, None)
         .unwrap();
-    seq.wait_external(&workers[1]).unwrap();
+    seq.wait_external(1).unwrap();
     seq.kernel(&p, &template, &[0; 8], [3, 1, 1], [256, 1, 1], 0, None, None)
         .unwrap();
     let done = seq.finish_template().map(|program| program.recording).unwrap();
@@ -159,7 +159,7 @@ fn copy_h_uses_actual_ce_sys_release_and_closed_runs_finish() {
     );
     seq.kernel(&p, &template, &[0; 8], [1, 1, 1], [256, 1, 1], 0, None, None)
         .unwrap();
-    seq.copy(0x600020000, 0x600030000, 4096, Some(&flag), None)
+    seq.copy(0x600020000, 0x600030000, 4096, Some(0), None)
         .unwrap();
     seq.kernel(&p, &template, &[0; 8], [1, 1, 1], [256, 1, 1], 0, None, None)
         .unwrap();
@@ -175,8 +175,7 @@ fn copy_h_uses_actual_ce_sys_release_and_closed_runs_finish() {
         }].into_iter(),
         false,
         &mut packet,
-    )
-    .unwrap();
+    );
     assert_eq!(&push[29..46], &packet);
     assert_eq!(
         &push[46..52],
@@ -195,18 +194,18 @@ fn copy_h_uses_actual_ce_sys_release_and_closed_runs_finish() {
             .unwrap();
         match case {
             0 => {
-                seq.publish(&flag).unwrap();
+                seq.publish(0).unwrap();
             } // No compute tail after publish.
             1 => {
-                seq.wait_external(&flag).unwrap();
+                seq.wait_external(0).unwrap();
             } // Same for final FE wait.
             2 => {
-                seq.copy(0x600020000, 0x600030000, 4096, Some(&flag), None)
+                seq.copy(0x600020000, 0x600030000, 4096, Some(0), None)
                     .unwrap();
             }
             _ => {
-                seq.publish(&flag).unwrap();
-                seq.wait_external(&flag).unwrap();
+                seq.publish(0).unwrap();
+                seq.wait_external(0).unwrap();
             }
         }
         // 7b857101 changed this guard from `list.count == 0` to `kernels == 0`:
@@ -253,8 +252,7 @@ fn resident_descriptors_publish_before_one_dependent_root() {
         }].into_iter(),
         false,
         &mut copy,
-    )
-    .unwrap();
+    );
     assert_eq!(&push[..17], &copy);
     assert_eq!(
         &push[17..23],
@@ -384,8 +382,7 @@ fn refreshing_operand_copy_preserves_root_and_completion_dependency() {
         }].into_iter(),
         false,
         &mut expected,
-    )
-    .unwrap();
+    );
     let signal_cpu = UnsafeCell::new(0);
     drop(lease);
     for _ in 0..2 {

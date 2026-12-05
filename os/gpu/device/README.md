@@ -74,3 +74,7 @@ ownership seam and touched CPU checks.
 `space::Mapped::unmap` clears a drained mapping's PTEs and posts one MMU
 invalidate; `Unmapping::poll` returns its VA once that fence completes. This
 GPU mechanism owns neither an engine graph nor an Image allocation table.
+
+COPY batch storage is admitted with `dma::batch_words` before encoding. The
+encoder returns the actual word count directly; Channel still enforces the
+hardware GPFIFO entry limit before publication.

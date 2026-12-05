@@ -11,7 +11,6 @@ extern crate alloc;
 use modelos_core::gpu::program::Recipe;
 use alloc::vec::Vec;
 use super::{
-    expert::CpuExchange,
     hc::{Half, Next, Write},
     linear::{Input, Projection, WeightId},
     mmq::{Dense, ProductBuffers},
@@ -153,8 +152,8 @@ pub struct GroupPlan<'plan, 'a> {
     pub groups: super::native_moe::GroupTables<'a>,
     pub mixed: MappedRange<'a>,
     pub hidden: MappedRange<'a>,
-    /// Input download/H before SHARED; X wait before combine.
-    pub exchange: Option<CpuExchange<'plan, 'a>>,
+    /// Input download; layer ports are H, tables-ready, X at 3 * layer + 0..3.
+    pub exchange: Option<MappedRange<'a>>,
     /// The policy published at this group's declared Join point.
     pub join: JoinPolicy<'plan>,
 }
@@ -345,17 +344,16 @@ impl<'a> Vocabulary<'_, 'a, '_> {
         if (op == "native_ple" && self.input.is_none())
             || (op == "mapped_i32" && self.input.is_some_and(|input|
                 o.first().is_some_and(|source| source.value == input.address()))) {
-            if let Some(plan) = self.plans.first().filter(|p| p.device_plan) {
-                sequence.wait_external(plan.exchange.as_ref().unwrap().x)?;
+            if self.plans.first().is_some_and(|p| p.device_plan) {
+                sequence.wait_external(2)?;
             }
         }
         if op == "expert_groups" {
             let p = self.plans.get(layer as usize).ok_or(gpu::Error::Missing)?;
-            let cpu = p.exchange.as_ref().ok_or(gpu::Error::Invalid)?;
-            if !p.device_plan { sequence.wait_external(cpu.tables)?; }
+            if !p.device_plan { sequence.wait_external(3 * layer as usize + 1)?; }
         }
         if matches!(op, "native_combine" | "combine") {
-            if let Some(cpu) = &exchange { sequence.wait_external(cpu.x)?; }
+            if exchange.is_some() { sequence.wait_external(3 * layer as usize + 2)?; }
         }
         let ranges = self.model.slot_schema(0).ranges();
         let mut sink = |call: Command<'_>| {
@@ -464,9 +462,9 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     let bytes = u64::from(rows) * u64::from(g.n) * 4;
                     sequence.copy(
                         range(0)?.address(),
-                        cpu.input.address(),
+                        cpu.address(),
                         u32::try_from(bytes).map_err(|_| gpu::Error::Bounds)?,
-                        Some(cpu.h), None,
+                        Some(3 * layer as usize), None,
                     )?;
                 }
                 Ok(())
@@ -1348,7 +1346,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
             "route_readback" | "expert_input_readback" => {
                 let (source, destination) = (range(0)?, range(1)?);
                 sequence.copy(source.address(), destination.address(), source.bytes() as u32,
-                    exchange.filter(|_| self.plans[layer as usize].resident && op == "route_readback").map(|cpu| cpu.h), None).map(|_| ())
+                    exchange.filter(|_| self.plans[layer as usize].resident && op == "route_readback").map(|_| 3 * layer as usize), None).map(|_| ())
             }
 
             "expert_groups" => {

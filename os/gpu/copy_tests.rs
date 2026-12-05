@@ -169,7 +169,7 @@ fn a_declared_move_runs_the_list_its_worker_wrote_and_completes_its_ticket() {
     let mut expected = [0; 48];
     let used = crate::gpu::dma::encode_batch(
         list[..2].iter().map(|copy| copy.with_release(signal.address(), 1)), false, &mut expected,
-    ).unwrap();
+    );
     assert_eq!(&words[..used], &expected[..used]);
     unsafe { lease.restore(channel) };
     unsafe { lease.release() }.ok().unwrap();

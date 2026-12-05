@@ -530,7 +530,7 @@ impl<'a> Binding<'a> {
                     storage.record(&mut **relocations, &[])
                 } else {
                     #[cfg(target_os = "linux")]
-                    { gpu::program::Sequence::on_stream(self.vendor.as_mut().unwrap()) }
+                    { gpu::program::Sequence::on_stream(self.vendor.as_mut().unwrap(), &[]) }
                     #[cfg(not(target_os = "linux"))]
                     { unreachable!() }
                 };

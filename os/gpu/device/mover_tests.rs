@@ -142,7 +142,7 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
         // fix the destination aliases the first mapping's unmapped VA gap.
         assert!(core::ptr::eq(mover.push.mapping(), &maps[2]));
         let mut expected = [0; 128];
-        let words = dma::encode_batch(copies.iter().map(|copy| copy.with_release(mover.release, 1)), independent, &mut expected).unwrap();
+        let words = dma::encode_batch(copies.iter().map(|copy| copy.with_release(mover.release, 1)), independent, &mut expected);
         assert_eq!(&mover.commands[..words], &expected[..words]); assert_eq!((mover.commands[10] & 3, mover.commands[21] & 3, mover.commands[words - 1]), (2, if independent { 1 } else { 2 }, (1 << 26) | (1 << 2) | (1 << 3)));
         for copy in &copies {
             let from = mmu.translate(root, copy.source).expect("source VA must be mapped");

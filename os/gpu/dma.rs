@@ -94,9 +94,9 @@ pub fn encode_batch(
     mut copies: impl ExactSizeIterator<Item = DmaCopy> + DoubleEndedIterator,
     pipelined_tail: bool,
     out: &mut [u32],
-) -> Result<usize> {
+) -> usize {
     let count = copies.len();
-    let words = batch_words(count)?;
+    let words = count * TRANSFER_WORDS + RELEASE_WORDS;
     let tail = copies.next_back().unwrap();
     for (i, copy) in copies.enumerate() {
         let packet = copy.packet(pipelined_tail && i != 0);
@@ -105,7 +105,7 @@ pub fn encode_batch(
     }
     out[(count - 1) * TRANSFER_WORDS..words]
         .copy_from_slice(&tail.packet(pipelined_tail && count > 1));
-    Ok(words)
+    words
 }
 
 /// Add one owner-selected release1 to an unpublished QMDv5. Preserve release0,

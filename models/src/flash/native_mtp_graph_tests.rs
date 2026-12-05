@@ -187,7 +187,7 @@ fn record_mtp<'a, 'image>(
     support::record(storage, copied.map_or(&[][..], core::slice::from_ref), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, if complete { u32::MAX } else { (1 << segment::MTP_SETUP) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
             graph: Some(*mtp.graph()), places: flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(bank, 0, 1)], 1),
             rows: 1, arena: (mtp.arena().address(), &offsets),
-        })], &[], None, registry, sequence, maps, copied))
+        })], &[], None, registry, sequence, maps, copied.map(|_| 0)))
 }
 #[test]
 fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publications() {

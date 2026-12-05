@@ -70,7 +70,7 @@ fn activation_returns_its_copy_loan_and_compute_context_only_after_the_final_fen
 }
 
 #[test]
-fn streamed_reads_bound_ram_and_keep_backing_until_its_mapping_pin_leaves() {
+fn streamed_reads_reuse_max_piece_backing_through_the_copy_fence() {
     let _pool = objects::HostPool::new(32 << 20);
     unsafe {
         let source = MemoryRegion::allocate(crate::memory::Kind::Program, 4096, 4096).unwrap();
@@ -87,6 +87,7 @@ fn streamed_reads_bound_ram_and_keep_backing_until_its_mapping_pin_leaves() {
             read.destination = BANK_ALIGN + 17 + index * 700;
             reads.push(read);
         }
+        reads[2].plan.transfer = BANK_ALIGN + 1024;
         body.reads = reads.as_mut_ptr();
         body.count = reads.len();
         body.prepared = reads.len();
@@ -95,7 +96,7 @@ fn streamed_reads_bound_ram_and_keep_backing_until_its_mapping_pin_leaves() {
         assert!(!body.prepare_streamed_read(2).unwrap());
         assert!(body.read_source(0).is_none(), "an unfinished disk read has no upload source");
         let buffer = reads[0].buffer.as_ref().unwrap();
-        assert_eq!(buffer.bytes(), BANK_ALIGN);
+        assert_eq!(buffer.bytes(), 2 * BANK_ALIGN);
         ptr::write_bytes(buffer.pointer().add(21), 0x6b, 700);
         let id = buffer.object();
         let mapping_pin = objects::with_memory(|m| m.pin(id)).unwrap();
@@ -104,14 +105,13 @@ fn streamed_reads_bound_ram_and_keep_backing_until_its_mapping_pin_leaves() {
         assert_eq!(part.offset(), 21);
         assert_eq!(part.bytes(), &[0x6b; 700]);
         assert_eq!(body.streamed_read(0), Some((1, 17)));
-        assert_eq!(body.release_read(0), Err(Error::Engine));
-        assert_eq!(reads[0].buffer.as_ref().unwrap().object(), id);
-        assert!(!body.prepare_streamed_read(2).unwrap());
-        objects::with_memory(|m| m.unpin(mapping_pin)); // Emulated MMU retirement.
-        body.release_read(0).unwrap();
-        assert!(objects::with_memory(|m| m.get(id)).is_err());
+        assert!(!body.prepare_streamed_read(2).unwrap()); // COPY has not fenced.
+        body.release_read(0); // Emulated COPY fence; the GPU mapping stays pinned.
+        assert!(reads[0].buffer.is_none());
         assert!(body.prepare_streamed_read(2).unwrap());
-        for index in 0..3 { body.release_read(index).unwrap(); }
+        assert_eq!(reads[2].buffer.as_ref().unwrap().object(), id);
+        objects::with_memory(|m| m.unpin(mapping_pin)); // Activation's final MMU retirement.
+        for read in &mut reads { MemoryRegion::retire_slot(&mut read.buffer).unwrap(); }
         drop(body);
         objects::with_memory(|m| m.unpin(*alloc::boxed::Box::from_raw(lease)));
         source.retire().ok().unwrap();

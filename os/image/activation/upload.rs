@@ -62,6 +62,7 @@ struct CacheStream {
     banks: alloc::vec::Vec<memory::Move>,
     read: usize,
     source: Option<super::residency::Residency>,
+    staging: Option<super::residency::Residency>,
 }
 
 pub(crate) const MAX_PROGRAM_BANKS: usize = 64;
@@ -225,7 +226,7 @@ impl<'c> Upload<'c> {
                         initial: resident,
                         banks: alloc::vec::Vec::new(),
                         read: if resident { body.count } else { 0 },
-                        source: None,
+                        source: None, staging: None,
                     }),
                 )
             } else {
@@ -450,9 +451,13 @@ impl<'c> Upload<'c> {
         &mut self,
         space: &mut Space<'_>,
     ) -> Result<bool> {
-        if let Some(source) = self.cache.as_mut().and_then(|c| c.source.as_mut()) {
-            if !source.retire(space)? { return Ok(false); }
-            self.cache.as_mut().unwrap().source = None;
+        if let Some(cache) = self.cache.as_mut() {
+            for source in [&mut cache.source, &mut cache.staging] {
+                if let Some(residency) = source {
+                    if !residency.retire(space)? { return Ok(false); }
+                    *source = None;
+                }
+            }
         }
         self.fence = None;
         if !self.map.unmap(SlotBatch::new(self.slots, 0, self.mapped), space)? {
@@ -504,7 +509,16 @@ impl Upload<'static> {
         loop {
             let cache = self.cache.as_mut().unwrap();
             let index = cache.read;
-            if index == body.count { return Ok(true); }
+            if index == body.count {
+                if let Some(staging) = cache.staging.as_mut() {
+                    if !staging.retire(space)? { return Ok(false); }
+                    cache.staging = None;
+                    for i in 0..body.count {
+                        MemoryRegion::retire_slot(&mut (*body.reads.add(i)).buffer).map_err(|_| Error::Engine)?;
+                    }
+                }
+                return Ok(true);
+            }
             let read = &mut *body.reads.add(index);
             if read.zero {
                 if index != body.current { return Ok(false); }
@@ -533,17 +547,18 @@ impl Upload<'static> {
             } else {
                 let Some((slot, offset)) = body.streamed_read(index) else { cache.read += 1; continue; };
                 let Some(source) = body.read_source(index) else { return Ok(false); };
-                if cache.source.is_none() {
-                    cache.source = Some(super::residency::Residency::new(1, |_| Ok(super::residency::Part {
-                        object: source.object(), offset: 0,
-                        bytes: source.owner.bytes(), va: 0,
-                    }))?);
+                if cache.staging.is_none() {
+                    let pieces = || (0..body.count).filter_map(|i| (*body.reads.add(i)).buffer.as_ref());
+                    cache.staging = Some(super::residency::Residency::new(pieces().count(), |i| {
+                        let owner = pieces().nth(i).unwrap();
+                        Ok(super::residency::Part { object: owner.object(), offset: 0, bytes: owner.bytes(), va: 0 })
+                    })?);
                 }
-                let residency = cache.source.as_mut().unwrap();
+                let residency = cache.staging.as_mut().unwrap();
                 if cache.node.is_none() {
                     if !residency.poll(space)? { return Ok(false); }
                     let target = super::residency::bank_mapping(body, cache.mappings, slot);
-                    let staging = residency.mappings()?[0];
+                    let staging = residency.mappings()?.iter().copied().find(|m| m.object() == source.object()).unwrap();
                     let (source, mut target) = target_spans(
                         MemoryRegion::mapped(staging, source.offset(), source.payload.bytes()),
                         &[target], offset).next().unwrap();
@@ -563,7 +578,7 @@ impl Upload<'static> {
             }
             cache.source = None;
             cache.node = None;
-            if read.zero { read.finished = true; } else { body.release_read(index)?; }
+            if read.zero { read.finished = true; } else { body.release_read(index); }
             cache.read += 1;
         }
     }

@@ -308,3 +308,7 @@ checks, including NVMe peer visibility, keep their existing admission paths.
 
 ObjectMove appends its single Move to the owner-built Step directly;
 the reserved plan remains pinned until that Step and any queued flush drain.
+
+NVMe uses the selected free metadata-slot ordinal as its hardware CID. Completion
+checks the device record and directly selects that active slot; command records
+and PRP ownership remain held until their original DMA completion is visible.

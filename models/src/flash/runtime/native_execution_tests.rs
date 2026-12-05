@@ -201,7 +201,7 @@ with patch.object(flash_image,'directory',configured):
         let span = native.layout.composition.host(super::super::HostBuffer::CopyCommands);
         let mut commands = vec![0; span.bytes as usize / 4];
         let words = gpu::dma::encode_batch(resets.iter().map(|copy| modelos_core::gpu::dma::DmaCopy { source: copy.source, destination: copy.destination, bytes: copy.bytes, release: 0x300000, value: 1 }),
-            false, &mut commands).unwrap();
+            false, &mut commands);
         assert_eq!(words, gpu::dma::batch_words(resets.len()).unwrap());
 
         let maps=[&state_device,&state_kv];

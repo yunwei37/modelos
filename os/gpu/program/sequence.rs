@@ -238,10 +238,10 @@ impl<'a> Sequence<'a> {
     }
     /// Vendor drivers own command storage, context windows and local memory.
     /// Empty native staging is never encoded, installed or submitted here.
-    pub fn on_stream(stream: &'a mut dyn Stream) -> Self {
+    pub fn on_stream(stream: &'a mut dyn Stream, workers: &'a [CoherentFlag<'a>]) -> Self {
         const WINDOWS: DriverWindows = DriverWindows { shared: 0, local: 0 };
         const LOCAL: LocalStorage = LocalStorage { address: 0, bytes: 0, bytes_per_thread: 0, tpc_slots: 0 };
-        let mut sequence = Self::new(&mut [], 0, &mut [], &WINDOWS, &LOCAL, 0, 0, false, &mut [], &[], None, None);
+        let mut sequence = Self::new(&mut [], 0, &mut [], &WINDOWS, &LOCAL, 0, 0, false, &mut [], workers, None, None);
         sequence.stream = Some(stream);
         sequence
     }
@@ -421,7 +421,7 @@ impl<'a> Sequence<'a> {
     ) -> Result<()> {
         self.append(|sequence| {
             // Index the rank table and worker waits once, before recording.
-            let mut indices = alloc::vec![(None::<u32>, None::<crate::image::GraphWait>, None);
+            let mut indices = alloc::vec![(None::<u32>, None::<usize>, None);
                 template.qmds() as usize];
             for q in 0..template.qmds() {
                 let rank = template.rank(q);
@@ -432,7 +432,9 @@ impl<'a> Sequence<'a> {
             for i in 0..template.waits() {
                 let wait = template.wait(i);
                 if let Some(entry) = indices.get_mut(wait.consumer as usize) {
-                    entry.1.get_or_insert(wait);
+                    entry.1.get_or_insert(sequence.workers.iter().position(|flag|
+                        flag.range().address() == wait.flag && flag.value() == wait.value)
+                        .ok_or(Error::Missing)?);
                 }
             }
             for i in 0..template.inputs() {
@@ -444,11 +446,8 @@ impl<'a> Sequence<'a> {
                 if q == template.patch_before() { patch(sequence)?; }
                 let words = template.qmd(q).words;
                 if words[39] == 0 || words[40] & 0xffff == 0 || words[41] & 0xffff == 0 { continue; }
-                if let Some(wait) = indices[q as usize].1 {
-                    let flag = sequence.workers.iter().find(|flag|
-                        flag.range().address() == wait.flag && flag.value() == wait.value)
-                        .ok_or(Error::Missing)?;
-                    sequence.wait_external(flag)?;
+                if let Some(port) = indices[q as usize].1 {
+                    sequence.wait_external(port)?;
                 } else {
                     sequence.captured(&words, indices[q as usize].2)?;
                 }
@@ -459,7 +458,7 @@ impl<'a> Sequence<'a> {
     }
 
     /// Record an acquired CE copy and return its unpublished command slot.
-    /// An external flag, when supplied, receives the copy's SYS completion.
+    /// A worker port, when supplied, receives the copy's SYS completion.
     /// The caller retains the mappings and excludes physical aliases.
     /// `patch` names the dynamic operand; `None` retains the recorded operands.
     pub fn copy(
@@ -467,10 +466,11 @@ impl<'a> Sequence<'a> {
         source: u64,
         destination: u64,
         bytes: u32,
-        flag: Option<&CoherentFlag<'_>>,
+        worker: Option<usize>,
         patch: Option<usize>,
     ) -> Result<CopySlot> {
         self.append(|sequence| {
+            let flag = worker.map(|port| &sequence.workers[port]);
             if let Some(stream) = sequence.stream.as_mut() {
                 stream.copy(source, destination, bytes)?;
                 if let Some(flag) = flag { stream.flag(flag.range().address(), flag.value(), true)?; }
@@ -479,9 +479,9 @@ impl<'a> Sequence<'a> {
                 return Ok(CopySlot { at, release: 0, value: 0, external: false,
                     operands: CopyOperands { source, destination, bytes } });
             }
-            let (release, value, port) = match flag {
-                Some(flag) => (flag.range().address(), flag.value(), Some(sequence.worker_port(flag)?)),
-                None => (sequence.addresses.signal, sequence.value(), None),
+            let (release, value) = match flag {
+                Some(flag) => (flag.range().address(), flag.value()),
+                None => (sequence.addresses.signal, sequence.value()),
             };
             sequence.flush(true)?;
             let slot = CopySlot {
@@ -496,7 +496,7 @@ impl<'a> Sequence<'a> {
             sequence.recording.words += CopySlot::WORDS;
             sequence.recording.copies += 1;
             sequence.note(RelocationSite::Copy {
-                slot, worker: port, patch, arguments: None,
+                slot, worker, patch, arguments: None,
             });
             Ok(slot)
         })
@@ -510,22 +510,16 @@ impl<'a> Sequence<'a> {
         slot.operands.source -= from;
         slot.operands.destination -= to;
     }
-    fn worker_port(&self, flag: &CoherentFlag<'_>) -> Result<usize> {
-        self.workers.iter().position(|declared|
-            declared.range().address() == flag.range().address() && declared.value() == flag.value())
-            .ok_or(Error::Invalid)
-    }
-
     /// Publish a CPU-visible H flag from the current compute run's real SYS
     /// completion. The run is closed so later kernels cannot move this release
     /// past its intended producer. Only finish_template() can release the Step ticket.
     /// Retain this fixed publication port and all data readers/writers through drainage.
-    pub fn publish(&mut self, flag: &CoherentFlag<'_>) -> Result<()> {
+    pub fn publish(&mut self, port: usize) -> Result<()> {
         self.append(|sequence| {
+            let flag = &sequence.workers[port];
             if let Some(stream) = sequence.stream.as_mut() {
                 return stream.flag(flag.range().address(), flag.value(), true);
             }
-            let port = sequence.worker_port(flag)?;
             let at = sequence.last.ok_or(Error::Invalid)?;
             let tail = sequence.stage[at..at + 384].as_chunks_mut::<4>().0;
             dma::secondary_release(tail, flag.range().address(), flag.value(), false);
@@ -537,12 +531,12 @@ impl<'a> Sequence<'a> {
     /// pushbuffer. A new compute root after the wait retains the QMD SYS input
     /// barrier and data invalidations; a semaphore packet alone is insufficient.
     /// Producer success remains the enclosing Step's separate result.
-    pub fn wait_external(&mut self, flag: &CoherentFlag<'_>) -> Result<()> {
+    pub fn wait_external(&mut self, port: usize) -> Result<()> {
         self.append(|sequence| {
+            let flag = &sequence.workers[port];
             if let Some(stream) = sequence.stream.as_mut() {
                 return stream.flag(flag.range().address(), flag.value(), false);
             }
-            let port = sequence.worker_port(flag)?;
             sequence.flush(true)?;
             sequence.push_command(RelocationSite::WorkerAcquire { words: sequence.recording.words, port })
         })
@@ -775,7 +769,7 @@ struct Invocation {
     }
 
     #[test]
-    fn worker_binding_uses_address_and_value_for_declared_and_reconstructed_flags() {
+    fn worker_binding_keeps_declared_ordinals_for_flags_with_the_same_address() {
         use crate::{gpu::program::{ProgramTemplate, Storage, TemplateStorage},
             memory::{state::transfer::MappedRange, Tier}};
         use core::cell::UnsafeCell;
@@ -784,7 +778,6 @@ struct Invocation {
         let range = MappedRange::new(&commands, 1024, 4);
         let first = unsafe { CoherentFlag::after_prepare(range, 3) };
         let second = unsafe { CoherentFlag::after_prepare(range, 3) };
-        let reconstructed = unsafe { CoherentFlag::after_prepare(range, 3) };
         let workers = [first, second];
         let op = op();
         let mut stage = Stage([0; 8192]);
@@ -795,8 +788,8 @@ struct Invocation {
             &op.windows, &op.local, commands.virtual_address()+512, 91, false,
             &mut sites, &workers, None, None,
         );
-        sequence.wait_external(&workers[1]).unwrap();
-        sequence.wait_external(&reconstructed).unwrap();
+        sequence.wait_external(1).unwrap();
+        sequence.wait_external(0).unwrap();
         sequence.copy(0x420000000, 0x710000000, 4, None, None).unwrap();
         let recorded = sequence.finish_template().unwrap();
         let mut saved_push = [0; 128];
@@ -812,7 +805,7 @@ struct Invocation {
             push_words: &mut push, signal: MappedRange::new(&commands, 512, 4), signal_cpu: &signal_cpu,
             value: 91, windows: op.windows, local: op.local, initialize_context: false };
         template.prepare(&mut storage, (&[], &|port| [][port]), false, false, &workers, None).unwrap();
-        assert_eq!(&storage.push_words[..6], &launch::acquire_words(workers[0].range().address(), 5, true));
+        assert_eq!(&storage.push_words[..6], &launch::acquire_words(workers[1].range().address(), 7, true));
         assert_eq!(&storage.push_words[6..12], &launch::acquire_words(workers[0].range().address(), 5, true));
     }
 
@@ -960,8 +953,8 @@ struct Invocation {
                 None,
             ).unwrap();
             sequence.captured(&captured, None).unwrap();
-            sequence.publish(&workers[0]).unwrap();
-            sequence.wait_external(&workers[1]).unwrap();
+            sequence.publish(0).unwrap();
+            sequence.wait_external(1).unwrap();
             let [first_copy, second_copy] = core::array::from_fn(|i| {
                 let copy = copies[i];
                 sequence.copy(copy.source, copy.destination, copy.bytes, None, patches[i]).unwrap()
@@ -974,7 +967,7 @@ struct Invocation {
                     fixed_copy.source,
                     fixed_copy.destination,
                     fixed_copy.bytes,
-                    Some(&workers[2]), patches[2],
+                    Some(2), patches[2],
                 )
                 .unwrap();
             sequence.captured(&captured, Some((0x388, &constant, 0x700000000, prepared.parameter_bytes as usize))).unwrap();

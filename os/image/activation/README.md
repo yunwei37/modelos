@@ -86,7 +86,9 @@ and initializes their original read records before the first disk read and
 channel handoff. Admission and transfer share that table; no second backing
 list or per-read source-plan walk remains. Graph placement precedes its reads;
 retained arenas keep their largest-first order, and disposable VRAM
-sources use two bounded RAM pieces through disk, Copy and unmap fences.
+sources use up to two RAM pieces sized once for the largest Image piece. Their
+backing and GPU mappings are reused across reads; only a real COPY fence hands
+a slot to the next payload, and the final COPY retires both staging mappings.
 
 Native activation uses the Instance's share and the existing fenced reclaim
 path for weight and rotary targets. Sector-aligned RAM payloads reuse their

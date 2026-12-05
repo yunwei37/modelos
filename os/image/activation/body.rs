@@ -1083,10 +1083,14 @@ impl Body {
     }
 
     unsafe fn prepare_streamed_read(&mut self, index: usize) -> Result<bool> {
-        let read = &mut *self.reads.add(index);
+        let read = &*self.reads.add(index);
         if self.arenas[read.arena].buffer.is_none() && read.buffer.is_none() {
-            if (0..self.prepared).filter(|&i| (*self.reads.add(i)).buffer.is_some()).count() == 2 { return Ok(false); }
-            read.buffer = Some(MemoryRegion::allocate(crate::memory::Kind::Program, read.plan.transfer.next_multiple_of(BANK_ALIGN), BANK_ALIGN).map_err(|_| Error::Capacity)?);
+            if (0..self.prepared).any(|i| (*self.reads.add(i)).buffer.is_some()) { return Ok(false); }
+            let pieces = || (0..self.prepared).filter(|&i| !(*self.reads.add(i)).zero && self.streamed_read(i).is_some());
+            let bytes = pieces().map(|i| (*self.reads.add(i)).plan.transfer).max().unwrap().next_multiple_of(BANK_ALIGN);
+            for i in pieces().take(2) {
+                (*self.reads.add(i)).buffer = Some(MemoryRegion::allocate(crate::memory::Kind::Program, bytes, BANK_ALIGN).map_err(|_| Error::Capacity)?);
+            }
         }
         Ok(true)
     }
@@ -1110,7 +1114,7 @@ impl Body {
     pub(crate) unsafe fn streamed_read(&self, index: usize) -> Option<(usize, u64)> {
         let read = &*self.reads.add(index);
         (read.arena != 0 && self.arenas[read.arena].buffer.is_none())
-            .then_some((read.arena, read.destination - BANK_ALIGN))
+            .then(|| (read.arena, read.destination - BANK_ALIGN))
     }
     pub(crate) unsafe fn read_source(&self, index: usize) -> Option<LoadedPart> {
         let read = &*self.reads.add(index);
@@ -1118,8 +1122,15 @@ impl Body {
         let owner = read.buffer.as_ref()?;
         Some(LoadedPart { source: read.source, owner, payload: owner.slice(read.plan.leading as u64, read.source.bytes) })
     }
-    pub(crate) unsafe fn release_read(&mut self, index: usize) -> Result<()> {
-        MemoryRegion::retire_slot(&mut (*self.reads.add(index)).buffer).map_err(|_| Error::Engine)
+    /// Transfer a staging owner only after its COPY node fenced. Its GPU mapping
+    /// stays pinned across reads; Upload retires both slots after the last COPY.
+    pub(crate) unsafe fn release_read(&mut self, index: usize) {
+        if let Some(next) = (index + 1..self.prepared).find(|&i| {
+            let read = &*self.reads.add(i);
+            !read.zero && read.buffer.is_none() && self.streamed_read(i).is_some()
+        }) {
+            (*self.reads.add(next)).buffer = (*self.reads.add(index)).buffer.take();
+        }
     }
     /// One arena's extent, for a caller that maps it. Slot 0 is the program
     /// arena for bank-backed code; native ELF modules use the retained suffix.

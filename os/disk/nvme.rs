@@ -57,7 +57,6 @@ pub struct Completion {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Slot {
     cookie: u64,
-    cid: u16,
     active: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +79,6 @@ pub struct Queue<'a> {
     slots: &'a mut [Slot],
     depth: usize,
     qid: u16,
-    next_cid: u16,
     tail: usize,
     head: usize,
     phase: u16,
@@ -120,7 +118,6 @@ impl<'a> Queue<'a> {
             slots,
             depth,
             qid,
-            next_cid: 0,
             tail: 0,
             head: 0,
             phase: 1,
@@ -136,7 +133,7 @@ impl<'a> Queue<'a> {
     pub fn active(&self) -> usize {
         self.active
     }
-    /// prepare receives the private metadata slot, independent of the wire CID.
+    /// prepare receives the metadata slot and hardware CID ordinal.
     /// It runs only before accepting any data DMA.
     /// It can bind that command's disjoint PRP-list Object without a second queue.
     pub fn submit(
@@ -163,21 +160,9 @@ impl<'a> Queue<'a> {
             .iter()
             .position(|s| !s.active)
             .ok_or(Error::Uncertain)?;
-        let mut cid = self.next_cid;
-        while self.slots[..self.depth]
-            .iter()
-            .any(|s| s.active && s.cid == cid)
-        {
-            cid = cid.wrapping_add(1);
-        }
         let mut command = prepare(slot as u16)?;
-        command.cid = cid;
-        self.next_cid = cid.wrapping_add(1);
-        self.slots[slot] = Slot {
-            cookie,
-            cid,
-            active: true,
-        };
+        command.cid = slot as u16;
+        self.slots[slot] = Slot { cookie, active: true };
         self.active += 1;
         unsafe {
             ptr::write_volatile(self.sq.pointer().cast::<Command>().add(self.tail), command);
@@ -207,18 +192,15 @@ impl<'a> Queue<'a> {
         }
         fence(Ordering::Acquire);
         let event = unsafe { ptr::read_volatile(at) };
-        let slot = self.slots[..self.depth]
-            .iter()
-            .position(|s| s.active && s.cid == event.cid);
+        let slot = event.cid as usize;
         if event.status != status
             || event.sq_id != self.qid
             || event.sq_head as usize >= self.depth
-            || slot.is_none()
+            || !self.slots[..self.depth].get(slot).is_some_and(|slot| slot.active)
         {
             self.uncertain = true;
             return Err(Error::Uncertain);
         }
-        let slot = slot.unwrap();
         let cookie = self.slots[slot].cookie;
         let head = (self.head + 1) % self.depth;
         fence(Ordering::Release);

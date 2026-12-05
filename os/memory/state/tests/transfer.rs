@@ -106,7 +106,7 @@ fn state_save_and_restore_operands_require_the_original_step_fence() {
             CopyOperands { source, destination, bytes: r.bytes as u32 }
         }).collect();
         let mut commands = vec![0; dma::batch_words(copies.len()).unwrap()];
-        assert_eq!(dma::encode_batch(copies.iter().map(|copy| copy.with_release(signal.virtual_address(), 1)), false, &mut commands).unwrap(), 39);
+        assert_eq!(dma::encode_batch(copies.iter().map(|copy| copy.with_release(signal.virtual_address(), 1)), false, &mut commands), 39);
         let ready = Cell::new(false);
         let mut device = CopyFence {
             copies: &copies,

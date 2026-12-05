@@ -4,7 +4,6 @@
 //! routing-dependent work is its worker's (`prompt_body`).
 use super::*;
 use crate::flash::{
-    expert::CpuExchange,
     native_moe::GroupTables,
     vocabulary::{BankGroup, BankGroups, GroupPlan, JoinPolicy, PlanPlaces, Vocabulary},
     walk::MAX_LAYERS,
@@ -369,7 +368,6 @@ impl<'a> FlashSlot<'a> {
                     },
                     None => (mixed.unwrap(), c.device(DeviceBuffer::QuantizedHidden)),
                 };
-                let [h, tables_ready, x_ready] = &workers[3*l..3*l+3] else { unreachable!() };
                 let (strategy, targets) = c.join_ranges(l as u32);
                 plans[l].write(GroupPlan {
                     resident: round.resident, device_plan: round.device_plan,
@@ -377,12 +375,7 @@ impl<'a> FlashSlot<'a> {
                     slots: c.host(HostBuffer::Slots),
                     groups: tables.unwrap(),
                     mixed, hidden,
-                    exchange: Some(CpuExchange {
-                        input: if round.window.is_some() { port(roles.x.va, roles.x.bytes)? } else { c.host(HostBuffer::Input) },
-                        h,
-                        tables: tables_ready,
-                        x: x_ready,
-                    }),
+                    exchange: Some(if round.window.is_some() { port(roles.x.va, roles.x.bytes)? } else { c.host(HostBuffer::Input) }),
                     join: JoinPolicy { strategy, targets },
                 });
             }
@@ -413,11 +406,11 @@ impl<'a> FlashSlot<'a> {
                 .map(|frame| layout(frame.graph(), 1)).transpose()?;
             let mut sequence = if vendor_image.is_some() {
                 #[cfg(target_os = "linux")]
-                { modelos_core::gpu::program::Sequence::on_stream(self.vendor.as_mut().unwrap()) }
+                { modelos_core::gpu::program::Sequence::on_stream(self.vendor.as_mut().unwrap(), workers) }
                 #[cfg(not(target_os = "linux"))]
                 { unreachable!() }
             } else { commands.record(relocations, workers) };
-            if let Some(flag) = copied { sequence.wait_external(flag)?; }
+            sequence.wait_external(3 * layers)?;
             if let (Some((_, template, _)), Some(window)) = (round.captured, round.window) {
                 sequence.import_captured(template, |role| {
                     window.inputs.live(role).map_err(|_| modelos_core::gpu::Error::Invalid)?

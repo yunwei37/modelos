@@ -23,7 +23,7 @@ pub(crate) fn record_graph<'a, 'p, 'image: 'p>(
         modelos_core::model::graph::Fragment<'p, PlanPlaces<'p, 'p>, BankGroups<'p, 'a>>)>,
     plans: &'p [GroupPlan<'p, 'a>], positions: Option<PositionRows<'a>>,
     registry: Registry<'a>, sequence: &mut Sequence<'_>, operands: &'a [&'a Mapping],
-    copied: Option<&gpu::program::CoherentFlag<'_>>,
+    copied: Option<usize>,
 ) -> gpu::Result<Vec<CopySlot>> where 'a: 'p {
     use modelos_core::model::graph::compose;
     if let Some(flag) = copied { sequence.wait_external(flag)?; }

@@ -332,7 +332,7 @@ fn checkpoint_plans_above_four_gibibytes_without_truncating_offsets() {
     let mut commands = [0; 61];
     assert_eq!(modelos_core::gpu::dma::encode_batch(copies.iter().map(|c|
         modelos_core::gpu::dma::DmaCopy { source: c.source, destination: c.destination,
-            bytes: c.bytes, release: 0x60000, value: 1 }), false, &mut commands).unwrap(), 61);
+            bytes: c.bytes, release: 0x60000, value: 1 }), false, &mut commands), 61);
     for (copy, packet) in copies.iter().zip(commands.chunks(11)) {
         assert_eq!((u64::from(packet[3]) << 32) | u64::from(packet[4]), copy.source);
         assert_eq!((u64::from(packet[5]) << 32) | u64::from(packet[6]), copy.destination);

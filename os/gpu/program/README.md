@@ -114,3 +114,7 @@ only that range in its slot. Cancellation or failure requires a fresh upload.
 Sealing returns that single descriptor over borrowed command slices. Retention
 copies it into charged CPU storage and partitions dynamic relocations once;
 binding applies the selected sites in one pass, preserving upload and fence order.
+
+Internal recording carries worker-port ordinals directly for publish, acquire
+and COPY releases. Capture import resolves external address/value waits once
+into those ordinals; stream recording borrows the same worker table.
