@@ -127,6 +127,14 @@ class Cluster:
                                    'hf_model_class': 'AutoModelForCausalLM'},
                 'auto_scaling_config': {'metric': 'concurrency', 'target': 1,
                                        'min_instances': 0, 'max_instances': 1, 'keep_alive': 0}}))
+            # register fires router.start without awaiting it. Readiness
+            # requires a running router, without loading a model.
+            router = ray.get_actor(model['name'], namespace='models')
+            deadline = time.monotonic() + 180
+            while not ray.get(router.__ray_call__.remote(lambda actor: actor.running)):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Native ServerlessLLM router did not start: ' + model['name'])
+                time.sleep(.1)
         self.api = uvicorn.Server(uvicorn.Config(create_app(), host='127.0.0.1', port=8343))
         threading.Thread(target=self.api.run, daemon=True).start()
         self.wait_port(8343)

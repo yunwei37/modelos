@@ -959,6 +959,9 @@ def guest(job):
                 # The suite's whole-job cap still includes setup and traffic.
                 deadline = time.monotonic() + max(cfg.get('ready_timeout_s', 600), 1200 if cfg.get('lifecycle') else 0)
                 while True:
+                    boot_log = (vm.run_dir / "eval-boot.log")
+                    if cfg.get("lifecycle") and boot_log.exists() and "Out of memory: Killed process" in boot_log.read_text(errors="replace"):
+                        raise RuntimeError("Guest OOM during baseline startup; see guest/eval-boot.log")
                     try:
                         if cfg["engine"].startswith("sglang") and not (cfg.get("cold_sample") or cfg.get("lifecycle")) and (
                             "The server is fired up and ready to roll!"

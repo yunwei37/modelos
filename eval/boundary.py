@@ -345,6 +345,8 @@ def original_worker(url, case, *, backend, model_name, token_ids=True, timeout=1
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     with opener.open(request, timeout=timeout) as response:
         data = json.load(response)
+    if "error" in data:
+        raise RuntimeError("Original worker failed: " + str(data["error"]))
     if backend == "sglang":
         meta = data["meta_info"]
         count, reason = meta["completion_tokens"], meta["finish_reason"]
@@ -353,6 +355,7 @@ def original_worker(url, case, *, backend, model_name, token_ids=True, timeout=1
         choice = data["choices"][0]
         count, reason = data["usage"]["completion_tokens"], choice["finish_reason"]
         text, tokens = choice.get("text", (choice.get("message") or {}).get("content", "")), choice.get("token_ids")
+        if text is None and "message" in choice: text = ""
     if isinstance(reason, dict):
         reason = reason.get("type")
     if reason not in ("length", "stop") or count != budget or not isinstance(text, str):

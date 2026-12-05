@@ -8,7 +8,7 @@ export TRITON_CACHE_DIR="$VLLM_CACHE_ROOT/triton"
 export TORCHINDUCTOR_CACHE_DIR="$VLLM_CACHE_ROOT/inductor"
 export TORCH_EXTENSIONS_DIR="$VLLM_CACHE_ROOT/torch-extensions"
 export FLASHINFER_WORKSPACE_BASE="$VLLM_CACHE_ROOT/flashinfer"
-export CUDA_HOME=/workspaces/venvs/perf-vllm/lib/python3.12/site-packages/nvidia/cu13
+export CUDA_HOME=/workspaces/build/perf/cuda/nvidia/cu13
 export PATH="/workspaces/venvs/perf-vllm/bin:$CUDA_HOME/bin:$PATH"
 export MAX_JOBS=2
 export VLLM_SERVER_DEV_MODE=1 VLLM_NO_USAGE_STATS=1

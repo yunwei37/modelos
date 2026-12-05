@@ -594,8 +594,8 @@ def run(job,cfg,activation):
         begin=time.monotonic_ns();phases=control(controller,'/activate');ready=time.monotonic_ns()
         measured,actual,first=target_request(job,target_base,target,case,index)
         after_io=control(controller,'/counters')
-        expected=case['output_ids']
-        mismatch=abs(len(actual)-len(expected))+sum(a!=b for a,b in zip(actual,expected)) if actual is not None else None
+        expected=case.get('output_ids')
+        mismatch=abs(len(actual)-len(expected))+sum(a!=b for a,b in zip(actual,expected)) if actual is not None and expected is not None else None
         row=dict(sample=index,activation_to_first_ns=first-begin if first else None,control_to_ready_ns=ready-begin,completed=measured['protocol_completed'],active_completed_tokens=active_count,
             token_mismatches=mismatch,token_mismatch_rate=mismatch/max(len(actual),len(expected)) if mismatch is not None else None,text_mismatch=measured['output_texts'][0]!=case['output_text'],output_ids=actual,output_text=measured['output_texts'][0],cold_files=cold,guest_cold_files=guest_cold,block_reads_before=before_io,block_reads_after=after_io,block_read_bytes={name:value-before_io['bytes_read'][name] for name,value in after_io['bytes_read'].items() if name in before_io['bytes_read']},**phases)
         rows.append(row);save(job/'lifecycle/activation.json',dict(samples=rows,requested_samples=samples,available_inputs=len(cases),completed_samples=sum(r['completed'] for r in rows),active_model=active['name'],target_model=target['name']))

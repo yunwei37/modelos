@@ -2806,19 +2806,15 @@ with memory.Admission(memory.build_need,'child') as admission:
             self.assertFalse(seen[-1]["stream"])
             self.assertEqual(seen[-1]["text"], "prompt")
             self.assertTrue(seen[-1]["sampling_params"]["ignore_eos"])
-            for tokens in (True, False):
-                replies.append(
-                    dict(
-                        choices=[dict(text="final", token_ids=[8, 9, 10], finish_reason="length")],
-                        usage=dict(completion_tokens=3),
-                    )
-                )
+            for tokens, chat in ((True, False), (False, False), (True, True), (False, True)):
+                replies.append(dict(choices=[dict(**(dict(message=dict(content=None)) if chat else dict(text="final")), token_ids=[8, 9, 10], finish_reason="length")], usage=dict(completion_tokens=3)))
                 ref = boundary.original_worker(
-                    base, case, backend="vllm", model_name="worker", token_ids=tokens
+                    base, case, backend="vllm", model_name="worker", token_ids=tokens, endpoint_override="/v1/chat/completions" if chat else None
                 )
                 self.assertEqual("output_ids" in ref, tokens)
                 self.assertFalse(seen[-1]["stream"])
-                self.assertEqual(seen[-1]["prompt"], "prompt")
+                self.assertEqual(seen[-1]["messages"] if chat else seen[-1]["prompt"], [dict(role="user", content="prompt")] if chat else "prompt")
+                self.assertEqual(ref["output_text"], "" if chat else "final")
             for bad in [
                 dict(native, output_ids=[8]),
                 dict(
