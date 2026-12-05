@@ -56,7 +56,7 @@ fn module_storage(owner: &mut support::Owner, sources: &[modelos_core::image::Pr
 }
 fn whole(map: &gpu::page_tables::Mapping) -> MappedRange<'_> { MappedRange::new(map, 0, map.bytes()) }
 #[test]
-fn bound_index_width_stages_one_table_and_preserves_each_abi_upload_policy() {
+fn bound_index_width_retains_prefill_tables_and_repairs_decode_sinks() {
     for width in [4, 8] {
         let mut owner = support::Owner::new();
         let mut pool = KvPool::from_backing(KvBacking::reserve(&mut owner.memory, Tier::Vram, 4096, 4096, 64, 1).unwrap()).unwrap();
@@ -71,7 +71,7 @@ fn bound_index_width_stages_one_table_and_preserves_each_abi_upload_policy() {
         support::publish_kv(inputs.reservation(source), 0, &[7, 8], 2);
         let prefix = inputs.reservation(source).prefix(2, &[7, 8]);
         inputs.release(source).unwrap();
-        for size in [1, 2, 8, 1] {
+        for (size, position) in [(1, 1), (1, 2), (2, 1), (8, 2), (1, 1)] {
             let batch: Vec<_> = (1..=size).map(|slot| Work { handle: modelos_core::Handle { slot }, request: slot, ..source }).collect();
             for &w in &batch {
                 inputs.reserve(w, &[7, 8], 4).unwrap();
@@ -88,12 +88,12 @@ fn bound_index_width_stages_one_table_and_preserves_each_abi_upload_policy() {
             }
             inputs.retain_indices(&batch, 0x800000000);
             for &w in &batch { unsafe { base.add(layout.ids + (inputs.bank(w) + 5) * width as usize).cast_mut().write_bytes(0xff, width as usize); } }
-            let next: Vec<_> = batch.iter().map(|w| Work { position: 2, count: 1, ..*w }).collect();
-            let delta: Vec<_> = inputs.index_copies(&next, 0x800000000, next.iter().map(|_| 3)).collect();
-            assert_eq!(delta.len(), if size == 1 && width == 8 { 0 } else { size as usize });
+            let next: Vec<_> = batch.iter().map(|w| Work { position, count: 1, ..*w }).collect();
+            let delta: Vec<_> = inputs.index_copies(&next, 0x800000000, next.iter().map(|_| position + 1)).collect();
+            assert_eq!(delta.len(), if size == 1 && (width == 8 || position == 1) { 0 } else { size as usize });
             for (i, copy) in delta.iter().enumerate() {
-                let start = if size == 1 { 2 * u64::from(width) } else { 0 };
-                assert_eq!((copy.source, copy.destination, copy.bytes), (copies[i].source + start, 0x800000000 + i as u64 * 3 * u64::from(width) + start, if size == 1 { width } else { 3 * width }));
+                let start = if size == 1 { u64::from(position * width) } else { 0 };
+                assert_eq!((copy.source, copy.destination, copy.bytes), (copies[i].source + start, 0x800000000 + i as u64 * u64::from((position + 1) * width) + start, if size == 1 { width } else { (position + 1) * width }));
             }
             for &w in &batch { assert_eq!(unsafe { *base.add(layout.ids + (inputs.bank(w) + 5) * width as usize) }, 0xff); inputs.release(w).unwrap(); }
         }
@@ -204,7 +204,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
             TokenBudget { round: StepRound::Slots, useful_tokens: 1, passes: &limits, batch_slots: 16 }).unwrap();
         native.prepare_hybrid_program(rounds, Phase::Decode, batch, intent, &mut slot).unwrap();
         let hidden = geometry.mtp_hidden(whole(&state), work.handle.slot, 0);
-        let saved: Vec<_> = slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination == hidden.address()).map(|c| c.bytes).collect();
+        let (saved, copy_count): (Vec<_>, _) = (slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination == hidden.address()).map(|c| c.bytes).collect(), slot.program.as_ref().unwrap().1.len());
         assert_eq!(saved, [target_rows * geometry.hidden_row_bytes() as u32]);
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
         let extra = unsafe { (base + (areas.extra.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8 };
@@ -224,7 +224,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         assert_eq!((delta.source, delta.destination, delta.bytes), (index_source + u64::from(next[0].position) * 4, pages.destination + u64::from(next[0].position) * 4, 4));
         let bytes = unsafe { core::slice::from_raw_parts((base + (areas.descriptor_source.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8,
             areas.descriptor_source.unwrap().bytes() as usize) };
-        let key = flight.round.template_key(&[model.schema().recipe.physical_rows(b"sample", target_rows).unwrap(); ROWS], 1);
+        let key = flight.round.template_key(&[model.schema().recipe.physical_rows(b"sample", target_rows).unwrap(); ROWS], 1, copy_count);
         let installed = (unsafe { preparation.template.cached(&key, None, None, &[]) }).unwrap().0.unwrap();
         std::println!("hybrid target_rows={target_rows} previous={previous} recording={:?}", installed.recording);
         let bytes = &bytes[..installed.descriptors.len()];

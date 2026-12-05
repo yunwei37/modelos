@@ -1,0 +1,362 @@
+{
+  "date": "2026-12-05",
+  "source_base": "8959aa32b93e0434537f8b7fb027aeb108dc022e",
+  "original_run": {
+    "job": "/workspaces/modelos/jobs/bench-rq5-27b-modelos-sample20-1796434210511577281",
+    "commit": "aa0c4df452624741db24ee8b6bff4e949f08d098",
+    "window": "01:30Z lab rq5-27b-modelos-sample20",
+    "requests": 5,
+    "complete": 4,
+    "timeout_ms": 180000,
+    "ttft_p50_ms": 6004.156663,
+    "tpot_p50_ms": 9.8598836146789,
+    "tpot_p99_ms": 10.45340182795699
+  },
+  "request_log_analysis": [
+    {
+      "session": 2,
+      "prompt_tokens": 447,
+      "saved": [
+        {
+          "consumed": 384,
+          "bytes": 167321600
+        },
+        {
+          "consumed": 447,
+          "bytes": 169515008
+        }
+      ],
+      "restored": [],
+      "faults": 0,
+      "start_ns": 12660797731,
+      "cached_input_tokens": 0,
+      "prefill_s": 0.158997371,
+      "saved_copy_bytes": 336836608
+    },
+    {
+      "session": 3,
+      "prompt_tokens": 27632,
+      "saved": [
+        {
+          "consumed": 2048,
+          "bytes": 225255424
+        },
+        {
+          "consumed": 4096,
+          "bytes": 296558592
+        },
+        {
+          "consumed": 6144,
+          "bytes": 367861760
+        },
+        {
+          "consumed": 8192,
+          "bytes": 439164928
+        },
+        {
+          "consumed": 10240,
+          "bytes": 510468096
+        },
+        {
+          "consumed": 12288,
+          "bytes": 581771264
+        },
+        {
+          "consumed": 14336,
+          "bytes": 653074432
+        },
+        {
+          "consumed": 16384,
+          "bytes": 724377600
+        },
+        {
+          "consumed": 18432,
+          "bytes": 795680768
+        },
+        {
+          "consumed": 20480,
+          "bytes": 866983936
+        },
+        {
+          "consumed": 22528,
+          "bytes": 938287104
+        },
+        {
+          "consumed": 24576,
+          "bytes": 1009590272
+        },
+        {
+          "consumed": 26624,
+          "bytes": 1080893440
+        }
+      ],
+      "restored": [],
+      "faults": 136,
+      "start_ns": 13087796794,
+      "cached_input_tokens": 0,
+      "prefill_s": 4.168318733,
+      "saved_copy_bytes": 8489967616
+    },
+    {
+      "session": 4,
+      "prompt_tokens": 48031,
+      "saved": [],
+      "restored": [
+        {
+          "consumed": 20480,
+          "bytes": 866983936
+        }
+      ],
+      "faults": 68,
+      "start_ns": 18307781704,
+      "cached_input_tokens": 20480,
+      "prefill_s": 5.924153223,
+      "saved_copy_bytes": 0
+    },
+    {
+      "session": 5,
+      "prompt_tokens": 75476,
+      "saved": [
+        {
+          "consumed": 2048,
+          "bytes": 225255424
+        },
+        {
+          "consumed": 4096,
+          "bytes": 296558592
+        }
+      ],
+      "restored": [],
+      "faults": 136,
+      "start_ns": 25386534558,
+      "cached_input_tokens": 0,
+      "prefill_s": 17.051247049,
+      "saved_copy_bytes": 521814016
+    },
+    {
+      "session": 6,
+      "prompt_tokens": 156140,
+      "saved": [
+        {
+          "consumed": 2048,
+          "bytes": 225255424
+        },
+        {
+          "consumed": 100352,
+          "bytes": 3647807488
+        },
+        {
+          "consumed": 102400,
+          "bytes": 3719110656
+        }
+      ],
+      "restored": [],
+      "faults": 212,
+      "start_ns": 43692542192,
+      "cached_input_tokens": 0,
+      "saved_copy_bytes": 7592173568
+    }
+  ],
+  "findings": [
+    "Request 5 was admitted and started with 156140 server-tokenized prompt tokens; the client offered shape was 156224/104. HTTP returned 200 but no first token before TimeoutError at 180244.494134 ms. No reset, panic, placement refusal or replay refusal was logged.",
+    "The fifth request logged 212 placed GPU faults and saves at 2048, 100352 and 102400 tokens; their full RAM frames total 7592173568 bytes. The receipt does not locate the device stage consuming the remaining deadline: profile.json counters.engine fields are null and the guest log contains no per-Step timings. A placement log is not a completion fence.",
+    "The successful 27632-token prompt saved 13 full hybrid frames totaling 8489967616 bytes. The current-only recurrent codec includes convolution/recurrent state and the complete consumed attention prefix at each save. Demand mapping and snapshot copies remain measured-work candidates alongside context-dependent attention; no elapsed share is assigned without counters.",
+    "The five replay texts contain four distinct leading contexts. Only ax-11-897 and ax-11-1084 share a long leading text (77799 characters); every other comparison diverges after the first character. The third request restored the logged 20480-token prefix. This set has one long reuse opportunity; changing cache policy cannot create shared input for the other three contexts.",
+    "The original observed HTTP rows have cached_input_tokens=null; cached counts above are the original ROLE_REQUEST_STARTED observations, not substituted client measurements."
+  ],
+  "change": {
+    "description": "Reuse the retained complete single-request index table during prefill; preserve scalar decode repairs after padded sink entries and mixed-batch CSR assembly. Distinguish template recordings by COPY operand count.",
+    "host_verified_index_copy_count_per_retained_prefill_step": {
+      "before": 1,
+      "after": 0
+    },
+    "index_copy_bytes_at_2048_rows": {
+      "before": 8192,
+      "after": 0
+    },
+    "device_latency_change_ms": null,
+    "production_line_delta": 0,
+    "test_line_delta": 0
+  },
+  "validation": {
+    "logs": "/workspaces/.agent-state/coordinator/pod-agents/t-0504-lab-perf-27b-prefill-and-prefix-hit/evidence",
+    "checks": [
+      {
+        "name": "os-ordinary-no-run",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "rc": 0,
+        "elapsed_s": 13.18
+      },
+      {
+        "name": "os-kernel-no-run",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "rc": 0,
+        "elapsed_s": 13.01
+      },
+      {
+        "name": "models-ordinary-no-run",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "rc": 0,
+        "elapsed_s": 17.91
+      },
+      {
+        "name": "models-kernel-no-run",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "rc": 0,
+        "elapsed_s": 22.53
+      },
+      {
+        "name": "models-ordinary-execution",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--lib",
+          "qwen3::execution",
+          "--",
+          "--nocapture"
+        ],
+        "rc": 0,
+        "elapsed_s": 2.32
+      },
+      {
+        "name": "models-ordinary-prefill-tables",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--test",
+          "qwen35_plan",
+          "--test",
+          "qwen35_metadata",
+          "--",
+          "--nocapture"
+        ],
+        "rc": 0,
+        "elapsed_s": 0.07
+      },
+      {
+        "name": "models-kernel-execution",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "qwen3::execution",
+          "--",
+          "--nocapture"
+        ],
+        "rc": 0,
+        "elapsed_s": 2.28
+      },
+      {
+        "name": "models-kernel-prefill-tables",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--test",
+          "qwen35_plan",
+          "--test",
+          "qwen35_metadata",
+          "--features",
+          "kernel",
+          "--",
+          "--nocapture"
+        ],
+        "rc": 0,
+        "elapsed_s": 0.05
+      },
+      {
+        "name": "role-release",
+        "command": [
+          "cargo",
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "rc": 0,
+        "elapsed_s": 32.72
+      }
+    ],
+    "baseline_focused_execution": "8 passed, 3 ignored on fcdb033077",
+    "explicit_original_image_recorder": "The same prepare_hybrid_program Invalid failure occurs on unmodified fcdb033077 and changed code; original logs retained. GPU/MMU are emulated in this host test.",
+    "gpu_or_guest_started": false,
+    "new_gpu_slot": false,
+    "test_summaries": [
+      {
+        "name": "models-ordinary-execution",
+        "results": [
+          "test result: ok. 8 passed; 0 failed; 3 ignored; 0 measured; 112 filtered out; finished in 2.27s"
+        ]
+      },
+      {
+        "name": "models-ordinary-prefill-tables",
+        "results": [
+          "test result: ok. 0 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+          "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+        ]
+      },
+      {
+        "name": "models-kernel-execution",
+        "results": [
+          "test result: ok. 8 passed; 0 failed; 3 ignored; 0 measured; 109 filtered out; finished in 2.23s"
+        ]
+      },
+      {
+        "name": "models-kernel-prefill-tables",
+        "results": [
+          "test result: ok. 0 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+          "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+        ]
+      }
+    ]
+  },
+  "remaining": "Use the next existing scheduled frozen scene to measure the named redundant-prefill-index-COPY fix and collect actual per-Step/device counters for request 5; its device-stage timeout cause and post-change TTFT remain unresolved."
+}

@@ -32,7 +32,10 @@ extent and ordering before accepted-column promotion. Attention staging uses
 page counts and preserves the original compact indptr/last-page semantics.
 The retained Request arena supplies native index views; row metadata neither
 packs nor uploads page prefixes. A single Request publishes its reserved view
-once, then target and draft rounds keep constant-size index COPY dependencies.
+once; subsequent prefill targets reuse that table without an index COPY.
+Decode still repairs the rows overwritten by padded sink entries, while drafts
+read their Request's original index view. The template key includes COPY count
+so initial publication and retained-table rounds select their own recordings.
 Multiple Requests assemble their compact CSR indices directly from the same views. Recording
 consumes that table's explicit port order, including the verification recipe's
 `copy.source`, `copy.destination` and `copy.bytes` inputs. Cached replay patches
