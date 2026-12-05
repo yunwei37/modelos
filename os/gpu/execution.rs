@@ -137,8 +137,7 @@ impl Device for GpuDevice<'_, '_> {
     fn poll(&mut self) -> Result<Option<Completion>> {
         Ok(self.channel.poll().map(|ticket| {
             let busy_ns = self.prepared.as_ref().and_then(|s| s.timing)
-                .and_then(|t| unsafe { t.elapsed_ns_after_fence() })
-                .unwrap_or(0);
+                .map_or(0, |t| unsafe { t.elapsed_ns_after_fence() });
             Completion { ticket, result: Ok(()), busy_ns }
         }))
     }

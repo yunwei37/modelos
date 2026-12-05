@@ -150,7 +150,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
             round: if !hybrid || ready.len() > 1 { StepRound::Slots }
                 else if phase == Phase::Prefill { StepRound::Prefill } else { StepRound::Window },
             useful_tokens: u64::from(ceiling),
-            passes: &limits[..passes], batch_slots,
+            passes: &mut limits[..passes], batch_slots,
         }))
     }
     fn program_slots(&self) -> &'a os_model::program::BindingSlots<'a> {

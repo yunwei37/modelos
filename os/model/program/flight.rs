@@ -163,6 +163,7 @@ impl Step<'_> {
                 id: self.id(),
                 batch: self.batch(),
                 status,
+                kernel_ns: self.busy().kernel_ns,
                 output: None,
                 accepted: self.has_posted_work(),
             }
@@ -176,6 +177,8 @@ pub struct CompletedStep<'a> {
     id: u64,
     batch: &'a [Work],
     status: Status,
+    /// Kernel time collected from this Step's fenced GPU completions.
+    pub kernel_ns: u64,
     output: Option<&'a [UnsafeCell<i64>]>,
     accepted: bool,
 }

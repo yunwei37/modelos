@@ -101,21 +101,6 @@ impl<'a> NativeWindowLayout<'a> {
             }
         }
     }
-    /// # Safety
-    /// Bind the initialized frames once to their retained, MMU-fenced mappings.
-    pub(crate) unsafe fn bind_mapping(&self, cpu: *mut u8, host: MappedRange<'a>, device: MappedRange<'a>) {
-        let frames = cpu.add(self.frames.offset as usize).cast::<NativeLayerFrame<'a>>();
-        let mut h = (self.frames.offset + self.frames.bytes).next_multiple_of(256);
-        let mut d = 0;
-        for layer in 0..self.layers {
-            let frame = frames.add(layer as usize);
-            let part = core::ptr::addr_of!((*frame).layout).read();
-            core::ptr::addr_of_mut!((*frame).host).write(host.sub(h, part.host.size() as u64));
-            core::ptr::addr_of_mut!((*frame).device).write(device.sub(d, part.device.size() as u64));
-            h += part.host.size() as u64;
-            d += part.device.size() as u64;
-        }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -151,9 +136,9 @@ impl<'a> NativeWindowFrame<'a> {
     /// mappings and CPU storage through every accepted consumer, including
     /// cancellation and error. No input records, upload, source publication,
     /// state Commit or execution is implied.
-    /// initialize and bind_mapping must have initialized this layout.
+    /// initialize must have initialized this layout; bind only after prior readers drain.
     /// `self_commit` is selected only for a single input row.
-    pub unsafe fn initialize_rows(
+    pub unsafe fn bind(
         layout: &'a NativeWindowLayout<'a>,
         inputs: NativeInputFrame<'a>,
         self_commit: bool,
@@ -162,6 +147,16 @@ impl<'a> NativeWindowFrame<'a> {
         device: MappedRange<'a>,
     ) -> Self {
         let frames = base.add(layout.frames.offset as usize).cast::<NativeLayerFrame<'a>>();
+        let mut h = (layout.frames.offset + layout.frames.bytes).next_multiple_of(256);
+        let mut d = 0;
+        for layer in 0..layout.layers {
+            let frame = frames.add(layer as usize);
+            let part = core::ptr::addr_of!((*frame).layout).read();
+            core::ptr::addr_of_mut!((*frame).host).write(host.sub(h, part.host.size() as u64));
+            core::ptr::addr_of_mut!((*frame).device).write(device.sub(d, part.device.size() as u64));
+            h += part.host.size() as u64;
+            d += part.device.size() as u64;
+        }
         let words = |span: Span| core::slice::from_raw_parts(
             base.add(span.offset as usize).cast::<core::cell::UnsafeCell<i32>>(), span.bytes as usize / 4,
         );

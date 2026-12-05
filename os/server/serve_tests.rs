@@ -559,7 +559,7 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
     assert_eq!(c.phase, Phase::Stream);
     assert_eq!(c.input, original, "binary admission retains the original bytes");
     assert!(body_range(&c).is_some());
-    assert_eq!(crate::server::stage::state_demand(core::slice::from_ref(&c), 19).0, 5);
+    assert_eq!(c.pending_state_tokens(), Some(5));
     instance.cancel(1, occupied[0]).unwrap();
     let mut events = [None; 16];
     instance.poll_step(&mut events, 0).unwrap();
@@ -578,7 +578,7 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
     assert_eq!(c.live, 2);
     assert_eq!(c.input, original);
     assert!(body_range(&c).is_none());
-    assert_eq!(crate::server::stage::state_demand(core::slice::from_ref(&c), 19).0, 0);
+    assert_eq!(c.pending_state_tokens(), None);
     assert_eq!(instance.accounting().live, 8);
 }
 

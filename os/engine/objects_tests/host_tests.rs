@@ -246,7 +246,7 @@ impl Runtime<'static> for Host {
             query_work: u64::from(rows), per_request_rows: rows };
         Ok((ready.len(), TokenBudget { round: if ready.len() > 1 { StepRound::Slots }
             else if phase == Phase::Prefill { StepRound::Prefill } else { StepRound::Window },
-            useful_tokens: u64::from(rows), passes: &limits[..1], batch_slots: ready.len() as u32 }))
+            useful_tokens: u64::from(rows), passes: &mut limits[..1], batch_slots: ready.len() as u32 }))
     }
     fn mixed(&self) -> bool {
         self.mixed

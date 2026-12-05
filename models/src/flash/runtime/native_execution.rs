@@ -3,8 +3,8 @@
 //! Layout and borrowing only; the Step owner orders initialization and publication.
 use super::{
     native_frame::append,
-    NativeInputFrame, Composition, CompositionFrame, CompositionLayout, NativeMtpFrame, NativeMtpLayout,
-    NativeWindowLayout, MAX_WINDOW,
+    Composition, CompositionFrame, CompositionLayout, NativeMtpFrame, NativeMtpLayout,
+    NativeWindowFrame, NativeWindowLayout, MAX_WINDOW,
 };
 use crate::{activation::preparation::Preparation, flash::{walk::{Scratch, MAX_HELPERS}, Model}};
 use crate::flash::state::allocation::{array, Span};
@@ -193,14 +193,14 @@ impl<'a> NativeExecutionArguments<'a> {
             workspace.sub(0, self.layout.composition.arena_bytes),
         ) };
         let inputs = composition.inputs;
-        unsafe { self.layout.window.bind_mapping(self.cpu.as_ptr().cast_mut().cast(),
-            host.sub(self.layout.window_host.offset, self.layout.window_host.bytes),
-            workspace.sub(self.layout.window_device.offset, self.layout.window_device.bytes)); }
         Ok((
             composition,
             NativeExecutionFrame {
                 layout: self.layout,
-                inputs,
+                window: unsafe { NativeWindowFrame::bind(&self.layout.window, inputs, false,
+                    self.cpu.as_ptr().cast_mut().cast(),
+                    host.sub(self.layout.window_host.offset, self.layout.window_host.bytes),
+                    workspace.sub(self.layout.window_device.offset, self.layout.window_device.bytes)) },
                 cpu: self.cpu,
                 host,
                 workspace,
@@ -219,7 +219,7 @@ impl<'a> NativeExecutionArguments<'a> {
 
 /// Model rows and a borrow of C7's retained Program preparation.
 pub struct NativeExecutionFrame<'a> {
-    pub(super) inputs: NativeInputFrame<'a>,
+    pub(super) window: NativeWindowFrame<'a>,
     pub(super) layout: &'a NativeExecutionLayout<'a>,
     pub(super) cpu: &'a [UnsafeCell<u8>],
     pub(super) host: MappedRange<'a>,

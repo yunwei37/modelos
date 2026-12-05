@@ -29,12 +29,10 @@ impl<'a> Timing<'a> {
     }
     /// Only the final Program fence grants CPU access. Reports alone neither
     /// complete an Op nor authorize staging/Mapping reuse.
-    pub unsafe fn elapsed_ns_after_fence(self) -> Option<u64> {
+    pub unsafe fn elapsed_ns_after_fence(self) -> u64 {
         let start_ns = core::ptr::read_volatile(self.cpu[1].get());
         let end_ns = core::ptr::read_volatile(self.cpu[3].get());
-        if start_ns == 0 {
-            return None;
-        }
-        end_ns.checked_sub(start_ns)
+        if start_ns == 0 { return 0; }
+        end_ns.saturating_sub(start_ns)
     }
 }

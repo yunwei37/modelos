@@ -77,7 +77,6 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                     .unwrap();
                 let host = owner.map_object(object, 0xd500000000);
                 let device = owner.map(0xd600000000, device_layout.size() as u64);
-                unsafe { layout.bind_mapping(cpu, full(&host), full(&device)); }
                 let input = unsafe { NativeInputFrame::bind(inputs,
                     core::slice::from_raw_parts(cpu.add(input_host.offset as usize).cast(), input_host.bytes as usize),
                     full(&host).sub(input_host.offset, input_host.bytes),
@@ -87,7 +86,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                         let tokens: Vec<u32> = (0..rows).map(|i| 17 + i).collect();
                         unsafe { cpu.add((layout.commit_host.offset + layout.commit_host.bytes - 4) as usize).cast::<i32>().write(-77); }
                         let window = unsafe {
-                            NativeWindowFrame::initialize_rows(
+                            NativeWindowFrame::bind(
                                 &layout,
                                 input.stage(&tokens, inputs.capacity, 4096..4096 + rows),
                                 self_commit,
@@ -240,7 +239,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                 // An internal logical span does not revalidate allocated geometry;
                 // the actual Mapping still retains the whole device frame.
                 let backed = unsafe {
-                    NativeWindowFrame::initialize_rows(
+                    NativeWindowFrame::bind(
                         &layout, input.stage(&[17], inputs.capacity, 0..1), false,
                         cpu,
                         full(&host), MappedRange::new(&device, 0, layout.device.size() as u64 - 1),

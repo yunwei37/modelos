@@ -161,12 +161,12 @@ round refreshes the values and clears rows absent from the bound model.
 KV heat folds all staged notification counts once at that Step boundary.
 Policies expose their placement directly, without an aggregate prefill query.
 Batch planning consumes model demands grouped in ready-Request order and
-deducts each accepted action from reusable pass budgets. Selection preserves
+deducts each accepted action directly from the owner's refilled pass worktable. Selection preserves
 that order without rescanning all demands or previously selected allocations.
 The owner borrows the completed plan directly after successful planning;
 allocation failures stop submission before selection or device posting.
 
-The serving pass writes unadmitted token demand into each Instance's retained
+The serving pass clears Instance demand, then folds connections once into each Instance's retained
 fields. This grants no Request or allocation. The Image owner combines it with
 the still-owned Request ledger and advances the original placement lifecycle.
 

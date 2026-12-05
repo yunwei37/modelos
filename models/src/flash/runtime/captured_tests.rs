@@ -164,10 +164,9 @@ with tempfile.TemporaryDirectory() as d:
         for rows in [1usize, 2, 4, 5, 6] {
             let tokens: Vec<_> = (0..rows).map(|i| 17+i as u32).collect();
             let positions: Vec<_> = (0..rows).map(|i| 30+i as u32).collect();
-            let window = unsafe { NativeWindowFrame::initialize_rows(&layout.window,
-                frame.inputs.stage(&tokens, layout.window.capacity, positions.iter().copied()), rows == 1,
-                frame.cpu(layout.window_host).as_mut_ptr(), frame.host.sub(layout.window_host.offset, layout.window_host.bytes),
-                frame.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
+            let mut window = frame.window;
+            window.inputs = unsafe { frame.window.inputs.stage(&tokens, layout.window.capacity, positions.iter().copied()) };
+            window.self_commit = rows == 1;
             unsafe { window.prepare_acceptance((rows > 1).then_some(false), [None; MAX_WINDOW], None) };
             let index = window_template(rows as u32);
             let mut key = modelos_core::model::graph::TemplateKey {

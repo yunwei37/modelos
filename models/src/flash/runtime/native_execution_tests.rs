@@ -101,7 +101,7 @@ with patch.object(flash_image,'directory',configured):
             let (storage, _) = unsafe { lease.recording_storage(gpu::entry::DriverWindows { shared: 0x5000000000, local: 0x5800000000 },
                 gpu::launch::LocalStorage { address: 0, bytes: 0, bytes_per_thread: 0, tpc_slots: 0 }) };
             let timing = storage.timing.unwrap();
-            assert_eq!(unsafe { timing.elapsed_ns_after_fence() }, None);
+            assert_eq!(unsafe { timing.elapsed_ns_after_fence() }, 0);
             let range = timing.range();
             assert_eq!(range.mapping().object(), preparation_map.object());
             assert_eq!(range.address() % 16, 0);
@@ -121,7 +121,7 @@ with patch.object(flash_image,'directory',configured):
                 let reports = reports.add(range.address() as usize - preparation_map.virtual_address() as usize).cast::<u64>();
                 reports.add(1).write(100);
                 reports.add(3).write(175);
-                assert_eq!(timing.elapsed_ns_after_fence(), Some(75));
+                assert_eq!(timing.elapsed_ns_after_fence(), 75);
             }
         }
         drop(leases);

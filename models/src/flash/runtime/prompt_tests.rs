@@ -163,10 +163,9 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let mut previous = None;
         for (position, rows, generated, resident) in [(155, 5, 0, false), (157, 1, 0, false), (158, 1, 4, false), (159, 5, 4, false), (170, 5, 4, false), (171, 5, 4, true), (172, 5, 4, true)] {
             let tokens: std::vec::Vec<_> = (0..rows).map(|row| 17 + row).collect();
-            let window = unsafe { NativeWindowFrame::initialize_rows(&layout.window,
-                native.inputs.stage(&tokens, layout.window.capacity, position..position + rows), rows == 1,
-                native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
-                native.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
+            let mut window = native.window;
+            window.inputs = unsafe { native.window.inputs.stage(&tokens, layout.window.capacity, position..position + rows) };
+            window.self_commit = rows == 1;
             let mut fronts = [const { None }; MAX_WINDOW];
             let residual = window.inputs.residual().unwrap();
             let stride = residual.bytes() / u64::from(rows);
@@ -282,7 +281,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         filler.set_placement(modelos_core::engine::policy::abi::Placement {
             pcie_num: 1, ..modelos_core::engine::policy::abi::Placement::NONE });
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &costs },
-            TokenBudget { round: StepRound::Prefill, useful_tokens: 157, passes: &limits, batch_slots: 1 }).unwrap();
+            TokenBudget { round: StepRound::Prefill, useful_tokens: 157, passes: &mut limits.clone(), batch_slots: 1 }).unwrap();
         let bank = composition.join_bank();
         let publish = |strategy| unsafe { bank.publish(&std::vec![strategy; bank.layers() as usize],
             &std::vec![strategy; (bank.layers() * bank.entries()) as usize], 256, 32) }.unwrap();
@@ -334,7 +333,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             let limits = [PassLimit { pass: 0, physical_rows: rows, query_work: 0, per_request_rows: rows },
                 PassLimit { pass: 1, physical_rows: rows + drafts, query_work: 0, per_request_rows: rows + drafts }];
             let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &costs },
-                TokenBudget { round: StepRound::Window, useful_tokens: 1, passes: &limits, batch_slots: 1 }).unwrap();
+                TokenBudget { round: StepRound::Window, useful_tokens: 1, passes: &mut limits.clone(), batch_slots: 1 }).unwrap();
             let step = Step::open(100 + i as u64, batch);
             let mut lease = native.preparation.slots.reserve().unwrap();
             publish(0);

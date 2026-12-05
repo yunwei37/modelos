@@ -106,6 +106,12 @@ pub enum Refusal {
 }
 
 impl Connection {
+    /// Reservation still waiting for admission on this retained wire.
+    pub fn pending_state_tokens(&self) -> Option<u64> {
+        (self.used && ((self.phase == Phase::Adopt && self.live == 0)
+            || (self.phase == Phase::Stream && self.admitted_rows < self.count)))
+            .then_some(u64::from(self.state_tokens))
+    }
     /// An unused connection, in the head phase with nothing buffered.
     pub const EMPTY: Self = Self {
         used: false,
@@ -410,11 +416,14 @@ fn serve(live: &mut Live, now: u64) -> bool {
     // All connections have had their admission turn. Publish one current
     // observation, rather than adding the same failed attempt every pass.
     unsafe {
-        for (info, _, instance) in crate::engine::owner::registry::entries() {
-            if let Some(instance) = instance {
-                let (pending, largest) = state_demand(connections, info.id);
-                instance.pending_state_tokens = pending;
-                instance.largest_pending_state_tokens = largest;
+        for instance in crate::engine::owner::registry::entries().filter_map(|(_, _, instance)| instance) {
+            instance.pending_state_tokens = 0;
+            instance.largest_pending_state_tokens = 0;
+        }
+        for (connection, tokens) in connections.iter().filter_map(|c| c.pending_state_tokens().map(|tokens| (c, tokens))) {
+            if let Ok(instance) = crate::engine::owner::registry::get(connection.instance) {
+                instance.pending_state_tokens += tokens;
+                instance.largest_pending_state_tokens = instance.largest_pending_state_tokens.max(tokens);
             }
         }
     }
@@ -433,25 +442,13 @@ fn serve(live: &mut Live, now: u64) -> bool {
     moved != 0
 }
 
-/// Total and largest reservations still awaiting this Instance.
-pub fn state_demand(connections: &[Connection], instance: u64) -> (u64, u64) {
-    connections.iter().filter(|c| {
-        c.used && c.instance == instance
-            && ((c.phase == Phase::Adopt && c.live == 0)
-                || (c.phase == Phase::Stream && c.admitted_rows < c.count))
-    }).map(|c| u64::from(c.state_tokens))
-      .fold((0, 0), |(total, largest), tokens| (total + tokens, largest.max(tokens)))
-}
-
 /// End the largest waiting `/generate` of each Instance whose KV growth nothing reclaimable
 /// could back (`Instance::take_state_refusal`, from `Retained::grow_room`): it leaves the
 /// Instance's pending demand, so the growth retries for the rest, and `serve::reply` answers it
 /// with an explicit error instead of leaving it to wait forever.
 pub fn end_refused(connections: &mut [Connection]) -> usize {
     let waiting = |c: &Connection| {
-        c.used
-            && c.phase == Phase::Adopt
-            && c.live == 0
+        c.phase == Phase::Adopt && c.pending_state_tokens().is_some()
             && c.state_tokens != 0
             && c.refusal.is_none()
     };

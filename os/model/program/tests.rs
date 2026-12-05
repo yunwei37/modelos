@@ -84,7 +84,7 @@ fn busy_preserves_preparation_and_cancel_waits_for_exact_ticket() {
     match unsafe { flight.retirement() } {
         Some(proof) if !proof.succeeded() => {
             assert_eq!(proof.id(), id);
-            assert_eq!(proof.status(), Status::Cancelled);
+            assert_eq!((proof.status(), proof.kernel_ns), (Status::Cancelled, 41));
             assert!(proof.was_accepted());
         }
         _ => panic!("cancellation must wait for the accepted ticket"),

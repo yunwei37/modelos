@@ -65,12 +65,9 @@ pub(super) fn exercise(
     let groups = BankGroups::new(&groups, 3);
     assert_eq!((groups.groups().len(), groups.rows()), (2, 3));
     let layout = native.layout;
-    let window = unsafe {
-        NativeWindowFrame::initialize_rows(&layout.window,
-            native.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 7].iter().copied()), false,
-            native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
-            native.workspace.sub(layout.window_device.offset, layout.window_device.bytes))
-    };
+    let mut window = native.window;
+    window.inputs = unsafe { native.window.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 7].iter().copied()) };
+    window.self_commit = false;
     assert_eq!(window.inputs.tokens(), [17, 19, 23]);
     assert_eq!(
         unsafe { window.inputs.positions() }
@@ -397,10 +394,9 @@ pub(super) fn exercise(
             assert_eq!(p.output, group.bank.range(canonical, history).unwrap().address());
         }
         for part in 0..4 {
-            let window = unsafe { NativeWindowFrame::initialize_rows(&layout.window,
-                native.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 7].iter().copied()), false,
-                native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
-                native.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
+            let mut window = native.window;
+            window.inputs = unsafe { native.window.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 7].iter().copied()) };
+            window.self_commit = false;
             unsafe { window.prepare_banked_commit(groups, &[2, 1]) }.unwrap();
             let mut stage = vec![0; 1 << 20];
             let mut push = vec![0; 1024];
@@ -438,10 +434,9 @@ pub(super) fn exercise(
             for variant in &variants {
                 let rows = variant.iter().map(|g| g.rows).sum::<u32>();
                 let banks = BankGroups::new(variant, rows);
-                let next = unsafe { NativeWindowFrame::initialize_rows(&layout.window,
-                    native.inputs.stage(&[29, 31, 37][..rows as usize], layout.window.capacity, [50, 51, 11][..rows as usize].iter().copied()), false,
-                    native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
-                    native.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
+                let mut next = native.window;
+                next.inputs = unsafe { native.window.inputs.stage(&[29, 31, 37][..rows as usize], layout.window.capacity, [50, 51, 11][..rows as usize].iter().copied()) };
+                next.self_commit = false;
                 unsafe { next.prepare_banked_commit(banks, &variant.iter().map(|g| g.rows).collect::<Vec<_>>()) }.unwrap();
                 let slot = preparation.slots.reserve().unwrap();
                 slot.begin_recording();
@@ -492,10 +487,9 @@ pub(super) fn exercise(
                   let selected = if banked { groups } else { v::BankGroups::new(&single, 3) };
                   let mut original = None;
                   for known_seed in [None, Some(41)] {
-                    let next = unsafe { NativeWindowFrame::initialize_rows(&layout.window,
-                        native.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 32].iter().copied()), false,
-                        native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
-                        native.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
+                    let mut next = native.window;
+                    next.inputs = unsafe { native.window.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 32].iter().copied()) };
+                    next.self_commit = false;
                     let mut seeds = [None; crate::flash::runtime::MAX_WINDOW];
                     seeds[0] = Some((full(&seed).sub(0,4), known_seed));
                     unsafe { next.prepare_acceptance(if banked { None } else { Some(false) }, seeds, None) };

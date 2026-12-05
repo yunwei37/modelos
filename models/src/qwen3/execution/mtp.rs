@@ -176,7 +176,6 @@ pub(crate) struct Flight<'a> {
     pub(super) round: MtpRound<'a>,
     rounds: Rounds<'a>,
     output: &'a [UnsafeCell<i64>],
-    pub(super) timing: Option<gpu::program::Timing<'a>>,
 }
 #[repr(C)]
 struct Prepared<'a> {
@@ -236,7 +235,7 @@ impl<'a> Flight<'a> {
                 inputs.outcome(work).set(modelos_core::engine::policy::DraftOutcome {
                     rows: if self.round.verify { work.count } else { 1 },
                     accepted: self.round.keep[i] - 1,
-                    ms: unsafe { self.timing.and_then(|t| t.elapsed_ns_after_fence()).unwrap_or(0) } as f64 / 1_000_000.0,
+                    ms: proof.kernel_ns as f64 / 1_000_000.0,
                     ..Default::default()
                 });
             }
@@ -710,7 +709,7 @@ impl<'a> Binding<'a> {
             (*prepared).arguments = arguments;
             (*prepared).indices = index_destination;
             let sampled = round.sampled;
-            frame.write(Flight { round, rounds, output, timing: None });
+            frame.write(Flight { round, rounds, output });
             let program = if let Some(sequence) = sequence {
                 let ports = core::slice::from_raw_parts(ports.as_ptr().cast::<CopySlot>(), count);
                 preparation.template.finish_recording(sequence, ports, &mut vendor_image, key)?

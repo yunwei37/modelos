@@ -546,8 +546,8 @@ It borrows the worker's same Swap records, including writing round and VRAM slot
 and returns only changed records. The owner admits those outputs once between
 Steps; release/acquire publication and the landed handshake fence slot replacement.
 
-Internal window consumers borrow the retained input, layout and arena fields
-directly; these views keep their existing Step lifetime and drainage contract.
+Native binding retains one window view; each round replaces only its inputs and self-commit choice.
+Internal consumers borrow those fields with the existing Step lifetime and drainage contract.
 
 CPU Expert inputs are quantized once per CPU-routed row. The first worker to
 read a row converts it with the unchanged original kernel; its release word

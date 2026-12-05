@@ -577,7 +577,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             };
         }
         Ok((used, TokenBudget {
-            round, useful_tokens: u64::from(capacity), passes: &limits[..passes],
+            round, useful_tokens: u64::from(capacity), passes: &mut limits[..passes],
             batch_slots: shape.batch_slots,
         }))
     }
@@ -656,13 +656,11 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             unsafe { &*self.native_execution.captured.get() }.get((plan.rows - 1) as usize).copied().flatten()
         } else { None };
         let frame = self.native_execution;
-        let window = if prompt { None } else { Some(unsafe {
-            NativeWindowFrame::initialize_rows(&frame.layout.window,
-                frame.inputs.for_rows(plan.rows, frame.layout.window.capacity), solo && plan.rows == 1,
-                frame.cpu.as_ptr().cast::<u8>().cast_mut(),
-                frame.host.sub(frame.layout.window_host.offset, frame.layout.window_host.bytes),
-                frame.workspace.sub(frame.layout.window_device.offset, frame.layout.window_device.bytes))
-        }) };
+        let mut window = (!prompt).then_some(frame.window);
+        if let Some(window) = window.as_mut() {
+            window.inputs = window.inputs.for_rows(plan.rows, frame.layout.window.capacity);
+            window.self_commit = solo && plan.rows == 1;
+        }
         let generated = if solo && !plan.groups[0].known && frame.layout.mtp.is_some() { plan.drafts } else { 0 };
         let draft_shape = if solo { (generated, 0) } else { draft.as_ref().map_or((0, 0), |d| (d.capacity, d.rows)) };
         let mut key = modelos_core::model::graph::TemplateKey {

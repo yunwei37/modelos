@@ -45,7 +45,7 @@ Hybrid MTP uses the common OS original greedy-chain acceptance recorder.
 Its target, accepted-state selections and all draft passes share one GPU
 Program; per-slot charged storage holds the complete flight and outputs.
 Dense and hybrid execution pass the leased slot's storage directly to the common
-Program binder; hybrid timing borrows that same storage.
+Program binder; the Step reads GPU timing once and carries kernel time into retirement.
 Target retirement reads tokens from `CompletedStep` and checks vocabulary bounds;
 the retained target records only whether sampling ran. MTP keeps its output banks.
 

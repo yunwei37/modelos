@@ -201,7 +201,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let mut slot = preparation.slots.reserve().unwrap();
         let areas = slot.storage();
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
-            TokenBudget { round: StepRound::Slots, useful_tokens: 1, passes: &limits, batch_slots: 16 }).unwrap();
+            TokenBudget { round: StepRound::Slots, useful_tokens: 1, passes: &mut limits.clone(), batch_slots: 16 }).unwrap();
         native.prepare_hybrid_program(rounds, Phase::Decode, batch, intent, &mut slot).unwrap();
         let hidden = geometry.mtp_hidden(whole(&state), work.handle.slot, 0);
         let (saved, copy_count): (Vec<_>, _) = (slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination == hidden.address()).map(|c| c.bytes).collect(), slot.program.as_ref().unwrap().1.len());
@@ -317,7 +317,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let mut slot = preparation.slots.reserve().unwrap();
         let areas = slot.storage();
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
-            TokenBudget { round: StepRound::Slots, useful_tokens: 8, passes: &limits, batch_slots: 16 }).unwrap();
+            TokenBudget { round: StepRound::Slots, useful_tokens: 8, passes: &mut limits.clone(), batch_slots: 16 }).unwrap();
         native.prepare_hybrid_program(rounds, Phase::Prefill, batch, intent, &mut slot).unwrap();
         assert!(slot.program.as_ref().unwrap().1.iter().all(|c| c.source != c.destination));
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
@@ -358,7 +358,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let demands = ready.map(|r| PassDemand { request: r.work.handle, pass: 0, target_rows: 4, target_query_work: 4 });
     let mut slot = preparation.slots.reserve().unwrap();
     let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
-        TokenBudget { round: StepRound::Slots, useful_tokens: 8, passes: &limits, batch_slots: 16 }).unwrap();
+        TokenBudget { round: StepRound::Slots, useful_tokens: 8, passes: &mut limits.clone(), batch_slots: 16 }).unwrap();
     native.prepare_hybrid_program(rounds, Phase::Prefill, batch, intent, &mut slot).unwrap();
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
     let Some(RetainedRound::Mtp(flight)) = native.retained.as_ref() else { panic!("flight"); };
@@ -400,7 +400,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let shape = graph.shape_class(qwen::arch::HYBRID_DECODE_CLASS).unwrap();
         let target_rows = shape.passes().next().unwrap().rows;
         assert_eq!(budget.batch_slots, target_rows);
-        for (pass, limit) in shape.passes().zip(budget.passes) {
+        for (pass, limit) in shape.passes().zip(budget.passes.iter()) {
             assert_eq!(limit.pass, pass.id);
             assert_eq!(limit.per_request_rows, pass.rows);
             assert_eq!(limit.physical_rows, pass.rows.max(target_rows));
@@ -413,7 +413,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         let mut limits = budget.passes.to_vec();
         limits[0].physical_rows = target_budget;
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands[..count] },
-            TokenBudget { passes: &limits, ..budget }).unwrap();
+            TokenBudget { passes: &mut limits.clone(), ..budget }).unwrap();
         assert_eq!(intent.entries.len(), 1);
         assert_eq!(intent.entries[0].useful_tokens, 1);
         assert_eq!(intent.request_passes().next().unwrap()[0].target_rows, expected);
@@ -421,7 +421,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         for cap in 0..=suggestion {
             ready[0].proposals = cap;
             let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands[..count] },
-                TokenBudget { passes: &limits, ..budget }).unwrap();
+                TokenBudget { passes: &mut limits.clone(), ..budget }).unwrap();
             assert_eq!(intent.request_passes().next().unwrap()[0].target_rows, expected.min(1 + cap));
             assert_eq!(runtime.inputs.speculation(work), state);
         }
@@ -447,7 +447,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let mut limits = [PassLimit::default(); 3];
     let (count, budget) = runtime.program_facts(Phase::Prefill, &mut mixed, &mut demands, &mut limits).unwrap();
     demands[0].target_rows = budget.passes[0].physical_rows + 1;
-    let intent = planner.plan_next(&ReadySnapshot { ready_requests: &mixed, pass_demands: &demands[..count] }, budget).unwrap();
+    let intent = planner.plan_next(&ReadySnapshot { ready_requests: &mixed, pass_demands: &demands[..count] }, TokenBudget { passes: &mut *budget.passes, ..budget }).unwrap();
     assert_eq!(intent.entries.iter().map(|e| (e.request, e.useful_tokens)).collect::<Vec<_>>(), [(prompt.handle, budget.passes[0].per_request_rows.min(prompt.count))]);
     runtime.inputs.release(prompt).unwrap();
     runtime.inputs.set_speculation(work, Speculation {
@@ -597,7 +597,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
         let mut slot = preparation.slots.reserve().unwrap();
         let areas = slot.storage();
         let intent = planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
-            TokenBudget { round: StepRound::Slots, useful_tokens: 2, passes: &limits, batch_slots: 16 }).unwrap();
+            TokenBudget { round: StepRound::Slots, useful_tokens: 2, passes: &mut limits.clone(), batch_slots: 16 }).unwrap();
         assert_eq!(intent.request_passes().map(|p| p[0].target_rows).collect::<Vec<_>>(), counts);
         native.prepare_hybrid_program(rounds, phase, batch, intent, &mut slot).unwrap();
         assert_eq!(slot.program.as_ref().unwrap().1.iter().filter(|c| c.source >= input_map.virtual_address() && c.source - input_map.virtual_address() < input_map.bytes()).count(), batch.len());

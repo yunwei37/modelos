@@ -150,7 +150,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
             unsafe { *cell.get() = i64::from(token) };
         }
         let mut flight = Flight {
-            round: r, rounds, output: &output_cells, timing: None,
+            round: r, rounds, output: &output_cells,
         };
         unsafe { output_cells[COLUMN_BANK * ROWS].get().write(i64::from(keep - 1)); }
         flight.collect().unwrap();
@@ -160,7 +160,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
     // Malformed device columns are rejected before publishing owner state.
     for column in [-1, 3, i64::MAX] {
         unsafe { output_cells[COLUMN_BANK * ROWS].get().write(column); }
-        let mut flight = Flight { round: r, rounds, output: &output_cells, timing: None };
+        let mut flight = Flight { round: r, rounds, output: &output_cells };
         assert_eq!(flight.collect(), Err(Error::Engine));
         r = flight.round;
     }
@@ -180,7 +180,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
         (SECOND_BANK, &[333][..]), (SECOND_BANK + 1, &[444][..])] {
         for (cell, &token) in output_cells[bank * ROWS..].iter().zip(values) { unsafe { cell.get().write(token); } }
     }
-    let mut flight = Flight { round: both, rounds, output: &output_cells, timing: None };
+    let mut flight = Flight { round: both, rounds, output: &output_cells };
     unsafe { output_cells[COLUMN_BANK * ROWS].get().write(2); output_cells[COLUMN_BANK * ROWS+1].get().write(1); }
     flight.collect().unwrap();
     assert_eq!(&flight.round.keep[..2], &[3, 2]);

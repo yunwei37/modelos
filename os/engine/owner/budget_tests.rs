@@ -18,7 +18,7 @@ fn plan(tokens: &[u32], rows: u32) -> Vec<u32> {
     let mut planner = Planner::new(ready.len(), ready.len()).unwrap();
     planner.plan_next(&ReadySnapshot { ready_requests: &ready, pass_demands: &demands },
         TokenBudget { round: StepRound::Slots, useful_tokens: u64::from(rows),
-            passes: &limits, batch_slots: ready.len() as u32 }).unwrap()
+            passes: &mut limits.clone(), batch_slots: ready.len() as u32 }).unwrap()
         .entries.iter().map(|entry| entry.useful_tokens).collect()
 }
 
