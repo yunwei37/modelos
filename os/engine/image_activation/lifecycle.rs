@@ -655,9 +655,6 @@ pub struct Retained {
     pub(crate) slots: Vec<Resident>,
     claims: Vec<[crate::engine::policy::budget::Claim; 2]>,
     ram_shares: Vec<(u64, u64)>,
-    /// The last RAM refusal named (Instance, need), so a refusal repeated
-    /// pass after pass is one line until it changes or the wake goes.
-    refused: Option<(u64, u64)>,
 }
 impl Retained {
     /// # Safety
@@ -670,7 +667,6 @@ impl Retained {
         Ok(Self {
             slots,
             claims: Vec::new(), ram_shares: Vec::new(),
-            refused: None,
         })
     }
     /// Admit table growth before transferring any original stage owner.
@@ -852,35 +848,6 @@ impl Retained {
             .filter(|(_, _, i)| i.as_ref().is_some_and(|i| i.state() != crate::InstanceState::Retired)).zip(&self.ram_shares) {
             metadata.write_policy_vram_share(bytes);
         }
-    }
-    /// A wake the RAM budget refused (`policy::budget::admit_ram`: its need
-    /// is past the free RAM and nothing is reclaimable): its resident
-    /// placement is withdrawn and the Instance stays here, Retained and
-    /// wakeable with its hold (`Instance::refuse_wake`), so a later request
-    /// wakes it once RAM frees. One line names it (`refusal`).
-    /// # Safety
-    /// Same serialized owner and registry as poll.
-    pub(crate) unsafe fn refuse_wake(
-        &mut self,
-        instance: u64,
-        need: u64,
-        free: u64,
-    ) -> Result<()> {
-        crate::engine::owner::registry::get(instance)?.refuse_wake();
-        if self.refused == Some((instance, need)) {
-            return Ok(());
-        }
-        self.refused = Some((instance, need));
-        crate::log::note(
-            b"ROLE_RAM_REFUSED wake instance=",
-            &[
-                (b"", instance),
-                (b" need=", need),
-                (b" free=", free),
-                (b" held=", unsafe { crate::platform::objects::with_memory(|m| m.held()) }),
-            ],
-        );
-        Ok(())
     }
     /// Serve the faults the GPU's ring drained this pass:
     /// each goes to the Instance whose channel its binding names, whose
@@ -1367,9 +1334,6 @@ impl Retained {
         let mut owner = self.slots.remove(index);
         // The wake still needs its RAM back; keep it held until it returns.
         unsafe { crate::platform::objects::with_memory(|m| { let _ = m.hold(instance, owner.wake_ram); }); }
-        if self.refused.is_some_and(|(refused, _)| refused == instance) {
-            self.refused = None;
-        }
         owner.request = request;
         unsafe { self.write_shares(); }
         Ok(owner)

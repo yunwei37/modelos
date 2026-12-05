@@ -1,0 +1,228 @@
+{
+  "date_utc": "2026-12-05T05:15:26.703972+00:00",
+  "source_base_commit": "fcdb033077974a6f5da79cdb23fffde125b413c5",
+  "observations": [
+    {
+      "source": "results/bench/20261205T010008Z-8ee3c0acc-modelos-g485.json",
+      "execution_commit": "8ee3c0acc8cccd215c356adae0cbec318d089a83",
+      "run_id": "47458360400",
+      "scene": "rq1-large-count-6-modelos-sample20",
+      "requests": {
+        "offered": 30,
+        "complete": 2
+      },
+      "tpot_p50_ms": 246.07758560869567,
+      "tpot_p99_ms": 842.659676173913,
+      "queue_p50_s": 4.560287056,
+      "prefill_p50_s": 17.9230797,
+      "wake_count": 2,
+      "park_count": 4
+    },
+    {
+      "source": "results/bench/20261205T030008Z-4dc87bb39-modelos-g485.json",
+      "execution_commit": "4dc87bb39c00f1e6d4680b2bc8dfb5a4b5ea1e19",
+      "run_id": "47470732570",
+      "scene": "rq5-flash-modelos-sample20",
+      "requests": {
+        "offered": 5,
+        "complete": 2
+      },
+      "tpot_p50_ms": 11.96557882795699,
+      "tpot_p99_ms": 13.50300552173913
+    }
+  ],
+  "named_cost": {
+    "name": "Alternating RAM wake refusals synchronously drain the serving owner UART",
+    "path": "os/engine/image_activation.rs:service_creation -> lifecycle::Retained::refuse_wake -> log::note -> record_note -> ring::flush",
+    "trigger": "The last-refusal tuple is shared by every retained Instance. Instances 1 and 2 alternate under RAM pressure, replacing the tuple on every pass. The logger also suppresses only consecutive identical lines, so the alternation bypasses both suppressors. record_note flushes deferred output before and after each refusal; the owner cannot serve fault replay, model sources, network or Step retirement while waiting for UART credit.",
+    "complete_refusal_lines_in_retained_fragments": 1843,
+    "refusal_bytes_in_retained_fragments": 210102,
+    "fragments": [
+      {
+        "fragment": "eval-boot.log.bytes-0-134621",
+        "bytes": 134621,
+        "complete_refusal_lines": 940,
+        "refusal_bytes": 107160,
+        "instances": {
+          "0000000000000001": 470,
+          "0000000000000002": 470
+        }
+      },
+      {
+        "fragment": "eval-boot.log.bytes-7201496-7336118",
+        "bytes": 134622,
+        "complete_refusal_lines": 903,
+        "refusal_bytes": 102942,
+        "instances": {
+          "0000000000000001": 452,
+          "0000000000000002": 446,
+          "0000000000000006": 5
+        }
+      }
+    ],
+    "missing_original_log_bytes": [
+      134621,
+      7201496
+    ],
+    "boundary": "Counts include complete retained lines only. The two fragments do not establish the original middle contents or the fraction of total latency spent in UART. No missing lines or device speedup are inferred.",
+    "change": "Inline the same registry refusal in the existing guarded branch. Remove the diagnostic wrapper, last-refusal tuple, initialization and wake reset. No new suppression table, cache, timer, allocation, policy or check.",
+    "expected_effect": "No serial formatting, RAM-held lookup or synchronous flush from any RAM wake retry. Other owner work can proceed without this retry diagnostic cost. Actual completion and latency gains remain unmeasured."
+  },
+  "memory_and_scheduling_review": {
+    "source": "Original retained boot fragments, activation samples, window-0.json and request_breakdown",
+    "conditions": "One 27B Instance and five Flash Instances in the original 32-GiB guest. The retained refusal lines name the 27B wake need 0x4ea20c2c0 and Flash need 0x150678df0; the free RAM is below both in the alternating sequence. Setup parks Instances 1, 2 and 3; the later park is Instance 6. Only two noninitial wake completions are recorded.",
+    "scope": "This identifies memory admission pressure and an amplified owner cost, rather than proving repeated completed park/wake cycles account for every timeout. Only the first requests of Flash copies 02 and 04 complete. Exact contributions from expert-pool capacity, device scheduling and long prefill are not separated by the retained data.",
+    "unchanged": "Admission order, RAM/VRAM shares, reclamation, request lengths, decode/prefill planning, park/wake and hardware preemption."
+  },
+  "flash_remaining": {
+    "evidence": "The 03:00 original perf-done.json has no instance_profiles and null engine phase counters, including router_wait_ns, expert_cpu_ns, ple_ns and device_ns. Its complete boot log contains no TRACE_ROUND breakdown.",
+    "conclusion": "The largest contributor inside 11.9656-ms TPOT cannot be ranked from these records. The original scene completes 2/5 requests; its two prefill intervals are 2.08295 s and 119.23264 s. These are distinct from decode timing. No Flash execution-path change or per-component time is claimed.",
+    "required_followup": "Retain stage counters in the next already scheduled frozen Flash scene, then optimize the measured dominant component. Retrieve the missing original RQ1 log middle from its existing g485 job for fuller admission/Step attribution. No new GPU slot or repeat was requested."
+  },
+  "host_validation": {
+    "baseline": [
+      {
+        "name": "baseline-plain",
+        "exitcode": 0,
+        "seconds": 8.28256630897522
+      },
+      {
+        "name": "baseline-kernel",
+        "exitcode": 0,
+        "seconds": 12.180212020874023
+      }
+    ],
+    "checks": [
+      {
+        "name": "compile-os-plain",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 8.39812684059143
+      },
+      {
+        "name": "compile-models-plain",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 22.080681324005127
+      },
+      {
+        "name": "focused-os-plain",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--",
+          "engine::policy::budget",
+          "engine::policy::admission",
+          "engine::policy::schedule",
+          "image::activation::resources::plan",
+          "a_refused_wake",
+          "a_park_posts",
+          "log::",
+          "engine::image_activation::lifecycle",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 0.05848121643066406
+      },
+      {
+        "name": "compile-os-kernel",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 8.850139379501343
+      },
+      {
+        "name": "compile-models-kernel",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 20.859874725341797
+      },
+      {
+        "name": "focused-os-kernel",
+        "command": [
+          "cargo",
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "--",
+          "engine::policy::budget",
+          "engine::policy::admission",
+          "engine::policy::schedule",
+          "image::activation::resources::plan",
+          "a_refused_wake",
+          "a_park_posts",
+          "log::",
+          "engine::image_activation::lifecycle",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 0.05920100212097168
+      },
+      {
+        "name": "role",
+        "command": [
+          "cargo",
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 30.28740906715393
+      }
+    ],
+    "focused_passes_per_feature": 49,
+    "new_selected_failures": 0,
+    "build_jobs": 2,
+    "cpu_affinity": "20-23",
+    "test_line_delta": 0,
+    "production_rust_delta": -35,
+    "initial_build_correction": "Removed the deleted field from the existing lifecycle test constructor; its line count and assertions are unchanged."
+  },
+  "preserved": "Frozen files, benchmark settings, design, paper, all existing measurements/logs and Section 5 hardware mechanisms. No GPU, guest, kernel source copy or Image was started or created.",
+  "local_evidence": "/workspaces/.agent-state/coordinator/analysis/t-0504-lab-perf-rq1-large-and-flash-tpot"
+}

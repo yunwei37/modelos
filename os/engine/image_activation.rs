@@ -115,7 +115,8 @@ pub(crate) unsafe fn service_creation(images: &mut owner::Owner) -> bool {
                 && super::owner::registry::get(head.instance)
                     .is_ok_and(|i| i.placement_request().is_some())
             {
-                if images.retained_activations.as_mut().unwrap().refuse_wake(head.instance, need, free).is_err() {
+                // Retrying memory admission must not synchronously drain UART.
+                if super::owner::registry::get(head.instance).map(|i| i.refuse_wake()).is_err() {
                     fail_placement(head.instance);
                 }
             }
