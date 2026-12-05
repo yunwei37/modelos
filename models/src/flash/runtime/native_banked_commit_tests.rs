@@ -211,7 +211,7 @@ pub(super) fn exercise(
         let ranges = schema.ranges() as usize;
         let arguments = |groups: v::BankGroups<'_, '_>, port: usize| {
             let (row, field) = ((port / (ranges + 5)) as u32, port % (ranges + 5));
-            if field < ranges { schema.select(groups.row(row).bank.selected()).range(field as u32).1 }
+            if field < ranges { schema.select(groups.groups()[groups.groups().partition_point(|g| g.first <= row) - 1].bank.selected()).range(field as u32).1 }
             else { groups.row_value(row, field - ranges) }
         };
         let observe = |groups, op, layer, ranges: &[MappedRange<'_>], key| {

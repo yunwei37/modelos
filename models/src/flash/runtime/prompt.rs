@@ -267,7 +267,7 @@ impl<'a> FlashSlot<'a> {
         let ranges = schema.ranges() as usize;
         let arguments = |port: usize| {
             let (row, field) = ((port / (ranges + 5)) as u32, port % (ranges + 5));
-            if field < ranges { schema.select(banks.row(row).bank.selected()).range(field as u32).1 }
+            if field < ranges { schema.select(round.groups[round.groups.partition_point(|g| g.first <= row) - 1].bank.selected()).range(field as u32).1 }
             else { banks.row_value(row, field - ranges) }
         };
         if let Some(window) = round.window {

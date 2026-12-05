@@ -247,7 +247,7 @@ pub struct BankGroups<'plan, 'a> {
     pub(super) commit_stride: Option<u32>,
 }
 impl<'plan, 'a> BankGroups<'plan, 'a> {
-    /// Each slot owns exactly one contiguous group; together they cover the
+    /// Each slot owns one contiguous group, in row order; together they cover the
     /// active device rows. Held engine Works need no group of device rows.
     /// The row table is read during recording and binding; its bank leases
     /// remain retained for the Program lifetime, like the GroupPlan inputs.
@@ -258,27 +258,22 @@ impl<'plan, 'a> BankGroups<'plan, 'a> {
             commit_stride: None,
         }
     }
-    pub(super) fn row(self, row: u32) -> &'plan BankGroup<'a> {
-        self.groups.iter().find(|g| row >= g.first && row < g.first + g.rows).unwrap()
-    }
     pub(super) fn iter_rows(self) -> impl Iterator<Item = BankGroup<'a>> + 'plan {
-        (0..self.rows).map(move |first| BankGroup { first, rows: 1, ..*self.row(first) })
+        self.groups.iter().flat_map(|group| (group.first..group.first + group.rows)
+            .map(move |first| BankGroup { first, rows: 1, ..*group }))
     }
     pub(super) fn commit_rows(self) -> impl Iterator<Item = BankGroup<'a>> + 'plan {
-        (0..if self.commit_stride.is_some() { self.rows } else { 1 }).map(move |first| {
-            let group = self.row(first);
-            BankGroup { first, rows: if first == group.first { group.rows } else { 0 }, ..*group }
-        })
+        self.groups.iter().flat_map(|group| (group.first..group.first + group.rows)
+            .map(move |first| BankGroup { first, rows: if first == group.first { group.rows } else { 0 }, ..*group }))
+            .take(if self.commit_stride.is_some() { self.rows as usize } else { 1 })
     }
     pub(super) fn row_value(self, row: u32, value: usize) -> u64 {
-        let active = |row| if row < self.rows { let g = self.row(row); if g.first == row { g.rows } else { 0 } } else { 0 };
-        match value {
-            0 => u64::from(self.row(row).first),
-            1 => u64::from(row - self.row(row).first),
-            2 => u64::from(active(row)),
-            3 => u64::from(active(row)) | (u64::from(active(row + 1)) << 32),
-            _ => u64::from(self.row(row).first == row),
-        }
+        let index = self.groups.partition_point(|g| g.first <= row) - 1;
+        let group = &self.groups[index];
+        let active = u64::from(if row == group.first { group.rows } else { 0 });
+        let next = self.groups.get(index + 1).filter(|g| g.first == row + 1).map_or(0, |g| u64::from(g.rows));
+        [u64::from(group.first), u64::from(row - group.first), active,
+            active | (next << 32), u64::from(row == group.first)][value]
     }
     fn primary(self) -> &'a BankBinding<'a> {
         self.groups[0].bank
@@ -742,10 +737,10 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let mut addresses = [0; 21];
                 addresses[2..5].copy_from_slice(&[input.query.address(), input.steps.address(), input.scores.address()]);
                 let offsets: [_; 8] = core::array::from_fn(|row| [64 + row * 8, 128 + row * 8]);
-                let bindings: heapless::Vec<_, 8> = (0..rows).map(|row|
-                    (self.banks.row(row).bank, row, 0, &offsets[row as usize][..])).collect();
-                for row in 0..rows as usize {
-                    let bank = self.banks.row(row as u32).bank;
+                let bindings: heapless::Vec<_, 8> = self.banks.iter_rows().map(|g|
+                    (g.bank, g.first, 0, &offsets[g.first as usize][..])).collect();
+                for group in self.banks.iter_rows() {
+                    let (row, bank) = (group.first as usize, group.bank);
                     addresses[5 + row] = bank.range(state.pooled, blocks * u64::from(g.idx_dim) * 4).map_err(|_| gpu::Error::Invalid)?.address();
                     addresses[13 + row] = bank.range(state.dead, u64::from(g.idx_dim) * 4).map_err(|_| gpu::Error::Invalid)?.address();
                 }
@@ -911,8 +906,8 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         let convolved = range(4)?;
                         // A fixed launch per global row. The original ABI indexes both
                         // QKV and output by the request-local first scalar.
-                        for row in 0..rows {
-                            let group = groups.row(row);
+                        for group in groups.groups() {
+                          for (local, row) in (group.first..group.first + group.rows).enumerate() {
                             let state = group.bank.range(address, n).map_err(|_| Error::Invalid)?;
                             let patches = [
                                 RowPatch { offset: 8, row, value: First, scale: u64::from(channels) * 4 },
@@ -925,9 +920,10 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                                 (8, conv_weight.address()),
                                 (8, convolved.address() + u64::from(group.first) * u64::from(channels) * 4),
                                 (4, u64::from(channels)), (4, u64::from(2 * g.hk)), (4, u64::from(g.eps.to_bits())),
-                                (4, u64::from(row - group.first)), (1, u64::from(o[3].bytes != 0)),
+                                (4, local as u64), (1, u64::from(o[3].bytes != 0)),
                             ]);
                             sink(Command::Kernel { role: (role, None, &[(group.bank, row, 0, &[0])], &patches), parameters: conv.bytes(), grid: [channels / 128, 1, 1], block: [128, 1, 1], shared: 0 })?;
+                          }
                         }
                     }
                     1 => {
@@ -953,17 +949,18 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         let mut table = Groups { count: rows as i32, ..Groups::default() };
                         let offsets: [_; MAX_ROWS] = core::array::from_fn(|row| [112 + row * 8]);
                         let bindings: heapless::Vec<_, { MAX_ROWS + 1 }> = core::iter::once((bank, 0, 0, &[0][..]))
-                            .chain((0..rows).map(|row| (groups.row(row).bank, row, 0, &offsets[row as usize][..]))).collect();
+                            .chain(groups.iter_rows().map(|g| (g.bank, g.first, 0, &offsets[g.first as usize][..]))).collect();
                         let mut patches = [RowPatch { offset: 0, row: 0, value: PairRows, scale: 1 }; MAX_ROWS / 2];
-                        for row in 0..rows {
-                            let group = groups.row(row);
+                        for group in groups.groups() {
+                          for (local, row) in (group.first..group.first + group.rows).enumerate() {
                             table.state[row as usize] = group.bank.range(address, n).map_err(|_| Error::Invalid)?.address();
                             table.keep[row as usize] = keep.map_or(0, |r| r.address());
                             table.first[row as usize] = row as i32;
-                            table.rows[row as usize] = groups.row_value(row, ActiveRows as usize) as i32;
+                            table.rows[row as usize] = if local == 0 { group.rows as i32 } else { 0 };
                             if row % 2 == 0 {
                                 patches[row as usize / 2] = RowPatch { offset: 272 + row as usize * 4, row, value: PairRows, scale: 1 };
                             }
+                          }
                         }
                         let step = Recipe::arguments::<STEP_BYTES>([
                             (8, state.address()), (8, range(4)?.address()), (4, u64::from(channels)),
@@ -1089,8 +1086,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         u64::from(t.ne0) * u64::from(t.ne1.max(1)) * 2)
                 });
                 let projection_weights = [projections[0]?, projections[1]?];
-                for row in 0..u64::from(rows) {
-                    let bank = self.banks.row(row as u32).bank;
+                for (row, bank) in self.banks.iter_rows().map(|group| (u64::from(group.first), group.bank)) {
                     let history = bank.range(canonical, history_bytes).map_err(|_| Error::Invalid)?;
                     self.model.recipe.stage(b"native_ple", 0, |name| Ok(match name {
                         b"rows" => i64::from(rows), b"row" => row as i64,
