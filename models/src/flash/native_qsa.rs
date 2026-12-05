@@ -149,9 +149,7 @@ impl super::Model<'_> {
         let [query, query_gate, steps, ids, scratch_range, attention, output] = ranges;
         let g = self.prompt().weights().geometry();
         let width = u64::from(g.heads) * u64::from(g.head_dim) * 4;
-        let scratch = attention_scratch_floats(g.heads, g.head_dim, capacity)?
-            .checked_mul(4)
-            .ok_or(Error::Bounds)?;
+        let scratch = attention_scratch_floats(g.heads, g.head_dim, capacity) * 4;
         for group in groups {
             let query = group.slice(query, width);
             let query_gate = group.slice(query_gate, width * 2);
@@ -282,10 +280,6 @@ pub(in crate::flash) fn attention_scratch_floats(
     heads: u32,
     dimension: u32,
     capacity: u32,
-) -> Result<u64> {
-    u64::from(capacity.div_ceil(64))
-        .checked_mul(u64::from(heads))
-        .and_then(|n| n.checked_mul(u64::from(dimension) + 2))
-        .and_then(|n| n.checked_add(64))
-        .ok_or(Error::Bounds)
+) -> u64 {
+    u64::from(capacity).div_ceil(64) * u64::from(heads) * (u64::from(dimension) + 2) + 64
 }

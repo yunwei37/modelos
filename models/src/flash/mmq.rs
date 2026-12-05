@@ -10,10 +10,8 @@ type Result<T> = gpu::Result<T>;
 mod tests;
 pub fn q8_bytes(rows: u32, cols: u32) -> Result<u64> {
     if rows == 0 { return Err(gpu::Error::Invalid); }
-    u64::from(rows)
-        .checked_mul(u64::from(cols).div_ceil(512) * 4 * 144)
-        .and_then(|n| n.checked_add(128 * 144))
-        .ok_or(gpu::Error::Bounds)
+    u64::try_from(u128::from(rows) * u128::from(cols).div_ceil(512) * 4 * 144 + 128 * 144)
+        .map_err(|_| gpu::Error::Bounds)
 }
 #[derive(Clone, Copy)]
 pub struct ProductBuffers<'a> {

@@ -26,7 +26,6 @@ pub mod buffer {
     pub const MIXED_F16: u32 = 8;
     pub const QKV: u32 = 11;
     pub const Z: u32 = 12;
-    pub const AB: u32 = 13;
     pub const GATE: u32 = 14;
     pub const BETA: u32 = 15;
     pub const CONVOLVED: u32 = 16;
@@ -34,8 +33,6 @@ pub mod buffer {
     /// The attention half's output, GDN's or QSA's, which the write adds.
     pub const OUTPUT: u32 = 19;
     pub const SCRATCH: u32 = 20;
-    pub const KEYS: u32 = 22;
-    pub const VALUES: u32 = 23;
     pub const QUERY_GATE: u32 = 24;
     pub const QUERY: u32 = 25;
     pub const INDEX_KEY: u32 = 26;
@@ -58,28 +55,15 @@ pub mod buffer {
 /// Experts' segment is composed.
 pub mod segment {
     pub const ATTENTION: u32 = 0;
-    pub const ROUTE: u32 = 1;
-    /// Independent of routing; can run while the host groups Experts.
-    pub const SHARED: u32 = 2;
     /// Routed/shared sum and HC write, after every group has fenced.
     pub const EXPERTS: u32 = 3;
-    /// Embedding and PLE, once before layer 0.
-    pub const PRELUDE: u32 = 4;
     /// The decode head's output mixer. Prefill/MTP consume RESIDUAL directly
     /// and do not select this segment (Strata Prefill::run_impl/draft_kv).
     pub const HEAD: u32 = 5;
     /// Draft prompt K/V from raw final residuals and known next-token rows.
     pub const MTP: u32 = 6;
-    /// One or more routed groups, separately recordable for bounded sources.
-    pub const GROUPS: u32 = 7;
     /// CPU input mirror, selected by an owner that may run CPU Experts.
     pub const INPUT: u32 = 8;
-    /// Host-readable Join declaration after route readback, before groups.
-    pub const JOIN: u32 = 9;
-    /// E-9's capacity-sized identity rows, once before its first batch.
-    pub const MTP_SETUP: u32 = 12;
-    /// Accepted-prefix state writes, before CPU Version publication.
-    pub const COMMIT: u32 = 13;
 }
 
 /// Input buffers of the decode graph. Positions retain the Verifier's full
@@ -133,7 +117,7 @@ pub fn draft_facts(model: &Model<'_>, capacity: u32, units: u32) -> Result<[[u8;
     let wide = g.n * g.hc;
     let kv = g.kv_heads * g.head_dim;
     let streams = capacity * g.hc;
-    let quantized = super::mmq::q8_bytes(streams, g.n).map_err(|_| Error::Capacity)?;
+    let quantized = u64::from(streams) * u64::from(g.n).div_ceil(512) * 4 * 144 + 128 * 144;
     Ok([capacity, g.n, g.hc, wide, g.lr, kv,
         u32::try_from(quantized).map_err(|_| Error::Capacity)?, streams, units].map(u32::to_le_bytes))
 }

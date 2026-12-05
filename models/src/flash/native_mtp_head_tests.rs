@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
-use super::*;
 use crate::flash::{self, Model, vocabulary as v};
 use modelos_core::{memory::state::transfer::MappedRange, model::graph::Resolved};
 use std::vec::Vec;
@@ -36,7 +35,7 @@ fn padding(index: usize, raw: &mut [u8]) {
         _ => {}
     }
 }
-const KEYS: [u32; 3] = [PROBABILITY_KEY, MAP_KEY, SELECT_KEY];
+const KEYS: [u32; 3] = [298, 299, 300];
 
 #[test]
 fn original_mtp_head_tail_arguments_and_registered_layouts() {
@@ -85,7 +84,7 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
                 let group = group.as_array().unwrap();
                 assert_eq!(group.len(), 3);
                 operands[0].value = group[2]["values"][7].as_u64().unwrap();
-                let actual = v::tests::observe(&vocabulary_calls, "native_mtp_head_tail", 0, 1, &operands, PROBABILITY_KEY);
+                let actual = v::tests::observe(&vocabulary_calls, "native_mtp_head_tail", 0, 1, &operands, 298);
                 assert_eq!(actual.len(), 3);
                 for (i, c) in group.iter().enumerate() {
                     assert!(c["name"].as_str().unwrap().ends_with(flash::runtime::tests::kernel_name(KEYS[i])));

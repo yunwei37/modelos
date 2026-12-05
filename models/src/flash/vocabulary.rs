@@ -50,8 +50,6 @@ pub const EXPERT_INPUT: u32 = 7;
 /// Policy-owned Join strategy and per-Expert destination table.
 pub const JOIN_STRATEGY: u32 = 8;
 pub const JOIN_TABLE: u32 = 9;
-/// Original captured router's Live ids, independent of prompt readback.
-pub const WINDOW_KEYS: u32 = 21;
 /// Owner-prepared slices for one exact E-9 batch, including its tail.
 pub const MTP_NEXT_TOKENS: u32 = 25;
 pub const MTP_RESIDUAL: u32 = 26;
@@ -70,7 +68,6 @@ pub const QSA_QUERY_POSITIONS: u32 = 41;
 /// The prompt chunk's token ids, one i32 a row, in the host buffer the owner fills.
 pub const PROMPT_TOKENS: u32 = 72;
 pub const PROMPT_POSITIONS: u32 = 73;
-/// Native FFN products, retained by the round owner.
 /// Native residual boundary ports, independently of captured input templates.
 pub const NATIVE_RESIDUAL: u32 = 49;
 pub const NATIVE_BLOCK_OUTPUT: u32 = 50;
@@ -87,8 +84,6 @@ pub const NATIVE_MTP_NEXT_RESIDUAL: u32 = 57;
 pub const NATIVE_MTP_NEXT_TOKEN: u32 = 58;
 pub const NATIVE_MTP_OUTPUT: u32 = 59;
 pub const NATIVE_MTP_PROBABILITY: u32 = 60;
-/// The front pass's plain Q8_1 mixed row, after K/V projection consumers.
-pub const NATIVE_MTP_QUANTIZED: u32 = 61;
 /// Retained accepted-prefix records, device records, and native window Commit inputs.
 pub const NATIVE_COMMIT_HOST: u32 = 62;
 pub const NATIVE_COMMIT_RECORDS: u32 = 63;
@@ -897,7 +892,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     fixup: Some(range(9)?),
                 };
                 let input = range(4)?.head(u64::from(rows) * u64::from(g.n) * 4);
-                let quantized = buffers.quantized.head(super::mmq::q8_bytes(rows, g.n)?);
+                let quantized = buffers.quantized.head(u64::from(rows) * u64::from(g.n).div_ceil(512) * 4 * 144 + 128 * 144);
                 self.model.recipe.stage(b"mtp_quantize", 0, |_| Ok(i64::from(rows)),
                     &[input.address(), quantized.address()], (&|_| (0, 0), &[]), &mut |step, _| {
                     let gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { return Err(gpu::Error::Invalid) };

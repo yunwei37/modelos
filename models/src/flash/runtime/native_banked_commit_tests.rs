@@ -34,7 +34,7 @@ fn record_rows(
     let (graph, arena, stage, layers, segments) = match part {
         0 => (window.ple(), (window.ple_arena.address(), window.ple_offsets()), Stage::Inputs, 0..2, 1 << arch::segment::ATTENTION),
         1 => (window.commit(), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked: true },
-            0..model.experts().layers(), 1 << arch::segment::COMMIT),
+            0..model.experts().layers(), 1 << 13),
         _ => (window.layer(layer).graph(window.self_commit), (window.layer(layer).arena().address(), window.layer(layer).offsets(window.self_commit)),
             Stage::Body { ids: (window.inputs.arena().address(), 4096) }, layer..layer + 1, 1 << arch::segment::ATTENTION),
     };
@@ -236,7 +236,7 @@ pub(super) fn exercise(
             window.ple_arena.sub(window.ple_offsets()[p::GATED as usize], window.ple().buffer_bytes(p::GATED, window.inputs.rows()).unwrap()),
             window.ple_arena.sub(window.ple_offsets()[p::CONV as usize], window.ple().buffer_bytes(p::CONV, window.inputs.rows()).unwrap()),
             window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap())
-        ], ple::NORM_KEY);
+        ], 293);
         assert_eq!(calls.len(), 26);
         let (canonical, bytes) = model.state().ple_history();
         assert_eq!(bytes, history);
@@ -276,8 +276,8 @@ pub(super) fn exercise(
                 let records =
                     modelos_core::image::retained_range(&maps, record_device, 3 * stride as u64 * 4)
                         .unwrap();
-                observe(groups, "native_gdn_commit", layer, &[records, qkv, convolved, gate, beta], c::CONV_KEY);
-                calls = observe(commit_groups, "native_gdn_commit", layer, &[records, qkv, convolved, gate, beta], c::CONV_KEY);
+                observe(groups, "native_gdn_commit", layer, &[records, qkv, convolved, gate, beta], 280);
+                calls = observe(commit_groups, "native_gdn_commit", layer, &[records, qkv, convolved, gate, beta], 280);
                 assert_eq!(calls.len(), 6);
                 let (a, bytes) = model.state().gdn_layer(layer - layer / g.attention_interval);
                 for group in groups.groups() {
@@ -309,24 +309,33 @@ pub(super) fn exercise(
                 let tail = u64::from(state.index_block - 1) * u64::from(state.index_width) * 4;
                 for group in groups.groups() {
                     let i = group.first as usize;
-                    let p = args::<c::IndexAppendLayers>(&calls[i]);
+                    let p = &calls[i];
+                    let word = |at| u32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+                    let wide = |at| u64::from_le_bytes(p[at..at + 8].try_into().unwrap());
+                    assert_eq!(p.len(), 872);
+                    assert_eq!((wide(8), word(24), word(32)), (0, 1, g.eps.to_bits()));
+                    let gamma = model.prompt().weights().tensor(layer, 25).unwrap().data;
+                    assert_eq!(wide(40), gamma);
+                    for base in (40..808).step_by(128) { assert!((1..16).all(|j| wide(base + j * 8) == 0)); }
+                    assert_eq!(word(808), state.running.max_cells);
+                    assert_eq!((wide(848), wide(856), word(864)), (rotary.cos, rotary.sin, rotary.max_pos));
                     assert_eq!(
-                        p.positions,
+                        wide(16),
                         record_device
                             + i as u64 * stride as u64 * 4
                             + 8
                     );
-                    assert_eq!(p.steps, group.rows);
+                    assert_eq!(word(28), group.rows);
                     assert_eq!(
-                        p.input,
+                        wide(0),
                         index_key.address() + u64::from(group.first) * u64::from(g.idx_dim) * 4
                     );
                     assert_eq!(
-                        p.layers.tail_source[0],
+                        wide(168),
                         snapshot.address() + u64::from(group.first) * tail
                     );
                     assert_eq!(
-                        p.layers.tail[0],
+                        wide(296),
                         group.bank.range(state.running.tail, tail)
                             .unwrap()
                             .address()
@@ -337,7 +346,7 @@ pub(super) fn exercise(
         calls = observe(commit_groups, "native_ple_commit", 0, &[
             modelos_core::image::retained_range(&maps, record_device, 3 * stride as u64 * 4).unwrap(),
             window.ple_arena.sub(window.ple_offsets()[p::SNAPSHOTS as usize], window.ple().buffer_bytes(p::SNAPSHOTS, window.inputs.rows()).unwrap()),
-        ], c::COPY_KEY);
+        ], 282);
         for group in groups.groups() {
                         let i = group.first as usize;
             let p = args::<c::CopyIndexed>(&calls[i]);
@@ -462,7 +471,7 @@ pub(super) fn exercise(
                         graph: Some(head), places: v::PlanPlaces::window(&Base, &next, crate::flash::runtime::Stage::Head), context: selected,
         rows: 3, arena: (0, &[]),
     }),
-                        (0..g.layers, 1 << arch::segment::COMMIT, modelos_core::model::graph::Fragment {
+                        (0..g.layers, 1 << 13, modelos_core::model::graph::Fragment {
                         graph: Some(*next.commit()), places: v::PlanPlaces::window(&Base, &next, crate::flash::runtime::Stage::Commit { banked }), context: selected,
         rows: 3, arena: (next.inputs.arena().address(), &[]),
     }),

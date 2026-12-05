@@ -56,10 +56,6 @@ pub struct Options {
     pub rotate_cache: bool,
 }
 
-pub const IOTA: u32 = 77;
-pub const ADD_STREAMS: u32 = 78;
-pub const GROUPED_NORM: u32 = 79;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Batch {
     /// Offset in the prompt chunk, for residuals and next-token records.
@@ -105,7 +101,6 @@ impl Batches {
         first_needed: u64,
         scratch_bytes: u64,
     ) -> Result<Self> {
-        position.checked_add(rows).ok_or(Error::Bounds)?;
         let first = first_needed
             .saturating_sub(u64::from(position))
             .min(u64::from(rows)) as u32;

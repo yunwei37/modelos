@@ -61,21 +61,17 @@ print(json.dumps(dict(registered=registered,windows=windows)))
 }
 #[test]
 fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
-    assert_eq!(core::mem::size_of::<IndexLayers>(), 768);
-    assert_eq!(core::mem::size_of::<IndexAppendLayers>(), INDEX_BYTES);
-    assert_eq!(core::mem::offset_of!(IndexAppendLayers, layers), 40);
-    assert_eq!(core::mem::offset_of!(IndexAppendLayers, table), 848);
     assert_eq!(core::mem::size_of::<CopyIndexed>(), COPY_BYTES);
     let s = source();
     let names = s["registered"].as_array().unwrap();
     assert_eq!(names.len(), 5);
     let prompt = crate::flash::Prompt::parse(catalogue::load()).unwrap();
     for key in [
-        CONV_KEY,
-        STEP_KEY,
+        280,
+        281,
         283,
         284,
-        COPY_KEY,
+        282,
     ] {
         let name = names
             .iter()
@@ -103,40 +99,33 @@ fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
             let name = call["name"].as_str().unwrap();
             let word = |at| u32::from_le_bytes(raw[at..at + 4].try_into().unwrap());
             let wide = |at| u64::from_le_bytes(raw[at..at + 8].try_into().unwrap());
-            let actual = if name.ends_with(crate::flash::runtime::tests::kernel_name(CONV_KEY)) {
-                assert_eq!(raw.len(), CONV_BYTES);
+            let actual = if name.ends_with(crate::flash::runtime::tests::kernel_name(280)) {
+                assert_eq!(raw.len(), 48);
                 assert_eq!(word(32), 10240);
                 assert_eq!(call["grid"], serde_json::json!([40, 36, 1]));
                 assert_eq!(call["block"], serde_json::json!([256, 1, 1]));
                 keep = Some(wide(40));
                 continue;
-            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(STEP_KEY)) {
-                assert_eq!(raw.len(), STEP_BYTES);
+            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(281)) {
+                assert_eq!(raw.len(), 80);
                 assert_eq!((word(32), word(64), word(68)), (10240, 16, 48));
                 assert_eq!(Some(wide(72)), keep);
                 assert_eq!(call["grid"], serde_json::json!([48, 4, 36]));
                 assert_eq!(call["block"], serde_json::json!([32, 4, 1]));
                 continue;
             } else if name.ends_with(crate::flash::runtime::tests::kernel_name(284)) {
-                let p = unsafe { modelos_core::image::record::<IndexAppendLayers>(&raw, 0) }.unwrap();
-                assert_eq!(Some(p.positions - 8), keep);
-                assert_eq!((p.position_stride, p.steps, p.first), (1, 8, 0));
-                for table in [
-                    &p.layers.gamma,
-                    &p.layers.tail_source,
-                    &p.layers.tail,
-                    &p.layers.dead,
-                    &p.layers.pooled,
-                    &p.layers.block_positions,
-                ] {
-                    assert!(table[..12].iter().all(|&v| v != 0));
-                    assert!(table[12..].iter().all(|&v| v == 0));
+                assert_eq!(raw.len(), 872);
+                assert_eq!(Some(wide(16) - 8), keep);
+                assert_eq!((word(24), word(28), word(32)), (1, 8, 0));
+                for base in (40..808).step_by(128) {
+                    assert!((0..12).all(|i| wide(base + 8 * i) != 0));
+                    assert!((12..16).all(|i| wide(base + 8 * i) == 0));
                 }
                 assert_eq!(call["grid"], serde_json::json!([12, 1, 1]));
                 assert_eq!(call["block"], serde_json::json!([256, 1, 1]));
-                p.parameters().bytes().to_vec()
+                continue;
             } else {
-                assert!(name.ends_with(crate::flash::runtime::tests::kernel_name(COPY_KEY)));
+                assert!(name.ends_with(crate::flash::runtime::tests::kernel_name(282)));
                 let p = unsafe { modelos_core::image::record::<CopyIndexed>(&raw, 0) }.unwrap();
                 assert_eq!(Some(p.index - 4), keep);
                 assert_eq!(p.elements, p.stride);
@@ -147,11 +136,7 @@ fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
             assert_eq!(actual.len(), raw.len());
             for param in call["layout"].as_array().unwrap() {
                 let offset = param[1].as_u64().unwrap() as usize;
-                let mut size = param[2].as_u64().unwrap() as usize;
-                // RopeTab's last four bytes are C++ structure padding.
-                if name.ends_with(crate::flash::runtime::tests::kernel_name(284)) && offset == 848 {
-                    size = 20;
-                }
+                let size = param[2].as_u64().unwrap() as usize;
                 assert_eq!(
                     &actual[offset..offset + size],
                     &raw[offset..offset + size],

@@ -170,9 +170,9 @@ fn assets(model: &Model<'_>, owner: &mut Owner) -> Vec<Mapping> {
         owner.map(pool.data, u64::from(pool.ne0))
     ]
 }
-const SEGMENTS: u32 = (1 << segment::SHARED)
-    | (1 << segment::ROUTE)
-    | (1 << segment::GROUPS)
+const SEGMENTS: u32 = (1 << 2)
+    | (1 << 1)
+    | (1 << 7)
     | (1 << segment::EXPERTS);
 
 #[test]
@@ -212,8 +212,8 @@ fn mtp_ffn_graph_connects_original_router_shared_and_resident_s2_calls() {
                     assert_eq!(raw,a.bytes,"{}",c["kind"]);assert_eq!(c["grid"],serde_json::json!(a.grid));assert_eq!(c["block"],serde_json::json!(a.block));
                     let name=model.prompt().kernel(a.role).unwrap().unwrap().name;
                     let key=match c["kind"].as_str().unwrap() {"q81"=>native_mmvq::QUANTIZE_KEY,"swiglu"=>native_moe::SWIGLU_KEY,"scale"=>native_moe::SCALE_KEY,
-                        "scalar"|"router"=>native_mmvf::key(1).unwrap(),"route"=>native_moe::router_key(1).unwrap(),"resident"=>native_mtp_experts::RESIDENT_KEY,
-                        "quant"=>native_mtp_experts::QUANTIZE_KEY,"gu"=>native_mtp_experts::GU_KEY,"swiglu0"=>native_mtp_experts::SWIGLU_KEY,"down0"=>native_mtp_experts::DOWN_KEY,
+                        "scalar"|"router"=>native_mmvf::key(1).unwrap(),"route"=>native_moe::router_key(1).unwrap(),"resident"=>288,
+                        "quant"=>289,"gu"=>290,"swiglu0"=>291,"down0"=>292,
                         "combine"=>COMBINE_KEY,_=>if c["kind"]=="down" {225} else {224}};
                     assert!(name.ends_with(crate::flash::runtime::tests::kernel_name(key)));assert!(c["name"].as_str().unwrap().ends_with(crate::flash::runtime::tests::kernel_name(key)));
                 }groups+=1;

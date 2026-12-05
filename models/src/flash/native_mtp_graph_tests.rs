@@ -151,7 +151,7 @@ impl Places for Ports<'_, '_> {
             V::MTP_RESIDUAL => (204 << 10, 10240 * 4),
             V::MTP_BOUNDS => (248 << 10, 16),
             V::MTP_MMQ_FIXUP => (256 << 10, 16 << 20),
-            V::NATIVE_MTP_QUANTIZED => (0, 2560 / 32 * 36),
+            61 => (0, 2560 / 32 * 36),
             V::NATIVE_RESIDUAL => (4096, 10240 * 4),
             V::NATIVE_INJECTION => (48 << 10, 16),
             V::NATIVE_MTP_IDS => (64 << 10, u64::from(self.capacity) * 4),
@@ -184,7 +184,7 @@ fn record_mtp<'a, 'image>(
 ) -> modelos_core::gpu::Result<(modelos_core::gpu::program::Recording, Storage<'a>, Vec<modelos_core::gpu::program::CopySlot>)> {
     let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS])?;
     let tensors = core::array::from_fn(|role| model.draft_tensor(role as u32, maps).unwrap());
-    support::record(storage, copied.map_or(&[][..], core::slice::from_ref), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, if complete { u32::MAX } else { (1 << segment::MTP_SETUP) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
+    support::record(storage, copied.map_or(&[][..], core::slice::from_ref), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, if complete { u32::MAX } else { (1 << 12) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
             graph: Some(*mtp.graph()), places: flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(bank, 0, 1)], 1),
             rows: 1, arena: (mtp.arena().address(), &offsets),
         })], &[], None, registry, sequence, maps, copied.map(|_| 0)))
@@ -243,7 +243,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                 for mode in 0..4u32 {
                     let facts = draft_facts(&model, 1, 80).unwrap();
                     let g = model.prompt().weights().geometry();
-                    let native_facts = [80u32, capacity, u32::try_from(native_qsa::attention_scratch_floats(g.heads, g.head_dim, capacity).unwrap()).unwrap(), 3].map(u32::to_le_bytes);
+                    let native_facts = [80u32, capacity, u32::try_from(native_qsa::attention_scratch_floats(g.heads, g.head_dim, capacity)).unwrap(), 3].map(u32::to_le_bytes);
                     let graph = if mode == 1 {
                         draft_graph(&model, w.draft_options().unwrap(), false, &facts).unwrap()
                     } else {
@@ -273,9 +273,9 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                     };
                     let mut cases = std::vec![
                         (1 << segment::ATTENTION, attention),
-                        (1 << segment::ROUTE, 2),
-                        (1 << segment::SHARED, 7),
-                        (1 << segment::GROUPS, 5),
+                        (1 << 1, 2),
+                        (1 << 2, 7),
+                        (1 << 7, 5),
                         (1 << segment::EXPERTS, 2),
                         (1 << segment::HEAD, 8),
                         (u32::MAX, attention + 24),
@@ -533,7 +533,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
             assert_eq!(views[2].live(0, V::NATIVE_MTP_PROBABILITY).unwrap().0,
                 views[1].live(0, V::NATIVE_MTP_PROBABILITY).unwrap().0 + 4);
             let single_group = [flash::vocabulary::BankGroup::new(&bank, 0, 1)];
-            let parts: Vec<_> = chain.iter().zip(&views).map(|((frame, _, complete), places)| (0..1, if *complete { u32::MAX } else { (1 << segment::MTP_SETUP) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
+            let parts: Vec<_> = chain.iter().zip(&views).map(|((frame, _, complete), places)| (0..1, if *complete { u32::MAX } else { (1 << 12) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
                 graph: Some(*frame.graph()), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
                 rows: 1, arena: (frame.arena().address(), &offsets),
             })).collect();
@@ -629,7 +629,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                     graph: Some(head), places: flash::vocabulary::PlanPlaces::window(&Addresses, &window, Stage::Head), context: flash::vocabulary::BankGroups::new(&single_group, 1),
         rows: rows, arena: (0, &[]),
     })];
-                    parts.extend(fronts.iter().zip(&views).map(|((frame, _), places)| (0..1, (1 << segment::MTP_SETUP) | (1 << segment::MTP), modelos_core::model::graph::Fragment {
+                    parts.extend(fronts.iter().zip(&views).map(|((frame, _), places)| (0..1, (1 << 12) | (1 << segment::MTP), modelos_core::model::graph::Fragment {
                         graph: Some(*frame.graph()), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
                         rows: 1, arena: (frame.arena().address(), &offsets),
                     })));

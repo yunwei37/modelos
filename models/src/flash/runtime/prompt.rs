@@ -218,7 +218,7 @@ impl<'a> FlashSlot<'a> {
                             op: Op::Cpu { kernel: crate::flash::walk::ROUND, args: step.id(), rows, producer: Producer::NONE, release },
                             after: 0,
                         });
-                        if !r.device_plan { self.assist(step)?; }
+                        if !r.device_plan { self.assist(step); }
                         Ok(())
                     } else { self.prompt_body(r.inputs.rows(), step, layers, flag, checkout) }
                 })

@@ -54,7 +54,7 @@ fn native_decode_prelude_arguments_match_the_captured_launches() {
     std::thread::Builder::new()
         .stack_size(16 << 20)
         .spawn(|| {
-            use flash::arch::{self, window_input as B};
+            use flash::arch::window_input as B;
             let data = flash::runtime::tests::physical_parts().expect("Workspace Flash parts");
             let model = Model::parse(&data).unwrap();
             crate::flash::runtime::tests::with_entries(&model, |registry| {
@@ -115,7 +115,7 @@ fn native_decode_prelude_arguments_match_the_captured_launches() {
                             &graph,
                             &Ports(&model),
                             0..1,
-                            1 << arch::segment::PRELUDE,
+                            1 << 4,
                             rows,
                             (arena.virtual_address(), &offsets),
                             core::convert::identity,

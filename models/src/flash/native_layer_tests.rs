@@ -164,7 +164,7 @@ fn one_native_layer_graph_connects_both_attention_backends_and_retained_commit_i
                             &graph,
                             &Ports,
                             layer..layer + 1,
-                            1 << segment::ROUTE,
+                            1 << 1,
                             rows,
                             (arena, &offsets),
                             core::convert::identity,

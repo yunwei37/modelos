@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
-use super::*;
 use crate::flash::{self, native_mmvf, Model, vocabulary as v};
 use modelos_core::{gpu::{page_tables::Mapping, Error}, memory::state::transfer::MappedRange, model::graph::Resolved};
 use modelos_core::image::{BankBinding, Part};
@@ -74,9 +73,9 @@ fn scalar_bytes(name: &str, bytes: &[u8]) -> Vec<u8> {
     let mut out = bytes.to_vec();
     let offsets: &[usize] = if name.contains("bf16_f32_mmvf_multi_kernel") {
         &[0, 16, 24]
-    } else if name.ends_with(crate::flash::runtime::tests::kernel_name(CONV_KEY)) {
+    } else if name.ends_with(crate::flash::runtime::tests::kernel_name(296)) {
         &[0, 8, 16, 24, 32, 40, 48]
-    } else if name.ends_with(crate::flash::runtime::tests::kernel_name(ADVANCE_KEY))
+    } else if name.ends_with(crate::flash::runtime::tests::kernel_name(297))
         || name.ends_with(crate::flash::runtime::tests::kernel_name(COPY_KEY))
         || name.ends_with(SOURCE_COPY_LABEL)
     {
@@ -122,7 +121,7 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                     let groups = [v::BankGroup::new(&bank, 0, rows)];
                     let calls = v::tests::observe(&v::Vocabulary { model: &model, registry, operands: &maps,
                         banks: v::BankGroups::new(&groups, rows), plans: &[], positions: None, input: None, patch_copies: false },
-                        "native_ple", 0, rows, &p.map(|r| Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }), NORM_KEY);
+                        "native_ple", 0, rows, &p.map(|r| Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }), 293);
                     // QMD shared includes the entry allocation and hardware minimum, with zero dynamic bytes.
                     assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == model.entry(registry, c.role).unwrap()
                         .resources().shared_section_bytes.max(1024).next_multiple_of(128)));
@@ -133,13 +132,13 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                     for row in 0..rows as usize {
                         let c = &calls[2 + 8 * row..2 + 8 * (row + 1)];
                         for (v, key) in c.iter().zip([
-                            NORM_KEY,
-                            NORM_KEY,
-                            GATE_KEY,
-                            BROADCAST_KEY,
-                            NORM_KEY,
-                            CONV_KEY,
-                            ADVANCE_KEY,
+                            293,
+                            293,
+                            294,
+                            295,
+                            293,
+                            296,
+                            297,
                             COPY_KEY,
                         ]) {
                             assert!(name(v).ends_with(crate::flash::runtime::tests::kernel_name(key)));
@@ -202,11 +201,11 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                             c["qmd"].as_u64().unwrap() > first
                                 && c["qmd"].as_u64().unwrap() < end
                                 && [
-                                    crate::flash::runtime::tests::kernel_name(NORM_KEY),
-                                    crate::flash::runtime::tests::kernel_name(GATE_KEY),
-                                    crate::flash::runtime::tests::kernel_name(BROADCAST_KEY),
-                                    crate::flash::runtime::tests::kernel_name(CONV_KEY),
-                                    crate::flash::runtime::tests::kernel_name(ADVANCE_KEY),
+                                    crate::flash::runtime::tests::kernel_name(293),
+                                    crate::flash::runtime::tests::kernel_name(294),
+                                    crate::flash::runtime::tests::kernel_name(295),
+                                    crate::flash::runtime::tests::kernel_name(296),
+                                    crate::flash::runtime::tests::kernel_name(297),
                                     SOURCE_COPY_LABEL,
                                     SOURCE_NORM_LABEL,
                                 ]

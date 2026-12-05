@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: MIT
-//! Native PLE kernel and buffer roles for the Image launch recipe.
+//! Native PLE buffer roles for the Image launch recipe.
 //! Source I/O, residual writes, history snapshots and Commit remain with the owner.
 
-pub const NORM_KEY: u32 = 293;
-pub const GATE_KEY: u32 = 294;
-pub const BROADCAST_KEY: u32 = 295;
-pub const CONV_KEY: u32 = 296;
-pub const ADVANCE_KEY: u32 = 297;
 #[cfg(test)]
 #[path = "native_ple_mapped_tests.rs"]
 mod mapped_tests;

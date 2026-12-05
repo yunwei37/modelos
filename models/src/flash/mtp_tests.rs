@@ -81,7 +81,7 @@ fn e9_graph_keeps_capacity_and_exact_branch_rows() {
                     &graph,
                     &inputs,
                     0..1,
-                    (1 << arch::segment::MTP_SETUP) | (1 << arch::segment::MTP),
+                    (1 << 12) | (1 << arch::segment::MTP),
                     rows,
                     (0xa000000000, &offsets),
                     core::convert::identity,

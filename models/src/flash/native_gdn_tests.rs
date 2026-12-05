@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Original window parameters and ELF layouts; no GPU execution or values.
 extern crate std;
-use super::*;
 use std::vec::Vec;
 use crate::flash::{runtime::tests as runtime, vocabulary as V};
 use modelos_core::{image::{bank_binding::Bank, BankBinding}, model::graph::Resolved};
@@ -11,7 +10,6 @@ mod support;
 
 #[test]
 fn verifier_gdn_arguments_retain_the_original_groups_tail_and_solo_keep() {
-    assert_eq!(core::mem::size_of::<Groups>(), GROUP_BYTES);
     let source = crate::flash::runtime::tests::original_capture(r#"
 out=[]
 for rows in [1,2,4,5,6]:
@@ -38,14 +36,12 @@ print(json.dumps(dict(calls=out,names=names)))
         assert_eq!(
             names
                 .iter()
-                .filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(ab_key(rows).unwrap())))
+                .filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(93 + rows.min(7))))
                 .count(),
             1
         );
     }
-    assert!(ab_key(0).is_err());
-    assert!(ab_key(9).is_err());
-    assert_eq!(names.iter().filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(CONV_KEY))).count(), 1);
+    assert_eq!(names.iter().filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(101))).count(), 1);
     for all in [false, true] {
         for q8 in [false, true] {
             assert_eq!(
@@ -80,8 +76,8 @@ print(json.dumps(dict(calls=out,names=names)))
                 let rows = c["rows"].as_u64().unwrap() as u32;
                 let raw: Vec<u8> = serde_json::from_value(c["parameters"].clone()).unwrap();
                 let (phase, key, fields): (_, _, &[(usize, usize)]) = match c["kind"].as_str().unwrap() {
-                    "gdn_ab_multi" => (1, ab_key(rows).unwrap(), &[(56,68)]),
-                    "gdn_conv_l2_multi" => (0, CONV_KEY, &[(32,49)]),
+                    "gdn_ab_multi" => (1, 93 + rows.min(7), &[(56,68)]),
+                    "gdn_conv_l2_multi" => (0, 101, &[(32,49)]),
                     "gdn_step_norm_multi" => (2, 102 + u32::from(rows != 1) * 2, &[(16,20),(56,60),(72,84),(96,100),(104,112)]),
                     _ => unreachable!(),
                 };
@@ -101,12 +97,13 @@ print(json.dumps(dict(calls=out,names=names)))
                 assert_eq!(c["block"], serde_json::json!(a.block));
                 assert_eq!(a.grid, match phase { 0 => [80,1,1], 1 => [48,1,1], _ => [48,rows,1] });
                 if phase == 2 {
-                    let table = unsafe { modelos_core::image::record::<Groups>(&a.bytes, 112) }.unwrap();
-                    assert_eq!(table.count, rows as i32);
+                    let word = |at| u32::from_le_bytes(a.bytes[at..at + 4].try_into().unwrap());
+                    let wide = |at| u64::from_le_bytes(a.bytes[at..at + 8].try_into().unwrap());
+                    assert_eq!(word(304), rows);
                     for row in 0..rows as usize {
-                        assert_eq!(table.state[row], state);
-                        assert_eq!(table.keep[row] != 0, rows == 1);
-                        assert_eq!((table.first[row], table.rows[row]), (row as i32, i32::from(row == 0) * rows as i32));
+                        assert_eq!(wide(112 + 8 * row), state);
+                        assert_eq!(wide(176 + 8 * row) != 0, rows == 1);
+                        assert_eq!((word(240 + 4 * row), word(272 + 4 * row)), (row as u32, u32::from(row == 0) * rows));
                     }
                 }
             }

@@ -146,7 +146,7 @@ fn native_window_records_use_charged_ports_capacity_planes_and_exact_active_rows
                             frame.graph(),
                             &places,
                             0..1,
-                            1 << arch::segment::PRELUDE,
+                            1 << 4,
                             rows,
                             (frame.arena().address(), frame.offsets()),
                             core::convert::identity,

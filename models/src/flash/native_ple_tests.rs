@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
-use super::*;
 use std::vec::Vec;
 #[path = "../../../tests/support/flash_catalogue.rs"]
 mod catalogue;
@@ -47,22 +46,22 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
                 .iter()
                 .map(|v| v.as_u64().unwrap() as u8)
                 .collect();
-            let (index, key, layout, grid, block) = if name.ends_with(crate::flash::runtime::tests::kernel_name(NORM_KEY))
+            let (index, key, layout, grid, block) = if name.ends_with(crate::flash::runtime::tests::kernel_name(293))
                 || name.ends_with("17weighted_rms_normILi256EEEvPKfS4_Pfif")
             {
                 assert_eq!(u32::from_le_bytes(raw[24..28].try_into().unwrap()), 2560);
-                (0, NORM_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4], [4, 28, 4]]), 4, 1024)
-            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(GATE_KEY)) {
-                (1, GATE_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4]]), 4, 512)
-            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(BROADCAST_KEY)) {
-                (2, BROADCAST_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8]]), 40, 256)
-            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(CONV_KEY)) {
+                (0, 293, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4], [4, 28, 4]]), 4, 1024)
+            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(294)) {
+                (1, 294, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 4]]), 4, 512)
+            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(295)) {
+                (2, 295, serde_json::json!([[0, 0, 8], [1, 8, 8], [2, 16, 8]]), 40, 256)
+            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(296)) {
                 assert_eq!(raw[24..32], raw[48..56]);
-                (3, CONV_KEY, serde_json::json!([
+                (3, 296, serde_json::json!([
                     [0, 0, 8], [1, 8, 8], [2, 16, 8], [3, 24, 8], [4, 32, 8], [5, 40, 8], [6, 48, 8]
                 ]), 40, 256)
-            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(ADVANCE_KEY)) {
-                (4, ADVANCE_KEY, serde_json::json!([[0, 0, 8], [1, 8, 8]]), 40, 256)
+            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(297)) {
+                (4, 297, serde_json::json!([[0, 0, 8], [1, 8, 8]]), 40, 256)
             } else {
                 continue;
             };
@@ -82,18 +81,18 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
     }
     assert_eq!(counts, [54, 18, 18, 18, 18]);
     let prompt = crate::flash::Prompt::parse(catalogue::load()).unwrap();
-    let kernel = model.prompt().kernel(GATE_KEY).unwrap().unwrap();
+    let kernel = model.prompt().kernel(294).unwrap().unwrap();
     let expected = model.graph_program(kernel.module, false, kernel.name.as_bytes()).unwrap();
     crate::flash::runtime::tests::with_entries(&model, |registry| {
-        assert_eq!(model.entry(registry, GATE_KEY).unwrap().source(), expected);
-        assert!(matches!(model.entry(crate::flash::program::Registry { entries: &[] }, GATE_KEY), Err(modelos_core::gpu::Error::Missing)));
+        assert_eq!(model.entry(registry, 294).unwrap().source(), expected);
+        assert!(matches!(model.entry(crate::flash::program::Registry { entries: &[] }, 294), Err(modelos_core::gpu::Error::Missing)));
     });
     for (key, bytes) in [
-        (NORM_KEY, 32),
-        (GATE_KEY, 28),
-        (BROADCAST_KEY, 24),
-        (CONV_KEY, 56),
-        (ADVANCE_KEY, 16),
+        (293, 32),
+        (294, 28),
+        (295, 24),
+        (296, 56),
+        (297, 16),
     ] {
         let role = key;
         let entry = prompt.kernel(role).unwrap().unwrap();

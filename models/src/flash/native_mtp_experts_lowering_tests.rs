@@ -79,7 +79,7 @@ print(json.dumps(out))
                 let pool = owner.map(asset.data, u64::from(asset.ne0));
                 let arena = owner.map(0xb800000000, 2 << 20);
                 let maps = [&pool, &arena];
-                let keys = [RESIDENT_KEY, QUANTIZE_KEY, GU_KEY, SWIGLU_KEY, DOWN_KEY];
+                let keys = [288, 289, 290, 291, 292];
                 for rows in 1..=8 {
                     let p = buffers(rows, &arena);
                     let l = ScratchLayout::new(rows);
@@ -100,7 +100,7 @@ print(json.dumps(out))
                         assert_eq!(c.shared, 0);
                     }
                     assert_eq!(pointer(&calls[0], 16), asset.data);
-                    assert_eq!(pointer(&calls[0], 24), BLOB_BYTES);
+                    assert_eq!(pointer(&calls[0], 24), 1382400);
                     assert_eq!(
                         unsafe { modelos_core::image::record::<u32>(&calls[0].bytes, 8) }.unwrap(),
                         rows * 10

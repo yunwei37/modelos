@@ -230,7 +230,7 @@ impl<'a> FlashSlot<'a> {
             },
             after: 0,
         });
-        self.assist(step)?;
+        self.assist(step);
         Ok(())
     }
 }
