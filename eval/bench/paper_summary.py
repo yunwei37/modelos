@@ -239,8 +239,14 @@ def collect(root):
                 metrics={key: dict(value=doc.get('copy_overlap', {}).get(key), n=None, unit='ms',
                     boundary='Existing copy/compute microbenchmark; '+doc.get('copy_overlap', {}).get('source', ''))}), source, source, '')
     # Reused rows can appear in many suite summaries; never count them as repeats.
+    cohorts = {(o['job'], o['corpus']): [[r.get(k) for k in ('case_id', 'model_id', 'due_offset_ns')]
+               for r in o['request_intervals']]
+               for _, doc in documents for o in doc.get('M2', {}).get('replay_observations', [])}
     unique = {}
     for r in records:
+        cohort = cohorts.get((r.get('job'), r.get('replay')))
+        if r.get('part') == 'RQ1' and not r.get('partial') and cohort and len(cohort) == (r.get('requests') or {}).get('offered'):
+            r['request_cohort'] = cohort
         identity = (r.get('scene'), r.get('point'), r['metric'], r['statistic'], r.get('commit'),
                     r.get('job'), r.get('source'), json.dumps({k: r.get(k) for k in
                         ('value', 'n', 'unit', 'boundary', 'corpus', 'requests', 'slo', 'partial', 'censored', 'exitcode', 'baseline')}, sort_keys=True))
@@ -283,9 +289,14 @@ def family(point):
 def comparable(a, b):
     """Compare recorded cohorts/boundaries; do not use the suite's loose RQ2 match."""
     corpus_a, corpus_b = (Path(r.get('corpus') or '').name for r in (a, b))
+    # Generated RQ1 prefixes have different filenames. The retained request
+    # IDs, model routing and due offsets identify their actual offered cohort.
+    cohort_a, cohort_b = (r.get('request_cohort') for r in (a, b))
     return (a.get('part') == b.get('part')
         and a.get('model') == b.get('model') and family(a['point']) == family(b['point'])
-        and corpus_a and corpus_a == corpus_b and a['metric'] == b['metric']
+        and (cohort_a == cohort_b if cohort_a and cohort_b and all(None not in r for r in cohort_a+cohort_b)
+             else corpus_a and corpus_a == corpus_b)
+        and a['metric'] == b['metric']
         and a['statistic'] == b['statistic'] and a.get('unit') == b.get('unit')
         and a.get('boundary') and a.get('boundary') == b.get('boundary')
         and a.get('slo') == b.get('slo')
@@ -463,7 +474,7 @@ def render(root):
         'in the receipt inventory; a budget-large receipt does not fill RQ1-large count or per-model coordinates.', '',
         'Latest means latest recorded measurement by original job timestamp, not a later summary reusing it. '
         'Best means the lowest latency/cost or highest throughput/attainment within the latest recorded cohort. '
-        'strongest_baseline uses the same direction and matches model, point family, corpus basename, SLO targets, '
+        'strongest_baseline uses the same direction and matches model, point family, corpus basename (or the retained RQ1 request IDs, model routes and due offsets), SLO targets, '
         'offered requests, partial-window status, statistic, unit and recorded timing boundary. '
         'Different repeated-sample n is retained, never pooled. Existing broader suite selections are not copied. '
         'No matched comparator is inferred from a different workload. Unreported matching conditions remain visible in the source inventory.', '',

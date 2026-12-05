@@ -811,6 +811,8 @@ def figure_numbers(report, history=()):
             if not raw.exists() and not windows:
                 raw = folder/'observed.jsonl'
             observed = [json.loads(line) for line in raw.read_text().split('\n') if line.strip()] if raw.is_file() else measured.get('request_timings') or []
+            if part == 'RQ1' and not row['partial'] and observed and len(observed) == n:
+                row['request_cohort'] = [[r.get(k) for k in ('case_id', 'model_id', 'due_offset_ns')] for r in observed]
             row['requests'] = dict(offered=n, complete=(n if linux.get('complete') else None) if linux else measured.get('complete'))
             if linux:
                 for key in ('ttft', 'tpot'):

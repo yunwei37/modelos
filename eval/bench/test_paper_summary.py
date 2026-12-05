@@ -29,11 +29,11 @@ class PaperSummaryTests(unittest.TestCase):
         self.assertGreater(order(new), order(old))
 
     def test_cohort_must_match_denominator_boundary_slo_and_workload(self):
-        base = dict(self.receipt(part='RQ3', model='27b', point='rq3-chat-27b-on-sample20'), metric='slo_attainment', statistic='value', unit='fraction', boundary='due-time SLO')
-        baseline = dict(base, point='rq3-mps-priority-27b-sample20')
+        base = dict(self.receipt(corpus='/suite/rq1-count-2-modelos.jsonl'), request_cohort=[['request-0', 'model-0', 10]], metric='slo_attainment', statistic='value', unit='fraction', boundary='due-time SLO')
+        baseline = dict(base, point='rq1-count-2-fixed-modelos', corpus='bench/corpora/rq1-count-2.jsonl')
         self.assertTrue(comparable(base, baseline))
         for change in (dict(requests=dict(offered=600)), dict(boundary='dispatch-only'),
-                       dict(slo=dict(scale=.5)), dict(corpus='other.jsonl'),
+                       dict(slo=dict(scale=.5)), dict(corpus='other.jsonl', request_cohort=None), dict(request_cohort=[['other', 'model-0', 10]]),
                        dict(model='flash'), dict(part='RQ5'), dict(partial=True)):
             self.assertFalse(comparable(base, dict(baseline, **change)), change)
 
@@ -57,11 +57,11 @@ class PaperSummaryTests(unittest.TestCase):
     def test_strongest_baseline_and_missing_fields(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            ours = self.receipt()
+            ours = self.receipt(corpus='/suite/rq1-count-2-modelos.jsonl', replay='/suite/ours.jsonl')
             bad = self.receipt(scene='rq1-count-2-sleep1', point='rq1-count-2-sleep1', requests=dict(offered=600))
-            good = self.receipt(scene='rq1-count-2-kvcached', point='rq1-count-2-kvcached')
+            good = self.receipt(scene='rq1-count-2-kvcached', point='rq1-count-2-kvcached', replay='/suite/control.jsonl')
             good['metrics']['slo_attainment']['value'] = .5
-            self.write(root, 'one.json', dict(figure_numbers=[ours], baselines=[bad, good]))
+            self.write(root, 'one.json', dict(figure_numbers=[ours], baselines=[bad, good], M2=dict(replay_observations=[dict(job=r['job'], corpus=r['replay'], request_intervals=[dict(case_id=str(n), model_id='model', due_offset_ns=n) for n in range(25)]) for r in (ours, good)])))
             document, (recorded, complete, total) = render(root)
             row = next(line for line in document.splitlines() if line.startswith('| RQ1 count | rq1-count-2-modelos | slo_attainment:'))
             self.assertIn('0.5 fraction', row)

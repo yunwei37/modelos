@@ -1,0 +1,459 @@
+{
+ "time": "2026-12-05T05:36:11.064622+00:00",
+ "source_commit": "2d33e6fb76198a67970580d74a3f42e16e50d176",
+ "gpu_started": false,
+ "scope": "Existing raw receipts and CPU-only checks; frozen requests, sampling, precision, context, timeout and paper unchanged.",
+ "rq1": {
+  "cause": "Interrupted loadgen summaries count terminal requests only. Separately, generated RQ1 prefix filenames differ from the original corpus name. The retained request sequence, model routing and due offsets show an existing complete 31-request control for the latest 31-request native cohort.",
+  "interrupted_summary": "eval/loadgen/client.py:871-879",
+  "latest": {
+   "scene": "rq1-rate-0_125-modelos",
+   "commit": "39fe3163f7523dca9b9dbadc769db4a446bf4b38",
+   "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635",
+   "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0.json",
+   "report": "results/bench/20261205T000010Z-39fe3163f-modelos-g485.json",
+   "corpus": "/workspaces/modelos/evidence/ci-device/47451072921-1-modelos-g485/suite/RQ1/1/rq1-rate-0_125-modelos.jsonl",
+   "replay": "/workspaces/modelos/evidence/ci-device/47451072921-1-modelos-g485/suite/RQ1/1/rq1-rate-0_125-modelos.jsonl",
+   "requests": {
+    "offered": 31,
+    "complete": 31
+   },
+   "partial": false,
+   "value": 0.6774193548387096,
+   "request_cohort": [
+    [
+     "rq1-m06-00045",
+     "rq1-m06",
+     676231240
+    ],
+    [
+     "rq1-m06-00046",
+     "rq1-m06",
+     2495168697
+    ],
+    [
+     "rq1-m06-00047",
+     "rq1-m06",
+     3634865888
+    ],
+    [
+     "rq1-m03-00074",
+     "rq1-m03",
+     3686531338
+    ],
+    [
+     "rq1-m00-00031",
+     "rq1-m00",
+     4480976963
+    ],
+    [
+     "rq1-m01-00062",
+     "rq1-m01",
+     5332937240
+    ],
+    [
+     "rq1-m05-00021",
+     "rq1-m05",
+     5409969834
+    ],
+    [
+     "rq1-m01-00063",
+     "rq1-m01",
+     6916194747
+    ],
+    [
+     "rq1-m03-00000",
+     "rq1-m03",
+     7076361846
+    ],
+    [
+     "rq1-m00-00032",
+     "rq1-m00",
+     7459714230
+    ],
+    [
+     "rq1-m04-00040",
+     "rq1-m04",
+     11712166449
+    ],
+    [
+     "rq1-m00-00033",
+     "rq1-m00",
+     12167648485
+    ],
+    [
+     "rq1-m05-00022",
+     "rq1-m05",
+     13223923322
+    ],
+    [
+     "rq1-m06-00048",
+     "rq1-m06",
+     13899180002
+    ],
+    [
+     "rq1-m01-00064",
+     "rq1-m01",
+     14231936330
+    ],
+    [
+     "rq1-m01-00065",
+     "rq1-m01",
+     15487623319
+    ],
+    [
+     "rq1-m01-00066",
+     "rq1-m01",
+     15651408578
+    ],
+    [
+     "rq1-m01-00067",
+     "rq1-m01",
+     17453046431
+    ],
+    [
+     "rq1-m07-00010",
+     "rq1-m07",
+     18922506277
+    ],
+    [
+     "rq1-m01-00068",
+     "rq1-m01",
+     19254684283
+    ],
+    [
+     "rq1-m00-00034",
+     "rq1-m00",
+     19276114655
+    ],
+    [
+     "rq1-m00-00035",
+     "rq1-m00",
+     19359494661
+    ],
+    [
+     "rq1-m03-00001",
+     "rq1-m03",
+     21252016700
+    ],
+    [
+     "rq1-m01-00069",
+     "rq1-m01",
+     23130935421
+    ],
+    [
+     "rq1-m01-00070",
+     "rq1-m01",
+     24222837149
+    ],
+    [
+     "rq1-m01-00071",
+     "rq1-m01",
+     24222837149
+    ],
+    [
+     "rq1-m05-00023",
+     "rq1-m05",
+     25502993090
+    ],
+    [
+     "rq1-m01-00072",
+     "rq1-m01",
+     27061781644
+    ],
+    [
+     "rq1-m01-00073",
+     "rq1-m01",
+     27771517768
+    ],
+    [
+     "rq1-m02-00028",
+     "rq1-m02",
+     28322389946
+    ],
+    [
+     "rq1-m05-00024",
+     "rq1-m05",
+     28851830299
+    ]
+   ]
+  },
+  "control": {
+   "scene": "rq1-rate-0_125-fixed-modelos",
+   "commit": "525dac5521ca2fce0a0f779cdec2ae24a8dbd062",
+   "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796380689047470113",
+   "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796380689047470113/window-0.json",
+   "report": "results/bench/20261204T103008Z-525dac552-modelos-lab.json",
+   "corpus": "bench/corpora/rq1-rate-0_125.jsonl",
+   "replay": "/workspaces/modelos/evidence/ci-device/47316481873-1-modelos-lab/suite/RQ1/1/rq1-rate-0_125-fixed-modelos.jsonl",
+   "requests": {
+    "offered": 31,
+    "complete": 19
+   },
+   "partial": false,
+   "value": 0.45161290322580644,
+   "request_cohort": [
+    [
+     "rq1-m06-00045",
+     "rq1-m06",
+     676231240
+    ],
+    [
+     "rq1-m06-00046",
+     "rq1-m06",
+     2495168697
+    ],
+    [
+     "rq1-m06-00047",
+     "rq1-m06",
+     3634865888
+    ],
+    [
+     "rq1-m03-00074",
+     "rq1-m03",
+     3686531338
+    ],
+    [
+     "rq1-m00-00031",
+     "rq1-m00",
+     4480976963
+    ],
+    [
+     "rq1-m01-00062",
+     "rq1-m01",
+     5332937240
+    ],
+    [
+     "rq1-m05-00021",
+     "rq1-m05",
+     5409969834
+    ],
+    [
+     "rq1-m01-00063",
+     "rq1-m01",
+     6916194747
+    ],
+    [
+     "rq1-m03-00000",
+     "rq1-m03",
+     7076361846
+    ],
+    [
+     "rq1-m00-00032",
+     "rq1-m00",
+     7459714230
+    ],
+    [
+     "rq1-m04-00040",
+     "rq1-m04",
+     11712166449
+    ],
+    [
+     "rq1-m00-00033",
+     "rq1-m00",
+     12167648485
+    ],
+    [
+     "rq1-m05-00022",
+     "rq1-m05",
+     13223923322
+    ],
+    [
+     "rq1-m06-00048",
+     "rq1-m06",
+     13899180002
+    ],
+    [
+     "rq1-m01-00064",
+     "rq1-m01",
+     14231936330
+    ],
+    [
+     "rq1-m01-00065",
+     "rq1-m01",
+     15487623319
+    ],
+    [
+     "rq1-m01-00066",
+     "rq1-m01",
+     15651408578
+    ],
+    [
+     "rq1-m01-00067",
+     "rq1-m01",
+     17453046431
+    ],
+    [
+     "rq1-m07-00010",
+     "rq1-m07",
+     18922506277
+    ],
+    [
+     "rq1-m01-00068",
+     "rq1-m01",
+     19254684283
+    ],
+    [
+     "rq1-m00-00034",
+     "rq1-m00",
+     19276114655
+    ],
+    [
+     "rq1-m00-00035",
+     "rq1-m00",
+     19359494661
+    ],
+    [
+     "rq1-m03-00001",
+     "rq1-m03",
+     21252016700
+    ],
+    [
+     "rq1-m01-00069",
+     "rq1-m01",
+     23130935421
+    ],
+    [
+     "rq1-m01-00070",
+     "rq1-m01",
+     24222837149
+    ],
+    [
+     "rq1-m01-00071",
+     "rq1-m01",
+     24222837149
+    ],
+    [
+     "rq1-m05-00023",
+     "rq1-m05",
+     25502993090
+    ],
+    [
+     "rq1-m01-00072",
+     "rq1-m01",
+     27061781644
+    ],
+    [
+     "rq1-m01-00073",
+     "rq1-m01",
+     27771517768
+    ],
+    [
+     "rq1-m02-00028",
+     "rq1-m02",
+     28322389946
+    ],
+    [
+     "rq1-m05-00024",
+     "rq1-m05",
+     28851830299
+    ]
+   ]
+  },
+  "unchanged_interrupted_control": {
+   "commit": "5dc4e352ee2180aa7065a81f7c18eec40dd59390",
+   "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796376929531682413",
+   "offered": 30,
+   "complete": 18,
+   "partial": true,
+   "slo_attainment": 0.4666666666666667
+  },
+  "coverage": {
+   "recorded": 338,
+   "required": 670,
+   "provenance_and_comparison_before": 138,
+   "provenance_and_comparison_after": 140
+  },
+  "change": "Join retained M2 replay intervals to their original job and replay file, or retain the cohort directly in future suite figure rows; compare exact request ID/model/due sequence while keeping denominator, partial flag, SLO and timing boundary.",
+  "frozen_input_verification": "The original corpus and both point configurations have no diff between measurement commits 525dac552 and 39fe3163f."
+ },
+ "rq5_flash": {
+  "commit": "3d91c9916083cbf1be9d22e72c37f76b45e23e6b",
+  "job": "/workspaces/modelos/jobs/bench-rq5-flash-linux-image-sample20-1796421612551684999",
+  "progress_source": "/workspaces/modelos/jobs/bench-rq5-flash-linux-image-sample20-1796421612551684999/source-control/data/progress.json",
+  "request": {
+   "case_id": "ax-25-2208",
+   "recorded_input_tokens": 448,
+   "input_tokens": 447,
+   "start_ns": 55588726900,
+   "interrupts_before": 205480,
+   "threads_start": 21,
+   "threads_peak_observed": 21,
+   "output_ids": [],
+   "token_ns": []
+  },
+  "diagnosis": "Existing progress records admission of the first request but no committed output; it contains no stream, COPY, CPU callback or coherent wait observations to identify the pending stage.",
+  "change": "Append source-control/data/activity.jsonl every ten seconds with callback entry/return/count/result/error, current request and committed-token count, and expected/observed retained coherent waits. Observer stops before context destruction. Process-thread counts explicitly include one observer; owner CPU-cycle boundary is unchanged.",
+  "remaining": "Pending real activity.jsonl from the next already scheduled RQ5 Linux Image window; no new device run started."
+ },
+ "rq5_vllm": {
+  "evidence": "eval/bench/evidence/rq5-27b-vllm-startup-20261204.json",
+  "commit": "875638ef84d95cd0626197ea830fd3a015d8e3e6",
+  "diagnosis": "The retained run exits before HTTP readiness or request submission: 262144 context needs 9.13 GiB KV while 4.79 GiB is available. There is no first inference request in that receipt.",
+  "changed_settings": false,
+  "remaining": "No script-level correction demonstrated while retaining frozen context and memory settings."
+ },
+ "m2": {
+  "schedule": "eval/bench/suite.py:1321-1326",
+  "extract": "eval/m2_model_idle.py:91-174",
+  "summary": "eval/bench/paper_summary.py:151-152",
+  "frozen_sources": "eval/traces/{azure-code,azure-conv,burst}.jsonl",
+  "raw_headers": {
+   "azure-code": [
+    "TIMESTAMP",
+    "ContextTokens",
+    "GeneratedTokens"
+   ],
+   "azure-conv": [
+    "TIMESTAMP",
+    "ContextTokens",
+    "GeneratedTokens"
+   ],
+   "burst": [
+    "Timestamp",
+    "Model",
+    "Request tokens",
+    "Response tokens",
+    "Total tokens",
+    "Log Type"
+   ]
+  },
+  "coordinates": 21,
+  "replay_observations": 12,
+  "resident_footprints": 5,
+  "diagnosis": "Suite already calls the CPU audit, saves m2-w3.json, and embeds M2 in suite.json; paper_summary already reads its figure_numbers. Frozen inputs and original CSVs have arrival/token fields, no service duration or completion timestamp. Retained RQ1 due-to-done intervals are dilated W3 arrivals attached to W2 requests; isolated ready-process footprints are not the complete per-model/per-count footprint set. Neither fills original W3 in-flight idle time.",
+  "change": "No missing scheduling/extraction connection found; preserve the three idle fractions and eighteen idle-VRAM coordinates as missing.",
+  "remaining": "Original-source completion/service times and matching measured resident footprint/model assignment data are absent; no CPU calculation can supply those observations."
+ },
+ "validation": {
+  "python_baseline_passed": 13,
+  "python_modified_passed": 13,
+  "cpu_worker_fixtures": [
+   "complete request and observer join",
+   "no-token failure and observer join"
+  ],
+  "rust_owner_loop_passed": 14,
+  "builds": [
+   "os lib/tests no-run",
+   "os kernel lib/tests no-run",
+   "models lib/tests no-run",
+   "models kernel lib/tests no-run",
+   "arch release",
+   "x86_64-unknown-none release role"
+  ],
+  "dry_runs": [
+   "rq5-flash-linux-image-sample20",
+   "rq5-27b-vllm-sample20",
+   "rq1-rate-0_125-modelos"
+  ],
+  "rust_production_delta": 0,
+  "python_production_delta": 36,
+  "test_delta": 0,
+  "raw_logs": "/workspaces/.agent-state/coordinator/pod-agents/t-0520-vfio-fix-rq5-first-token-and-m2-idle/evidence",
+  "first_build_failure": "Cargo was terminated by the existing disk guard below 120 GB free; compiler cache cleanup restored space and the same checks passed.",
+  "integrated_parent": "e750e1c0f",
+  "integrated_rust_owner_and_preparation_passed": 18,
+  "integrated_none_role_passed": true,
+  "all_7256_extracted_measurements_and_existing_conditions_unchanged": true
+ }
+}

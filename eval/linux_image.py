@@ -8,6 +8,7 @@ import platform
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 U64, U32, PTR, SIZE = C.c_uint64, C.c_uint32, C.c_void_p, C.c_size_t
@@ -234,6 +235,7 @@ class Cuda:
         self.modules, self.functions, self.graphs = {}, {}, {}
         self.recording, self.host_allocations = None, []
         self.error = None
+        self.activity, self.wait_values = {}, {}
         self.context = PTR()
         self.api('cuInit', [U32], 0)
         device = C.c_int()
@@ -336,6 +338,8 @@ class Cuda:
         # its system fence; default WAIT uses the original monotonic GEQ.
         operation = C.create_string_buffer(struct.pack('<I4xQQI4xQ', 2 if mode == 1 else 1, address, value, 0, 0), 48)
         params = MemOpNode(self.context, 1, C.cast(operation, PTR), 0)
+        if mode != 1:
+            self.wait_values[address] = value
         if mode == 2:
             _, executable, _, waits = self.graphs[key]
             self.api('cuGraphExecBatchMemOpNodeSetParams', [PTR, PTR, C.POINTER(MemOpNode)],
@@ -416,12 +420,17 @@ class Cuda:
             self.api('cuCtxDestroy_v2', [PTR], self.context)
 
     def callback(self, kind, function):
+        activity = self.activity.setdefault(function.__name__, dict(calls=0))
         def call(*args):
+            activity.update(calls=activity['calls']+1, entered_ns=time.monotonic_ns(), returned=False,
+                            arguments=[arg for arg in args if isinstance(arg, int)])
             try:
                 result = function(*args)
+                activity.update(returned=True, result=result)
                 return result if result is not None else 0
             except Exception as error:
                 self.error = self.error or str(error)
+                activity.update(returned=True, error=str(error))
                 return 0 if kind in (ALLOC, AVAILABLE) else -1
         return kind(call)
 
@@ -444,7 +453,7 @@ def worker(config, out):
                   kernel_release=platform.release(), python_version=sys.version, cuda_driver_version=cuda.version.value,
                   cycle_boundary='Hardware user+kernel cycles of the Linux inference owner thread; all helper threads excluded',
                   interrupt_boundary='All guest CPUs, /proc/stat intr delta during each request',
-                  thread_boundary='Linux process threads sampled at request start, each committed output, and request end',
+                  thread_boundary='Linux process threads sampled at request start, each committed output, and request end; includes one progress observer',
                   allocation='Vendor managed allocations; the driver owns RAM/VRAM placement and migration',
                   boundary=config['boundary'])
     result['kernel_modules'] = module_text()
@@ -497,6 +506,18 @@ def worker(config, out):
     run.argtypes = [PTR, SIZE, U64, C.POINTER(Request), SIZE, C.POINTER(Driver)]
     run.restype = C.c_int
     image = b'/dev/vda'
+    stopped = threading.Event()
+    def progress():
+        while not stopped.wait(10):
+            with (out/'activity.jsonl').open('a') as log:
+                log.write(json.dumps(dict(sample_ns=time.monotonic_ns(),
+                    request=current['case_id'] if current else None,
+                    committed_tokens=len(current['output_ids']) if current else 0, error=cuda.error,
+                    callbacks={name: dict(value) for name, value in cuda.activity.items()},
+                    waits=[dict(address=address, expected=value, observed=U32.from_address(address).value)
+                           for address, value in list(cuda.wait_values.items())]))+'\n')
+    monitor = threading.Thread(target=progress, daemon=True)
+    monitor.start()
     try:
         with open(image, 'rb', buffering=0) as disk:
             size = struct.unpack('<Q', fcntl.ioctl(disk.fileno(), 0x80081272, bytes(8)))[0]
@@ -517,6 +538,8 @@ def worker(config, out):
             result['interrupts'] = sum(row['interrupts'] for row in result['requests']) if all(row['interrupts'] is not None for row in result['requests']) else None
         result['cpu_cycles_error'] = cycles.error
     finally:
+        stopped.set()
+        monitor.join()
         cycles.close()
         if source:
             source.close()
