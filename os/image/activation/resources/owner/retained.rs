@@ -328,7 +328,7 @@ impl<'c> Resources<'c> {
         let model = code.model()?;
         self.model = model;
         self.uploaded = code.uploaded()?;
-        self.upstream = code.mappings()?;
+        self.upstream = self.uploaded.code;
         self.tensors = code.operands;
         if self.kv_tier == Tier::Ram {
             // The quiesced RAM pool and its original Mappings survived park.

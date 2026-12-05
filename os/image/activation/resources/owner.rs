@@ -924,7 +924,7 @@ impl<'c> Resources<'c> {
         let id = code.next_step_id().map_err(|error| (error, None))?;
         let model = code.model().map_err(|e| (e, None))?;
         let uploaded = code.uploaded().map_err(|e| (e, None))?;
-        let upstream = code.mappings().map_err(|e| (e, None))?;
+        let upstream = uploaded.code;
         let (local_thread, local_bytes) = Self::local_layout(model, code.layout.local_bytes)
             .map_err(|e| (e, None))?;
         let share = crate::engine::owner::registry::vram_share(code.instance).unwrap_or(0);

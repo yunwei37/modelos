@@ -264,10 +264,6 @@ impl<'c> Code<'c> {
     pub fn completed_step(&self) -> Result<u64> {
         self.fence.ok_or(Error::State)
     }
-    /// Exact retained code mappings after the original upload.
-    pub fn mappings(&self) -> Result<&'static [&'static gpu::page_tables::Mapping]> {
-        Ok(self.uploaded()?.code)
-    }
     pub(crate) fn unposted_capacity(&self) -> bool {
         self.failed == Some(Error::Capacity) && self.fence.is_none()
     }

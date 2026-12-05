@@ -797,14 +797,6 @@ impl<'a> Instance<'a> {
     pub fn policy(&self) -> Policy {
         self.policy
     }
-    /// The mechanism accumulates observations beside accepted work. Publication
-    /// remains at the existing between-Step observe hook below.
-    pub(crate) fn stage_kv_usage(&mut self, usage: crate::memory::access::Usage, accesses: u16) {
-        if self.engine.native.is_some() {
-            self.engine.seen.kv_pending = Some(usage);
-            self.engine.seen.kv_accesses = self.engine.seen.kv_accesses.saturating_add(u64::from(accesses));
-        }
-    }
     /// # Safety
     /// Original retained channel/PDB and active clear/drain pass. The
     /// serialized owner excludes mapping/reassignment during this callback.
@@ -1552,7 +1544,10 @@ impl<'a> Instance<'a> {
             // after them. Terminal answers can leave
             // at this fence too: acknowledge records their transport release while
             // the Flight retains every buffer read by the snapshot copy.
-            let answered_now = !flight.answered && self.answers_before_publishing();
+            let answered_now = !flight.answered && self.engine.posted_rows().iter().all(|work| {
+                self.requests[work.handle.slot as usize]
+                    .is_some_and(|request| request.state != RequestState::Cancelling)
+            });
             if answered_now {
                 emitted = self.answer(Some(&flight), events, false, now)?;
                 flight.answered = true;
@@ -1599,14 +1594,6 @@ impl<'a> Instance<'a> {
             Ok(Some(emitted))
         })();
         result.map_err(|error| (error, emitted))
-    }
-    /// Answers may leave at the compute fence unless cancellation needs a
-    /// drained snapshot. Transport release retains the same Flight's state.
-    fn answers_before_publishing(&self) -> bool {
-        self.engine.posted_rows().iter().all(|work| {
-            self.requests[work.handle.slot as usize]
-                .is_some_and(|request| request.state != RequestState::Cancelling)
-        })
     }
     /// Publish Step answers, or earlier committed outputs when no Step is open.
     /// `cancelled_only` answers just the rows being cancelled.

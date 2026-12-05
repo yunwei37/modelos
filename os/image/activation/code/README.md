@@ -22,7 +22,8 @@ The completed upload serial is Code's sole completion state. Retirement clears
 it before unmapping; park retains it with the original uploaded modules.
 
 Native park retains the immutable module VRAM Objects, mappings/VA and
-Uploaded capability. Acceptance, state and weight mappings retire normally.
+Uploaded capability. Resources reads the code mappings directly from that capability.
+Acceptance, state and weight mappings retire normally.
 Wake binds fresh tensor mappings into the same private metadata frame; its
 serial follows the current tensor upload. Unload retires everything, and
 pressure eviction retires parked Code before its Body/payload can be released.

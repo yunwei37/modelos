@@ -163,7 +163,31 @@ pub(crate) unsafe fn consume(images: &mut owner::Owner) -> bool {
         changed = true;
     }
     if let Some((instance, prepared)) = images.prepared_binding() {
-        let result = prepared.and_then(|prepared| bind(prepared));
+        // Consume the first-load/wake binding here; refusal returns its original mappings.
+        let result = prepared.and_then(|prepared| {
+            let id = prepared.acceptance.instance;
+            let instance = super::owner::registry::get(id)?;
+            let acceptance = prepared.acceptance;
+            // A fresh Image replaces the owner's previous prefix state here. Waking
+            // the same retained Image preserves its saved prefixes.
+            if prepared.reactivation.is_none() {
+                instance.engine.prefix.invalidate();
+            }
+            let binding = acceptance.binding.take().ok_or(Error::State)?;
+            let result = match prepared.reactivation {
+                Some(_) => instance.bind_model_reactivation(binding, prepared.step),
+                None => instance.bind_model_activation(binding),
+            };
+            if let Err((error, binding)) = result {
+                acceptance.binding = Some(binding);
+                return Err(error);
+            }
+            // Publish prefixes at the real binding handoff, before first admission.
+            // A model without a state codec declines every save and restore.
+            let owner = super::owner::registry::object(id)?;
+            instance.engine.prefix.enable(owner, instance.image().key());
+            Ok(())
+        });
         if images.binding_completed(instance, result).is_err() {
             fail_placement(instance);
         }
@@ -186,33 +210,4 @@ pub(crate) unsafe fn consume(images: &mut owner::Owner) -> bool {
         changed = true;
     }
     changed
-}
-
-/// Consume the prepared Binding for first load and wake; refusal returns it
-/// to Acceptance with every original mapping intact.
-unsafe fn bind(
-    prepared: crate::image::activation::registration::PreparedBinding<'_>,
-) -> Result<()> {
-    let id = prepared.acceptance.instance;
-    let instance = super::owner::registry::get(id)?;
-    let acceptance = prepared.acceptance;
-    // A fresh Image replaces the owner's previous prefix state here. Waking
-    // the same retained Image preserves its saved prefixes.
-    if prepared.reactivation.is_none() {
-        instance.engine.prefix.invalidate();
-    }
-    let binding = acceptance.binding.take().ok_or(Error::State)?;
-    let result = match prepared.reactivation {
-        Some(_) => instance.bind_model_reactivation(binding, prepared.step),
-        None => instance.bind_model_activation(binding),
-    };
-    if let Err((error, binding)) = result {
-        acceptance.binding = Some(binding);
-        return Err(error);
-    }
-    // Publish prefixes at the real binding handoff, before first admission.
-    // A model without a state codec declines every save and restore.
-    let owner = super::owner::registry::object(id)?;
-    instance.engine.prefix.enable(owner, instance.image().key());
-    Ok(())
 }

@@ -927,7 +927,12 @@ impl Retained {
             let usage = resources.observe_access(event, binding, configuration);
             if let Ok(instance) = crate::engine::owner::registry::get(owner.instance) {
                 if let Ok(Some(usage)) = usage {
-                    instance.stage_kv_usage(usage, event.count);
+                    // Accumulate beside accepted work; observe publishes between Steps.
+                    if instance.engine.native.is_some() {
+                        let seen = &mut instance.engine.seen;
+                        seen.kv_pending = Some(usage);
+                        seen.kv_accesses = seen.kv_accesses.saturating_add(u64::from(event.count));
+                    }
                 }
                 instance.stage_state_access(event, binding, configuration);
             }
