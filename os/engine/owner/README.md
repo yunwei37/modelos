@@ -68,3 +68,8 @@ Registration consumes the Image directly and constructs its unbound Gpu only
 after workspace and policy allocation succeed. The registry reads the name
 from that same Image, including after retirement; it stores no second name
 or prefix capability. Prefix support comes from the bound runtime codec.
+
+Automatic VRAM caps are published after the retained Resources provide fixed
+Objects and KV geometry. Before that, the registry keeps the existing zero
+(no cap) value while physical resource admission still checks the full asks.
+An explicit operator share remains effective throughout activation and wake.

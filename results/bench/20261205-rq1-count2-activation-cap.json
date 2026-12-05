@@ -1,0 +1,405 @@
+{
+  "base_commit": "b84439b0a",
+  "code_interval": [
+    "fcdb03307",
+    "bb49930f6"
+  ],
+  "defect": "An automatic VRAM share is published before Resources can contribute fixed objects and KV to the floor. An unmeasured activating Instance gets only its aligned weight floor when a measured neighbour receives the rest. Resources treats that incomplete floor as its cap and selects RAM for fitting KV.",
+  "fix": "Keep automatic caps at the existing zero (no cap) value until retained Resources provide their geometry. Physical resource_plan admission and explicit shares continue to apply. The normal accept/write_shares boundary publishes the complete automatic share.",
+  "comparisons": [
+    {
+      "source_commit": "fcdb033077974a6f5da79cdb23fffde125b413c5",
+      "receipt": "results/bench/20261205T050008Z-fcdb03307-modelos-g485.json",
+      "job": "/workspaces/modelos/jobs/bench-rq1-count-2-modelos-1796448004050099464",
+      "measurements": {
+        "ttft_p50_ms": 120.16108,
+        "ttft_p99_ms": 1657.309962,
+        "tpot_p50_ms": 18.431468925042587,
+        "tpot_p99_ms": 55.97366100000001,
+        "slo_attainment": 1.0,
+        "slo_models_at_90pct": 2
+      },
+      "completed_output_tokens": 8018,
+      "per_model_tpot_p50_ms": {
+        "rq1-m00": 18.45137618597561,
+        "rq1-m01": 17.58839727121235
+      },
+      "prefix_publication_tier_counts": {
+        "vram": 40,
+        "ram": 10
+      },
+      "initial_share_and_resource_evidence": [
+        {
+          "line": 49,
+          "text": "ROLE_NATIVE_BODY disk_io_complete instance=0000000000000002 logical_transfer_bytes=00000003d1ada000 first_accepted_ns=000000012d62556e last_fenced_ns=000000019ab5e1c0 elapsed_ns=000000006d538c52 read_steps_ns=000000006d51de96"
+        },
+        {
+          "line": 54,
+          "text": "ROLE_NATIVE_LOCAL placed instance=0000000000000002 bytes=00000000d0000000 extents=0000000000000001"
+        },
+        {
+          "line": 56,
+          "text": "ROLE_RAM_SHARE instance=0000000000000002 share=00000003d27a29c8 floor=00000003d27a29c8 divisible=000000072399f580"
+        },
+        {
+          "line": 61,
+          "text": "ROLE_NATIVE_RESOURCES entries_local_fenced instance=0000000000000002 entries=000000000000001d local_bytes=00000000d0000000 local_window=0000000f00000000 shared_window=0000001000000000 kv_bytes=0000000048200000 kv_slots=0000000000008001"
+        }
+      ],
+      "kernel_features": [],
+      "activation_summary": {
+        "initial_activations": 3,
+        "wakes": [
+          {
+            "instance": 1,
+            "park": 0,
+            "initial": 0,
+            "start_ns": 9810661915,
+            "end_ns": 10141273047,
+            "submit_ns": 56217,
+            "copy_ns": 444726334,
+            "map_ns": 40198217,
+            "fence_ns": 0,
+            "ready_ns": 1149702,
+            "wake_profile": {
+              "wake_submit_ns": 56217,
+              "wake_copy_ns": 444726334,
+              "wake_map_ns": 40198217,
+              "wake_fence_ns": 0,
+              "wake_ready_ns": 1149702,
+              "wake_ns": 330611132
+            }
+          }
+        ],
+        "parks": [
+          {
+            "instance": 3,
+            "park": 1,
+            "initial": 0,
+            "start_ns": 7793948440,
+            "end_ns": 7900861578,
+            "submit_ns": 290,
+            "copy_ns": 0,
+            "map_ns": 5137349,
+            "fence_ns": 0,
+            "ready_ns": 19,
+            "park_profile": {
+              "park_submit_ns": 290,
+              "park_copy_ns": 0,
+              "park_map_ns": 5137349,
+              "park_fence_ns": 0,
+              "park_ready_ns": 19,
+              "park_ns": 106913138
+            }
+          },
+          {
+            "instance": 1,
+            "park": 1,
+            "initial": 0,
+            "start_ns": 9018992992,
+            "end_ns": 9130182272,
+            "submit_ns": 501,
+            "copy_ns": 0,
+            "map_ns": 5030411,
+            "fence_ns": 0,
+            "ready_ns": 12,
+            "park_profile": {
+              "park_submit_ns": 501,
+              "park_copy_ns": 0,
+              "park_map_ns": 5030411,
+              "park_fence_ns": 0,
+              "park_ready_ns": 12,
+              "park_ns": 111189280
+            }
+          },
+          {
+            "instance": 1,
+            "park": 1,
+            "initial": 0,
+            "start_ns": 22143943692,
+            "end_ns": 22331756338,
+            "submit_ns": 569,
+            "copy_ns": 0,
+            "map_ns": 5276171,
+            "fence_ns": 0,
+            "ready_ns": 11,
+            "park_profile": {
+              "park_submit_ns": 569,
+              "park_copy_ns": 0,
+              "park_map_ns": 5276171,
+              "park_fence_ns": 0,
+              "park_ready_ns": 11,
+              "park_ns": 187812646
+            }
+          }
+        ]
+      }
+    },
+    {
+      "source_commit": "06a3a692b5e909fc95e58e201320057e7d8f506f",
+      "receipt": "results/bench/20261205T150010Z-06a3a692b-modelos-g485.json",
+      "job": "/workspaces/modelos/jobs/bench-rq1-count-2-modelos-1796483820187714041",
+      "measurements": {
+        "ttft_p50_ms": 165.321584,
+        "ttft_p99_ms": 1726.348139,
+        "tpot_p50_ms": 49.07332421703297,
+        "tpot_p99_ms": 64.10593381578947,
+        "slo_attainment": 1.0,
+        "slo_models_at_90pct": 2
+      },
+      "completed_output_tokens": 8018,
+      "per_model_tpot_p50_ms": {
+        "rq1-m00": 42.08046152192067,
+        "rq1-m01": 49.229396923992674
+      },
+      "prefix_publication_tier_counts": {
+        "vram": 4,
+        "ram": 46
+      },
+      "initial_share_and_resource_evidence": [
+        {
+          "line": 50,
+          "text": "ROLE_RAM_SHARE instance=0000000000000002 share=00000003d1c132c8 floor=00000003d1c132c8 divisible=000000072398a590"
+        },
+        {
+          "line": 56,
+          "text": "ROLE_NATIVE_BODY disk_io_complete instance=0000000000000002 logical_transfer_bytes=00000003d1ada000 first_accepted_ns=00000001300f5c6a last_fenced_ns=000000019d902137 elapsed_ns=000000006d80c4cd read_steps_ns=000000006d7e7024"
+        },
+        {
+          "line": 61,
+          "text": "ROLE_NATIVE_LOCAL placed instance=0000000000000002 bytes=00000000d0000000 extents=0000000000000001"
+        },
+        {
+          "line": 62,
+          "text": "ROLE_NATIVE_RESOURCES entries_local_fenced instance=0000000000000002 entries=000000000000001d local_bytes=00000000d0000000 local_window=0000000f00000000 shared_window=0000001000000000 kv_bytes=0000000048200000 kv_slots=0000000000008001"
+        }
+      ],
+      "kernel_features": [],
+      "round_profile_summary": {
+        "n": 26,
+        "wall_p50_ms": 45.6119255,
+        "kernel_p50_ms": 43.897824,
+        "summed_kernel_over_wall": 0.9600330905559008
+      },
+      "activation_summary": {
+        "initial_activations": 3,
+        "wakes": [
+          {
+            "instance": 1,
+            "park": 0,
+            "initial": 0,
+            "start_ns": 9861795347,
+            "end_ns": 10276908606,
+            "submit_ns": 226355,
+            "copy_ns": 512482396,
+            "map_ns": 63565618,
+            "fence_ns": 189976,
+            "ready_ns": 952832,
+            "wake_profile": {
+              "wake_submit_ns": 226355,
+              "wake_copy_ns": 512482396,
+              "wake_map_ns": 63565618,
+              "wake_fence_ns": 189976,
+              "wake_ready_ns": 952832,
+              "wake_ns": 415113259
+            }
+          }
+        ],
+        "parks": [
+          {
+            "instance": 3,
+            "park": 1,
+            "initial": 0,
+            "start_ns": 7874480498,
+            "end_ns": 7979339652,
+            "submit_ns": 502,
+            "copy_ns": 0,
+            "map_ns": 5052075,
+            "fence_ns": 0,
+            "ready_ns": 13,
+            "park_profile": {
+              "park_submit_ns": 502,
+              "park_copy_ns": 0,
+              "park_map_ns": 5052075,
+              "park_fence_ns": 0,
+              "park_ready_ns": 13,
+              "park_ns": 104859154
+            }
+          },
+          {
+            "instance": 1,
+            "park": 1,
+            "initial": 0,
+            "start_ns": 8826996014,
+            "end_ns": 8931649841,
+            "submit_ns": 438,
+            "copy_ns": 0,
+            "map_ns": 5491259,
+            "fence_ns": 438064,
+            "ready_ns": 14,
+            "park_profile": {
+              "park_submit_ns": 438,
+              "park_copy_ns": 0,
+              "park_map_ns": 5491259,
+              "park_fence_ns": 438064,
+              "park_ready_ns": 14,
+              "park_ns": 104653827
+            }
+          },
+          {
+            "instance": 1,
+            "park": 1,
+            "initial": 0,
+            "start_ns": 34660019840,
+            "end_ns": 34761267949,
+            "submit_ns": 1126,
+            "copy_ns": 0,
+            "map_ns": 5028589,
+            "fence_ns": 38296,
+            "ready_ns": 12,
+            "park_profile": {
+              "park_submit_ns": 1126,
+              "park_copy_ns": 0,
+              "park_map_ns": 5028589,
+              "park_fence_ns": 38296,
+              "park_ready_ns": 12,
+              "park_ns": 101248109
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "same_request_shapes_arrivals_and_output_counts": true,
+  "scope_notes": [
+    "Both receipts contain four catalogue registrations on the unchanged four-disk boot, even though the measured cohort names two models. Both contain three parks and one non-initial wake. No extra park/wake count was introduced in this comparison.",
+    "Old receipt has no retained per-Step profiles; new receipt has 26 instance-2 boundary samples. No device bisection or new GPU measurement was performed. The receipt interval identifies the exposure, not a proven individual introducing commit; cold cap calculation itself is unchanged across that interval.",
+    "The f5137e21e heat restriction affects demand-tail promotions. Neither boot log records a ROLE_KV_BLOCK move; the first instance-2 prefixes are already RAM in the later receipt. This fix does not change that policy.",
+    "Host regression changes the existing suspended activation assertions: automatic cap zero while Resources is absent, explicit neighbour cap preserved. Before fix this fails with 14111612928 versus zero.",
+    "External baseline receipts have their own cohort sizes and timing boundaries; no benchmark settings or original measurements are changed."
+  ],
+  "validation_boundary": "Host validation checks cap publication, explicit shares, existing unit behavior, crate test compilation and the bare-metal role build. Performance improvement remains a device request on the original rq1-count-2-modelos scene.",
+  "later_source_has_same_runtime_code_as": "bb49930f6 (no os/models/kernel diff through recorded source 06a3a692b)",
+  "allocation_evidence": {
+    "instance_2_kv_backing_bytes": 1210056704,
+    "earlier_ram_floor_after_activation": 16416131528,
+    "later_ram_floor_after_activation": 17626188208,
+    "ram_floor_increase_bytes": 1210056680,
+    "note": "RAM floor grows by KV backing minus 24 bytes of metadata reduction. Initial prefix publication is already RAM in the later run, before any tail placement move."
+  },
+  "unmeasured_cold_floor_inference": "From native_vram_claim(state=None) and budget::divide with a positive-value neighbour: the initial auto cap is only aligned weights. Its publication before Code/Resources omits the observed 0xd0000000 shader-local bytes, metadata and 0x48200000 KV backing. The later boot first logs instance-2 share publication before disk completion; the earlier boot first logs it after local placement, which follows Resources tier selection.",
+  "host_validation": [
+    {
+      "name": "base-os-plain",
+      "exitcode": 0,
+      "seconds": 14.527
+    },
+    {
+      "name": "base-os-kernel",
+      "exitcode": 0,
+      "seconds": 14.26
+    },
+    {
+      "name": "base-models-plain",
+      "exitcode": 0,
+      "seconds": 420.479
+    },
+    {
+      "name": "base-models-kernel",
+      "exitcode": 0,
+      "seconds": 419.755
+    },
+    {
+      "name": "compile-os-plain",
+      "exitcode": 0,
+      "seconds": 11.12
+    },
+    {
+      "name": "unit-os-plain",
+      "exitcode": 0,
+      "seconds": 14.35
+    },
+    {
+      "name": "compile-os-kernel",
+      "exitcode": 0,
+      "seconds": 10.569
+    },
+    {
+      "name": "unit-os-kernel",
+      "exitcode": 0,
+      "seconds": 14.009
+    },
+    {
+      "name": "compile-models-plain",
+      "exitcode": 0,
+      "seconds": 13.955
+    },
+    {
+      "name": "unit-models-plain",
+      "exitcode": 0,
+      "seconds": 420.558
+    },
+    {
+      "name": "compile-models-kernel",
+      "exitcode": 0,
+      "seconds": 14.353
+    },
+    {
+      "name": "unit-models-kernel",
+      "exitcode": 0,
+      "seconds": 422.218
+    },
+    {
+      "name": "arch-release",
+      "exitcode": 0,
+      "seconds": 24.394
+    },
+    {
+      "name": "role-none",
+      "exitcode": 0,
+      "seconds": 24.82
+    }
+  ],
+  "unit_comparison": [
+    {
+      "variant": "os-plain",
+      "baseline": "test result: ok. 674 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s",
+      "revised": "test result: ok. 674 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s",
+      "changed_results": [],
+      "new_failures": []
+    },
+    {
+      "variant": "os-kernel",
+      "baseline": "test result: ok. 673 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.74s",
+      "revised": "test result: ok. 673 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.77s",
+      "changed_results": [],
+      "new_failures": []
+    },
+    {
+      "variant": "models-plain",
+      "baseline": "test result: ok. 121 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 408.55s",
+      "revised": "test result: ok. 121 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 408.96s",
+      "changed_results": [],
+      "new_failures": []
+    },
+    {
+      "variant": "models-kernel",
+      "baseline": "test result: ok. 118 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 407.84s",
+      "revised": "test result: ok. 118 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 410.45s",
+      "changed_results": [],
+      "new_failures": []
+    }
+  ],
+  "line_counts": {
+    "total": 109226,
+    "test_files": 25003,
+    "cfg_test": 16895,
+    "production": 67328,
+    "baseline_production": 67328,
+    "baseline_tests": 41898,
+    "production_delta": 0,
+    "test_delta": 0
+  },
+  "integrated_base": "843888fc42fc9e9dc1a6b0044cfbc2cc39b2c083",
+  "integrated_base_runtime_changes": []
+}

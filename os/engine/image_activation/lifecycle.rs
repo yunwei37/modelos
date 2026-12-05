@@ -845,9 +845,9 @@ impl Retained {
         let device = objects::with_memory(|m| m.stats(crate::memory::Tier::Vram).total_bytes);
         self.ram_shares.resize(self.claims.len(), (0, 0));
         budget::divide(device, self.claims.iter().map(|c| &c[1]), self.ram_shares.iter_mut().map(|r| &mut r.1));
-        for ((_, metadata, _), &(_, bytes)) in registry::entries()
+        for ((info, metadata, _), &(_, bytes)) in registry::entries()
             .filter(|(_, _, i)| i.as_ref().is_some_and(|i| i.state() != crate::InstanceState::Retired)).zip(&self.ram_shares) {
-            metadata.write_policy_vram_share(bytes);
+            metadata.write_policy_vram_share(if self.slots.iter().any(|o| o.instance == info.id && o.resources.is_some()) { bytes } else { 0 });
         }
     }
     /// Serve the faults the GPU's ring drained this pass:
