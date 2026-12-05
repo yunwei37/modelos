@@ -106,46 +106,6 @@ impl<'a> MtpRound<'a> {
     fn pass(&self, i: usize, prime: bool) -> bool {
         self.passes & (1 << (2 * i + usize::from(!prime))) != 0
     }
-    /// Recording starts with every target row kept; replay uses the accepted
-    /// prefix. Both stage the same shifted tokens into the retained draft shape.
-    unsafe fn draft(
-        &self,
-        rounds: Rounds<'a>,
-        i: usize,
-        prime: bool,
-        output: MappedRange<'a>,
-        cpu: &'a [UnsafeCell<u8>],
-        shape_rows: u32,
-        scratch_layout: impl FnOnce(u32, Option<(u32, u32)>) -> gpu::Result<qwen3_5::workspace::Layout>,
-    ) -> Result<(Wave<'a, 'a>, Work)> {
-        let w = self.work[i];
-        let count = if prime { self.keep[i] } else { 1 };
-        let known = if prime && count > 1 { &self.known[i][1..count as usize] } else { &[] };
-        let next = if prime { self.next[i] } else { self.first_draft };
-        let input = Work {
-            position: w.position + if prime { 0 } else { self.keep[i] },
-            count,
-            token: known.first().map_or(next, |cell| unsafe { cell.get().read_volatile() }),
-            ..w
-        };
-        let bank = if prime { PRIME_BANK + i } else { SECOND_BANK + i };
-        let output = output.sub(
-            (bank * ROWS * 8) as u64,
-            (ROWS * 8) as u64,
-        );
-        let (draft, _) = rounds.prepare(
-            core::slice::from_ref(&input),
-            &[],
-            &self.assignments[i..i + 1],
-            0,
-            output,
-            None,
-            Some(qwen3_5::metadata::Draft { known, next, rows: shape_rows }),
-            cpu,
-            scratch_layout,
-        )?;
-        Ok((draft, input))
-    }
     fn template_key(&self, prime_rows: &[u32; ROWS], attention_blocks: u32, copies: usize) -> modelos_core::model::graph::TemplateKey {
         let mut dimensions = [0; 20];
         for i in 0..self.count {
@@ -474,6 +434,8 @@ impl<'a> Binding<'a> {
                 for pass in &passes[1..] {
                     let (prime, shape_rows) = (pass.pass == 1, pass.target_rows);
                     let shape_rows = rounds.model.schema().recipe.physical_rows(b"embedding", shape_rows)?;
+                    let draft_layout = scratch_layout(shape_rows, (shape_rows > 1).then_some((1, 1)))?;
+                    let draft_output = bank(if prime { PRIME_BANK + i } else { SECOND_BANK + i });
                     let variants = if round.verify { round.work[i].count } else { 1 };
                     let first = METADATA * 8 + snapshots * stride;
                     let mut prepared = None;
@@ -481,7 +443,21 @@ impl<'a> Binding<'a> {
                         round.keep[i] = if round.verify { variant + 1 } else { round.work[i].count };
                         let offset = METADATA * 8 + snapshots * stride;
                         let cells = core::slice::from_raw_parts(output.as_ptr().cast::<UnsafeCell<u8>>().add(offset), stride);
-                        prepared = Some(round.draft(rounds, i, prime, readback, cells, shape_rows, &mut scratch_layout)?);
+                        let count = if prime { round.keep[i] } else { 1 };
+                        let known = if prime && count > 1 { &round.known[i][1..count as usize] } else { &[] };
+                        let next = if prime { round.next[i] } else { round.first_draft };
+                        let input = Work {
+                            position: round.work[i].position + if prime { 0 } else { round.keep[i] },
+                            count,
+                            token: known.first().map_or(next, |cell| cell.get().read_volatile()),
+                            ..round.work[i]
+                        };
+                        let (draft, _) = rounds.prepare(
+                            core::slice::from_ref(&input), &[], &assignments[i..i + 1], 0,
+                            draft_output, None, Some(qwen3_5::metadata::Draft { known, next, rows: shape_rows }),
+                            cells, |_, _| Ok(draft_layout),
+                        )?;
+                        prepared = Some((draft, input));
                         snapshots += 1;
                     }
                     let (mut draft, input) = prepared.unwrap();

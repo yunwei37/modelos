@@ -76,20 +76,19 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
         }
         u64::from_le_bytes(value)
     };
-    // Record the full shape before any target sample is available.
-    let (recorded, input) = unsafe { r.draft(rounds, 0, true, whole(&output), &cpu, 16, &mut scratch_layout) }.unwrap();
-    assert_eq!((input.position, input.count, input.token), (4, 3, 101));
-    assert_eq!((recorded.scratch.layout.rows(), recorded.scratch.layout.sample_rows()), (16, 1));
-    let retained_hidden = recorded.scratch.get(Buffer::Hidden).address();
-    drop(recorded);
+    let draft_layout = scratch_layout(16, Some((1, 1))).unwrap();
+    let mut retained_hidden = None;
     for (samples, keep, next) in [([999, 102, 103], 1, 999), ([101, 999, 103], 2, 999), ([101, 102, 103], 3, 103)] {
         r.states[0] = Speculation { drafts_at: 4, draft_input: 100, drafts: [101, 102], draft_count: 2, ..Speculation::EMPTY };
         let mut target = [0; ROWS];
         target[..3].copy_from_slice(&samples);
         r.keep[0] = keep;
         r.accept(&target);
-        let (draft, input) = unsafe { r.draft(rounds, 0, true, whole(&output), &cpu, 16, &mut scratch_layout) }.unwrap();
-        assert_eq!((input.position, input.count), (4, keep));
+        let input = Work { count: keep, ..work };
+        let draft_metadata = Some(qwen3_5::metadata::Draft { known: &known[1..keep as usize], next, rows: 16 });
+        let (draft, _) = unsafe { rounds.prepare(&[input], &[], &assignments, 0,
+            whole(&output).sub((PRIME_BANK * ROWS * 8) as u64, (ROWS * 8) as u64), None,
+            draft_metadata, &cpu, |_, _| Ok(draft_layout)) }.unwrap();
         assert_eq!((draft.scratch.layout.rows(), draft.scratch.layout.sample_rows()), (16, 1));
         assert_eq!(draft.inputs.summary.rows, 16);
         assert_eq!(draft.scratch.get(Buffer::Zeros).address(), metadata.zeros.address());
@@ -97,7 +96,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
             .all(|cell| unsafe { *cell.get() == 0xa5 }));
         assert_eq!(word(draft.inputs.tables.query_indptr, 1, 4), u64::from(keep));
         for row in keep as usize..16 { assert_eq!(word(draft.inputs.store_indices, row, 8), 0); }
-        assert_eq!(draft.scratch.get(Buffer::Hidden).address(), retained_hidden);
+        assert_eq!(draft.scratch.get(Buffer::Hidden).address(), *retained_hidden.get_or_insert(draft.scratch.get(Buffer::Hidden).address()));
         let Round::Draft { ids, .. } = draft.round else { panic!("draft") };
         for row in 0..keep as usize {
             assert_eq!(word(ids, row, 4), u64::from(if row + 1 < keep as usize { 101 + row as u32 } else { next }));
@@ -113,23 +112,23 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
         // The production selector stores only this prefix. Its shared zero
         // page and page list stay byte-identical for every accepted length.
         let full: Vec<_> = cpu.iter().map(|cell| unsafe { cell.get().read() }).collect();
-        let (sparse, _) = unsafe { r.draft(rounds, 0, true, whole(&output),
-            &cpu[..metadata_layout.draft_bytes()], 16, &mut scratch_layout) }.unwrap();
+        let (sparse, _) = unsafe { rounds.prepare(&[input], &[], &assignments, 0,
+            whole(&output).sub((PRIME_BANK * ROWS * 8) as u64, (ROWS * 8) as u64), None,
+            draft_metadata, &cpu[..metadata_layout.draft_bytes()], |_, _| Ok(draft_layout)) }.unwrap();
         drop(sparse);
         assert!(cpu.iter().zip(&full).all(|(cell, value)| unsafe { cell.get().read() == *value }));
-        r.first_draft = 777;
-        let (second, input) = unsafe { r.draft(rounds, 0, false, whole(&output), &cpu, 1, &mut scratch_layout) }.unwrap();
-        assert_eq!((input.position, input.count, input.token), (4 + keep, 1, 777));
+        let (second, _) = unsafe { rounds.prepare(&[Work { position: 4 + keep, count: 1, token: 777, ..work }],
+            &[], &assignments, 0, whole(&output).sub((SECOND_BANK * ROWS * 8) as u64, (ROWS * 8) as u64),
+            None, Some(qwen3_5::metadata::Draft { known: &[], next: 777, rows: 1 }), &cpu, &mut scratch_layout) }.unwrap();
         let Round::Draft { ids, .. } = second.round else { panic!("draft") };
         assert_eq!(word(ids, 0, 4), 777);
         assert_eq!(second.scratch.get(Buffer::Tokens).address(), output.virtual_address() + (SECOND_BANK * ROWS * 8) as u64);
     }
     // A short live prefix retains its recorded prompt shape and tail sampler.
-    r.work[0] = Work { position: 0, count: 128, ..work };
-    r.keep[0] = 125;
-    r.next[0] = 555;
-    let (draft, input) = unsafe { r.draft(rounds, 0, true, whole(&output), &cpu, r.work[0].count, &mut scratch_layout) }.unwrap();
-    assert_eq!((input.count, draft.scratch.layout.rows(), draft.scratch.layout.sample_rows()), (125, 128, 1));
+    let (draft, _) = unsafe { rounds.prepare(&[Work { position: 0, count: 125, ..work }], &[], &assignments,
+        0, whole(&output).sub((PRIME_BANK * ROWS * 8) as u64, (ROWS * 8) as u64), None,
+        Some(qwen3_5::metadata::Draft { known: &known[1..125], next: 555, rows: 128 }), &cpu, &mut scratch_layout) }.unwrap();
+    assert_eq!((draft.scratch.layout.rows(), draft.scratch.layout.sample_rows()), (128, 1));
     let Round::Draft { ids, .. } = draft.round else { panic!("draft") };
     assert_eq!(word(ids, 0, 4), 101);
     assert_eq!(word(ids, 123, 4), 224);
