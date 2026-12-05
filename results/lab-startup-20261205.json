@@ -1,0 +1,263 @@
+{
+  "observed_at": "2026-12-05T05:10:57.589775+00:00",
+  "base_commit": "fcdb033077974a6f5da79cdb23fffde125b413c5",
+  "points": [
+    {
+      "point": "activation-27b-sglang",
+      "source_report": "results/bench/20261204T213009Z-9494f4454-modelos-lab.json",
+      "commit": "9494f44547f41e7ce52f159d90e3124e1153c876",
+      "first_job": "/workspaces/modelos/jobs/bench-activation-27b-sglang-1796419811097908567",
+      "job_elapsed_s": 50.849,
+      "suite_elapsed_s": 51.564,
+      "cause": "sglang-vision-processor-missing",
+      "terminal_error": "RuntimeError: RuntimeError(\"Lifecycle startup failed: RuntimeError('Baseline readiness failed: /workspaces/modelos/jobs/bench-activation-27b-sglang-1796419811097908567/lifecycle/model-0/server.log')\")",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-activation-27b-sglang-1796419811097908567/lifecycle/model-0/server.log",
+          "error": "OSError: Can't load image processor for '/local-nvme/models/qwen3.8-27b-nvfp4'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure '/local-nvme/models/qwen3.8-27b-nvfp4' is the correct path to a directory containing a preprocessor_config.json file"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "cold-start-27b-sglang-sample20",
+      "source_report": "results/bench/20261204T213009Z-9494f4454-modelos-lab.json",
+      "commit": "9494f44547f41e7ce52f159d90e3124e1153c876",
+      "first_job": "/workspaces/modelos/jobs/bench-cold-start-27b-sglang-sample20-1796419981376194695",
+      "job_elapsed_s": 103.424,
+      "suite_elapsed_s": 104.154,
+      "cause": "sglang-vision-processor-missing",
+      "terminal_error": "RuntimeError: RuntimeError('Perf HTTP readiness failed; see guest/eval-boot.log')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-cold-start-27b-sglang-sample20-1796419981376194695/cold-0/guest/eval-boot.log",
+          "error": "OSError: Can't load image processor for '/local-nvme/models/qwen3.8-27b-nvfp4'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure '/local-nvme/models/qwen3.8-27b-nvfp4' is the correct path to a directory containing a preprocessor_config.json file"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "w2-27b-vllm-mtp",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-w2-27b-vllm-mtp-1796430612111624984",
+      "job_elapsed_s": 9.694,
+      "suite_elapsed_s": 10.427,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-w2-27b-vllm-mtp-1796430612111624984/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "w2-27b-sglang-mtp",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-w2-27b-sglang-mtp-1796430622568152253",
+      "job_elapsed_s": 11.541,
+      "suite_elapsed_s": 12.386,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-w2-27b-sglang-mtp-1796430622568152253/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "w2-27b-sglang-mtp-hicache",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-w2-27b-sglang-mtp-hicache-1796430634988085141",
+      "job_elapsed_s": 9.762,
+      "suite_elapsed_s": 10.56,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-w2-27b-sglang-mtp-hicache-1796430634988085141/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "agentx-27b-vllm-sample20",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-vllm-sample20-1796430645581883124",
+      "job_elapsed_s": 11.353,
+      "suite_elapsed_s": 12.157,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-vllm-sample20-1796430645581883124/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 19
+    },
+    {
+      "point": "agentx-27b-sglang-sample20",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-sglang-sample20-1796430819314258623",
+      "job_elapsed_s": 9.473,
+      "suite_elapsed_s": 10.211,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-sglang-sample20-1796430819314258623/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 19
+    },
+    {
+      "point": "agentx-27b-vllm-sessions20",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-vllm-sessions20-1796431077423370772",
+      "job_elapsed_s": 12.227,
+      "suite_elapsed_s": 13.17,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-vllm-sessions20-1796431077423370772/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "agentx-27b-sglang-sessions20",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-sglang-sessions20-1796431103900867502",
+      "job_elapsed_s": 12.404,
+      "suite_elapsed_s": 13.391,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-sglang-sessions20-1796431103900867502/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "rq4-27b-128/128-c1",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-modelos-sample20-1796431130032415969",
+      "job_elapsed_s": 17.064,
+      "suite_elapsed_s": 49.338,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-modelos-sample20-1796431130032415969/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "rq4-27b-2048/128-c1",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-modelos-sample20-1796431179412486832",
+      "job_elapsed_s": 16.322,
+      "suite_elapsed_s": 17.378,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-modelos-sample20-1796431179412486832/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "rq4-27b-128/128-c16",
+      "source_report": "results/bench/20261205T003009Z-5a2b747ed-modelos-lab.json",
+      "commit": "5a2b747ed854f26fcea6d255191070b11a42f05c",
+      "first_job": "/workspaces/modelos/jobs/bench-agentx-27b-modelos-sample20-1796431196829798801",
+      "job_elapsed_s": 16.029,
+      "suite_elapsed_s": 16.925,
+      "cause": "vfio-group-15-busy",
+      "terminal_error": "RuntimeError: ConnectionResetError(104, 'Connection reset by peer')",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-agentx-27b-modelos-sample20-1796431196829798801/guest/eval-boot.log",
+          "error": "qemu-system-x86_64: -device vfio-pci,host=0000:02:00.0: vfio 0000:02:00.0: Could not open '/dev/vfio/15': Device or resource busy"
+        }
+      ],
+      "failed_attempts": 1
+    },
+    {
+      "point": "m1-27b-sglang-stages-sample20",
+      "source_report": "results/bench/20261205T013007Z-aa0c4df45-modelos-lab.json",
+      "commit": "aa0c4df452624741db24ee8b6bff4e949f08d098",
+      "first_job": "/workspaces/modelos/jobs/bench-m1-27b-sglang-stages-sample20-1796434471033221789",
+      "job_elapsed_s": 52.459,
+      "suite_elapsed_s": 53.185,
+      "cause": "sglang-vision-processor-missing",
+      "terminal_error": "RuntimeError: RuntimeError(\"Lifecycle startup failed: RuntimeError('Baseline readiness failed: /workspaces/modelos/jobs/bench-m1-27b-sglang-stages-sample20-1796434471033221789/lifecycle/model-0/server.log')\")",
+      "logs": [
+        {
+          "path": "/workspaces/modelos/jobs/bench-m1-27b-sglang-stages-sample20-1796434471033221789/lifecycle/model-0/server.log",
+          "error": "OSError: Can't load image processor for '/local-nvme/models/qwen3.8-27b-nvfp4'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure '/local-nvme/models/qwen3.8-27b-nvfp4' is the correct path to a directory containing a preprocessor_config.json file"
+        }
+      ],
+      "failed_attempts": 1
+    }
+  ],
+  "checkpoint": {
+    "path": "/local-nvme/models/qwen3.8-27b-nvfp4",
+    "architecture": "Qwen3_5ForConditionalGeneration",
+    "model_type": "qwen3_5",
+    "language_model_only": false,
+    "vision_config_present": true,
+    "processor_files": []
+  },
+  "fix": {
+    "path": "eval/bench/scripts/sglang-27b-nvfp4.sh",
+    "argument": "--language-model-only",
+    "effect": "Use the installed SGLang standalone language-model path, skipping the absent vision processor and vision tower for the existing text requests."
+  },
+  "host_validation": {
+    "python_tests": 15,
+    "scene_dry_runs": 10,
+    "closed_selection_preparations": 3,
+    "launcher_chains": 6,
+    "sglang_argument_parser": true,
+    "sglang_model_config": {
+      "language_model_only": true,
+      "is_multimodal": false
+    },
+    "tokenizer_loaded": true,
+    "compilation": [
+      "os host",
+      "os kernel",
+      "models host",
+      "models kernel",
+      "x86_64-unknown-none release role"
+    ],
+    "test_line_delta": 0,
+    "rust_production_line_delta": 0,
+    "shell_line_delta": 0
+  },
+  "remaining": "Identify the historical VFIO group-15 owner from the host process namespace and resolve device ownership through the existing schedule. This pod has no visible QEMU process or VFIO holder. The new SGLang launcher needs the next already scheduled device check; no GPU or guest was started here."
+}
