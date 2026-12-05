@@ -65,8 +65,7 @@ fn native_cache_factory_binds_profile_sources_and_actual_chunk_addresses() {
             for (slot, entry) in ranked.into_iter().take(3).enumerate() {
                 let layer = entry / header.experts;
                 let f = model.experts().format(layer).unwrap();
-                let keys: [[u8; 16]; 3] = unsafe { record(model.experts().data,
-                    u64::from(header.keys) + u64::from(layer) * 48) }.unwrap();
+                let keys = model.experts().keys[layer as usize].as_chunks::<16>().0;
                 let expected = core::array::from_fn(|i| {
                     let object = model.sources().find(&keys[i]).unwrap().unwrap();
                     let bytes = if i < 2 { f.up } else { f.bytes - f.down };
@@ -115,23 +114,23 @@ fn native_cache_candidates_follow_original_ranks_without_claiming_residency() {
     let experts = ranked_catalogue(&data, 2, 3);
     assert!(experts.disk_initialization());
     let mut slots = [9; 6];
-    assert_eq!(experts.cache_slots(&mut slots).unwrap(), 3);
+    assert_eq!(experts.cache_slots(&mut slots), 3);
     assert_eq!(slots, [5, 1, 3, u32::MAX, u32::MAX, u32::MAX]);
-    assert_eq!(experts.cache_slots(&mut slots[..2]).unwrap(), 2);
+    assert_eq!(experts.cache_slots(&mut slots[..2]), 2);
     assert_eq!(slots[..2], [5, 1]);
     for layer in 0..2 {
         for expert in 0..3 {
-            let initial = experts.initial(layer, expert).unwrap();
+            let initial = experts.initial(layer, expert);
             assert_eq!((initial.slot, initial.flags), (-1, 0));
         }
     }
     let empty = std::vec![0u8; data.len()];
     let unprofiled = Experts {
-        data: &empty,
+        initial: empty.as_chunks::<{ size_of::<Initial>() }>().0, keys: &[],
         header: experts.header,
         layers: Vec::new(),
     };
-    assert_eq!(unprofiled.cache_slots(&mut slots).unwrap(), 0);
+    assert_eq!(unprofiled.cache_slots(&mut slots), 0);
     assert_eq!(slots, [u32::MAX; 6]);
     let mut captured = ranked_bytes(&[0, 2, 0, 3, 0, 1]);
     for (index, slot) in [-1, 0, -1, 2, -1, 1].into_iter().enumerate() {
@@ -141,7 +140,7 @@ fn native_cache_candidates_follow_original_ranks_without_claiming_residency() {
     }
     let captured = ranked_catalogue(&captured, 2, 3);
     assert!(!captured.disk_initialization());
-    assert_eq!(captured.cache_slots(&mut slots).unwrap(), 3);
+    assert_eq!(captured.cache_slots(&mut slots), 3);
     assert_eq!(slots, [1, 5, 3, u32::MAX, u32::MAX, u32::MAX]);
 }
 
@@ -161,7 +160,7 @@ fn ranked_bytes(ranks: &[u32]) -> std::vec::Vec<u8> {
 
 fn ranked_catalogue(data: &[u8], layers: u32, experts: u32) -> Experts<'_> {
     Experts {
-        data,
+        initial: data.as_chunks::<{ size_of::<Initial>() }>().0, keys: &[],
         layers: Vec::new(),
         header: Header {
             magic: *b"MOSEXPR1",

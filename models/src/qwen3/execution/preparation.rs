@@ -62,8 +62,8 @@ impl<'a> Preparation<'a> {
         let copies = cpu.add(frame.bytes).cast::<CopyOperands>();
         // An exact contiguous hidden-row view supplies the head without a transfer.
         let bytes = u64::from(config.hidden_size) * 2;
-        let select_count = if sampled && !(config.selected == config.hidden + u64::from(last_rows[0]) * bytes
-            && last_rows.windows(2).all(|r| r[1] == r[0] + 1)) { last_rows.len() } else { 0 };
+        let select_count = if sampled && config.selected != config.hidden + u64::from(last_rows[0]) * bytes
+            { last_rows.len() } else { 0 };
         let mut copy_count = 0;
         for copy in uploads.chain(last_rows.iter().take(select_count).enumerate().map(|(i, &row)| CopyOperands {
             source: config.hidden + u64::from(row) * bytes,

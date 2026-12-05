@@ -231,18 +231,13 @@ pub fn sampled(event: Event, binding: &Binding, granule: u64) -> Option<(u64, u6
     Some((start, start.saturating_add(granule)))
 }
 /// # Safety
-/// Binding and mappings belong to the same retained channel/PDB. Before any
+/// The sampled interval and mappings belong to the same retained channel/PDB. Before any
 /// mapping/version change, drain old notifications and fence the actual clear;
 /// GVA notifications carry no Object identity. This does not qualify a device.
 pub unsafe fn attribute<'a>(
-    event: Event,
-    binding: &Binding,
-    granule: u64,
+    (start, end): (u64, u64),
     mappings: impl IntoIterator<Item = &'a Mapping>,
 ) -> Result<Option<&'a Mapping>> {
-    let Some((start, end)) = sampled(event, binding, granule) else {
-        return Ok(None);
-    };
     let mut selected = None;
     for map in mappings {
         let map_end = map.virtual_address().saturating_add(map.bytes());

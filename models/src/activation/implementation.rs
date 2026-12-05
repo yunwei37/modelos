@@ -592,7 +592,7 @@ impl modelos_core::model::Factory for Models {
         let named = (*context)
             .model
             .experts()
-            .cache_slots(&mut *(*context).cache_index.get())?;
+            .cache_slots(&mut *(*context).cache_index.get());
         (*context).cache_named.set(named);
         if !(*context).model.experts().disk_initialization() {
             (*context)

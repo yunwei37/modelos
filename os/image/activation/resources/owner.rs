@@ -1788,12 +1788,8 @@ impl<'c> Resources<'c> {
     pub(crate) unsafe fn observe_access(
         &mut self,
         event: crate::gpu::access::Event,
-        binding: &crate::gpu::fault::Binding,
-        configuration: crate::gpu::access::Configuration,
+        range: (u64, u64),
     ) -> Result<Option<crate::memory::access::Usage>> {
-        if !self.access_channel(binding) {
-            return Ok(None);
-        }
         let mappings = self.kv_mapped()?.mappings();
         // NVIDIA's UVM GPU notification path clears these entries as MIMC;
         // use that observed CONFIG field, not a fixed 64 KiB/2 MiB assumption.
@@ -1802,8 +1798,7 @@ impl<'c> Resources<'c> {
                 memory,
                 mappings,
                 event,
-                binding,
-                configuration.mimc_granule_bytes(),
+                range,
             )
         })
         .map_err(|_| Error::Invalid)

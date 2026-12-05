@@ -96,14 +96,14 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
         let f=&mut forward.config;
         for (i,w) in work.iter().enumerate() { f.rows+=w.count; last[i]=f.rows-1; }
         (f.outputs,f.max_extend,f.tokens,f.phase)=(work.len() as u32,*counts.iter().max().unwrap(),areas.readback.address(),u32::from(counts==[1,1,1]));
-        if f.phase==1 || f.outputs==1 { f.selected=f.hidden+u64::from(last[0])*u64::from(f.hidden_size)*2; }
+        if last[..work.len()].windows(2).all(|rows| rows[1]==rows[0]+1) { f.selected=f.hidden+u64::from(last[0])*u64::from(f.hidden_size)*2; }
         if f.phase==1 { f.decode_rows=requested_slot as u32; } f.counters += requested_slot as u64 * 512;
         for address in [&mut forward.config.ids,&mut forward.config.positions,&mut forward.config.slots,&mut forward.config.lengths,
             &mut forward.config.indptr,&mut forward.config.indices,&mut forward.config.qo,&mut forward.config.counter_zero] { *address=metadata.virtual_address()+requested_slot as u64*512; }
         let upload=CopyOperands { source:areas.rows.address(),destination:forward.config.ids,bytes:512 };
         let reset:gpu::program::Launch = model.family.launch_frame(model.family.entry(b"argmax").unwrap(), &[forward.config.outputs.into(),forward.config.vocab_size.into(),1,512], &[0;4]).unwrap();
         let (program,copies)=unsafe { preparation.record_dense(&model,&forward,&last[..work.len()],registry,&slot,core::iter::once(upload),windows,local,sampled) }.unwrap();
-        assert_eq!(copies.len(),if forward.config.phase==1 || !sampled || work.len()==1 { 1 } else { work.len()+1 });
+        assert_eq!(copies.len(),if counts[1..].iter().all(|&n| n<=1) || !sampled { 1 } else { work.len()+1 });
         let bound=unsafe {
             let (storage, _) = slot.recording_storage(windows,local);
             modelos_core::model::program::bind(program,slot,storage,(copies, &|port| if port < forward.config.addresses().len() { forward.config.addresses()[port] } else { let port = port - forward.config.addresses().len(); layers[port / 10].addresses()[port % 10] }),&[])

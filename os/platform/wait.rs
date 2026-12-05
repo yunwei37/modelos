@@ -43,14 +43,12 @@ mod arch {
 /// Wait once on a coherent, live 32-bit release word. `cycles` bounds this
 /// invocation in TSC ticks, so the owner can service other dependencies on every
 /// wake. It is not a duration in poll rounds. Returns 1 only for exact equality,
-/// 0 after a bounded/spurious wake, or -22 for an invalid address.
+/// 0 after a bounded/spurious wake.
 ///
-/// The word stays live throughout the call; CPU publishers use atomic stores.
+/// # Safety
+/// The word points to a live, aligned AtomicU32 throughout the call; CPU publishers use atomic stores.
 /// Equality wakes the caller; its queue poll or completion ticket owns retirement.
 pub unsafe extern "C" fn mos_role_wait_word(word: *const u32, expected: u32, cycles: u32) -> i32 {
-    if word.is_null() || word as usize & 3 != 0 {
-        return -22;
-    }
     let release = &*word.cast::<AtomicU32>();
     if release.load(Ordering::Acquire) == expected {
         return 1;

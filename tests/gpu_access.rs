@@ -113,7 +113,7 @@ fn only_the_exact_retained_kv_object_receives_a_whole_granule() {
             engine: 0,
             peer: 0,
         };
-        let hit = attribute(event, &binding, 65536, mappings)
+        let hit = attribute(sampled(event, &binding, 65536).unwrap(), mappings)
             .unwrap()
             .unwrap();
         assert_eq!(hit.object(), second);
@@ -121,8 +121,7 @@ fn only_the_exact_retained_kv_object_receives_a_whole_granule() {
             &mut memory,
             mappings,
             event,
-            &binding,
-            65536,
+            sampled(event, &binding, 65536).unwrap(),
         )
         .unwrap()
         .unwrap();
@@ -139,28 +138,14 @@ fn only_the_exact_retained_kv_object_receives_a_whole_granule() {
             &mut foreign_memory,
             mappings,
             event,
-            &binding,
-            65536
+            sampled(event, &binding, 65536).unwrap()
         )
         .is_err());
         let mut alien = event;
         alien.instance += 4096;
-        assert!(attribute(alien, &binding, 65536, mappings)
-            .unwrap()
-            .is_none());
-        assert_eq!(
-            modelos_core::memory::access::observe(
-                &mut memory,
-                mappings,
-                alien,
-                &binding,
-                65536
-            )
-            .unwrap(),
-            None
-        );
+        assert!(sampled(alien, &binding, 65536).is_none());
         assert!(matches!(
-            attribute(event, &binding, 0x400000, mappings),
+            attribute(sampled(event, &binding, 0x400000).unwrap(), mappings),
             Err(Error::Invalid)
         ));
         assert_eq!(
@@ -175,8 +160,7 @@ fn only_the_exact_retained_kv_object_receives_a_whole_granule() {
                 subregions: 8,
                 ..event
             },
-            &binding,
-            65536,
+            sampled(event, &binding, 65536).unwrap(),
         )
         .unwrap()
         .unwrap();
@@ -214,8 +198,7 @@ fn only_the_exact_retained_kv_object_receives_a_whole_granule() {
                 subregions: 2,
                 ..event
             },
-            &binding,
-            65536,
+            sampled(event, &binding, 65536).unwrap(),
         )
         .unwrap()
         .unwrap();

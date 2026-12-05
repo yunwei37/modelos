@@ -786,7 +786,7 @@ impl<'a> Space<'a> {
         mut observed: impl FnMut(
             crate::gpu::access::Event,
             crate::gpu::fault::Binding,
-            crate::gpu::access::Configuration,
+            (u64, u64),
         ),
         mut faulted: impl FnMut(crate::gpu::fault::Fault, crate::gpu::fault::Binding),
     ) -> memory::Result<super::events::Counts> {
@@ -803,11 +803,11 @@ impl<'a> Space<'a> {
                 let (true, Some(configuration)) = (armed, configuration) else {
                     return;
                 };
-                if let Some(binding) = bindings.iter().flatten().find(|binding| {
-                    binding.instance == event.instance
-                        && binding.aperture == event.instance_aperture as u32
+                let granule = configuration.mimc_granule_bytes();
+                if let Some((binding, range)) = bindings.iter().flatten().find_map(|binding| {
+                    crate::gpu::access::sampled(event, binding, granule).map(|range| (binding, range))
                 }) {
-                    observed(event, *binding, configuration);
+                    observed(event, *binding, range);
                 }
             },
             |fault| {

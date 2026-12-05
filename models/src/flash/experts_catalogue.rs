@@ -44,7 +44,8 @@ pub struct Initial {
     pub preferred: u32,
 }
 pub struct Experts<'a> {
-    data: &'a [u8],
+    initial: &'a [[u8; size_of::<Initial>()]],
+    keys: &'a [[u8; 48]],
     header: Header,
     layers: Vec<(Format, [CachePart; 3])>,
 }
@@ -71,26 +72,28 @@ impl<'a> Experts<'a> {
                 .ok_or(Error::Invalid)?;
         }
         let layers = (0..h.layers).map(|layer| {
-            let format = unsafe { record(data,
-                u64::from(h.formats) + u64::from(layer) * size_of::<Format>() as u64,
-            ) }?;
-            Ok((format, [CachePart::default(); 3]))
-        }).collect::<Result<_>>()?;
-        Ok(Experts { data, header: h, layers })
+            let at = h.formats as usize + layer as usize * size_of::<Format>();
+            let format = unsafe { data[at..at + size_of::<Format>()].as_ptr().cast::<Format>().read_unaligned() };
+            (format, [CachePart::default(); 3])
+        }).collect();
+        let initial = data[h.initial as usize..][..h.layers as usize * h.experts as usize * size_of::<Initial>()]
+            .as_chunks::<{ size_of::<Initial>() }>().0;
+        let keys = data[h.keys as usize..][..h.layers as usize * 48].as_chunks::<48>().0;
+        Ok(Experts { initial, keys, header: h, layers })
     }
     /// Cold native Images declare no cache placement or completed fill.
     pub fn disk_initialization(&self) -> bool {
         (0..self.layers()).all(|layer| {
-            (0..self.experts()).all(|expert| self.initial(layer, expert).unwrap().flags == 0)
+            (0..self.experts()).all(|expert| self.initial(layer, expert).flags == 0)
         })
     }
     /// Actual captured slots or unfilled disk candidates, never fill proof.
-    pub fn cache_slots(&self, out: &mut [u32]) -> Result<u32> {
+    pub fn cache_slots(&self, out: &mut [u32]) -> u32 {
         out.fill(u32::MAX);
         let mut named = 0;
         for layer in 0..self.layers() {
             for expert in 0..self.experts() {
-                let initial = self.initial(layer, expert)?;
+                let initial = self.initial(layer, expert);
                 let slot = if initial.flags == 0 {
                     initial.preferred.checked_sub(1)
                 } else {
@@ -104,7 +107,7 @@ impl<'a> Experts<'a> {
                 }
             }
         }
-        Ok(named)
+        named
     }
     pub fn layers(&self) -> u32 {
         self.header.layers
@@ -123,14 +126,14 @@ impl<'a> Experts<'a> {
         let ranked = out.get_mut(..keys).ok_or(Error::Capacity)?;
         ranked.fill(u32::MAX);
         for key in 0..keys as u32 {
-            let rank = self.initial(key / self.experts(), key % self.experts())?.preferred;
+            let rank = self.initial(key / self.experts(), key % self.experts()).preferred;
             if let Some(slot) = rank.checked_sub(1).and_then(|r| ranked.get_mut(r as usize)) {
                 *slot = key;
             }
         }
         let ranked = ranked.iter().take_while(|&&entry| entry != u32::MAX).count();
         for &key in resident.iter().filter(|&&key| (key as usize) < keys) {
-            let rank = self.initial(key / self.experts(), key % self.experts())?.preferred;
+            let rank = self.initial(key / self.experts(), key % self.experts()).preferred;
             if let Some(slot) = rank.checked_sub(1).and_then(|r| out.get_mut(r as usize)) {
                 if *slot == key { *slot = u32::MAX; }
             }
@@ -152,20 +155,13 @@ impl<'a> Experts<'a> {
     pub fn format(&self, layer: u32) -> Result<Format> {
         self.layers.get(layer as usize).map(|layer| layer.0).ok_or(Error::Invalid)
     }
-    pub fn initial(&self, layer: u32, expert: u32) -> Result<Initial> {
-        unsafe { record(
-            self.data,
-            u64::from(self.header.initial)
-                + (u64::from(layer) * u64::from(self.experts()) + u64::from(expert))
-                    * size_of::<Initial>() as u64,
-        ) }.map_err(Into::into)
+    pub fn initial(&self, layer: u32, expert: u32) -> Initial {
+        let bytes = &self.initial[layer as usize * self.experts() as usize + expert as usize];
+        unsafe { bytes.as_ptr().cast::<Initial>().read_unaligned() }
     }
     pub(super) fn bind_sources(&mut self, sources: &modelos_core::image::Sources<'_>) -> Result<()> {
         for (layer, (f, parts)) in self.layers.iter_mut().enumerate() {
-            let keys: [[u8; 16]; 3] = unsafe { record(
-                self.data, u64::from(self.header.keys) + layer as u64 * 48,
-            ) }?;
-            for (i, key) in keys.iter().enumerate() {
+            for (i, key) in self.keys[layer].as_chunks::<16>().0.iter().enumerate() {
                 let object = sources.find(key).map_err(|_| Error::Invalid)?.ok_or(Error::Invalid)?;
                 let (bytes, destination) = if i < 2 { (f.up, i as u64 * f.up) }
                     else { (f.bytes - f.down, f.down) };

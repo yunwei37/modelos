@@ -819,11 +819,9 @@ impl<'a> Instance<'a> {
     pub(crate) unsafe fn stage_state_access(
         &mut self,
         event: crate::gpu::access::Event,
-        binding: &crate::gpu::fault::Binding,
-        configuration: crate::gpu::access::Configuration,
+        (address, end): (u64, u64),
     ) {
-        let granule = configuration.mimc_granule_bytes();
-        let address = event.address & !(granule - 1);
+        let granule = end - address;
         let Some(native) = self.engine.native.as_mut() else {
             return;
         };
@@ -833,7 +831,7 @@ impl<'a> Instance<'a> {
         let mut usage = self.engine.seen.state_pending.or(self.engine.seen.state);
         if crate::platform::objects::with_memory(|memory| {
             crate::memory::access::observe_state(
-                memory, &mut usage, &view, event, binding, granule,
+                memory, &mut usage, &view, event, (address, end),
             )
         })
         .is_ok_and(|observation| observation.is_some())

@@ -250,9 +250,9 @@ impl Owner {
             let mut faults = [None; crate::gpu::device::events::PER_PASS];
             let mut drained = 0;
             let serviced = space.service_events(
-                |event, binding, configuration| {
+                |event, binding, range| {
                     if let Some(images) = retained.as_mut() {
-                        images.observe_access(event, &binding, configuration);
+                        images.observe_access(event, &binding, range);
                     }
                 },
                 |fault, binding| {

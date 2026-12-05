@@ -915,7 +915,7 @@ impl Retained {
         &mut self,
         event: crate::gpu::access::Event,
         binding: &crate::gpu::fault::Binding,
-        configuration: crate::gpu::access::Configuration,
+        range: (u64, u64),
     ) {
         for owner in self.slots.iter_mut().filter(|o| o.suspended.is_none()) {
             let Some(resources) = owner.resources.as_mut() else {
@@ -924,7 +924,7 @@ impl Retained {
             if !resources.access_channel(binding) {
                 continue;
             }
-            let usage = resources.observe_access(event, binding, configuration);
+            let usage = resources.observe_access(event, range);
             if let Ok(instance) = crate::engine::owner::registry::get(owner.instance) {
                 if let Ok(Some(usage)) = usage {
                     // Accumulate beside accepted work; observe publishes between Steps.
@@ -934,7 +934,7 @@ impl Retained {
                         seen.kv_accesses = seen.kv_accesses.saturating_add(u64::from(event.count));
                     }
                 }
-                instance.stage_state_access(event, binding, configuration);
+                instance.stage_state_access(event, range);
             }
         }
     }

@@ -185,7 +185,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
                 batch[config.decode_rows as usize..].iter().map(|w| w.count).max().unwrap()
             } else { 1 };
             config.tokens = slot.storage().readback.address();
-            if config.phase == 1 || batch.len() == 1 {
+            if last.windows(2).all(|rows| rows[1] == rows[0] + 1) {
                 config.selected = config.hidden + u64::from(last[0]) * u64::from(config.hidden_size) * 2;
             }
             let sampled = batch.iter().any(|w| w.position + w.count >= self.inputs.prompt(*w).len() as u32);

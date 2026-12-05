@@ -422,8 +422,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         unsafe { self.filler.fills.source.hold_keep_share(table.keep(), |key| {
             let experts = self.model.experts();
             let per = experts.experts();
-            experts.initial(key as u32 / per, key as u32 % per).ok()
-                .and_then(|initial| initial.preferred.checked_sub(1)).unwrap_or(u32::MAX)
+            experts.initial(key as u32 / per, key as u32 % per).preferred.checked_sub(1).unwrap_or(u32::MAX)
         }) };
     }
     fn join_policy(&self) -> Option<modelos_core::model::join::Bank<'_>> {

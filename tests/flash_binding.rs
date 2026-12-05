@@ -291,7 +291,7 @@ fn actual() {
             };
             let mut usage = None;
             let first = unsafe {
-                observe_state(&owner.memory, &mut usage, &view, event, &rooted, 65536)
+                observe_state(&owner.memory, &mut usage, &view, event, modelos_core::gpu::access::sampled(event, &rooted, 65536).unwrap())
             }
             .unwrap()
             .unwrap();
@@ -313,7 +313,7 @@ fn actual() {
                 view.range.mapping().object_offset() + (view.range.address() - view.range.mapping().virtual_address())
             );
             let second = unsafe {
-                observe_state(&owner.memory, &mut usage, &view, event, &rooted, 65536)
+                observe_state(&owner.memory, &mut usage, &view, event, modelos_core::gpu::access::sampled(event, &rooted, 65536).unwrap())
             }
             .unwrap()
             .unwrap();
@@ -335,18 +335,7 @@ fn actual() {
                     ..event
                 },
             ] {
-                assert!(unsafe {
-                    observe_state(
-                        &owner.memory,
-                        &mut usage,
-                        &view,
-                        rejected,
-                        &rooted,
-                        65536,
-                    )
-                }
-                .unwrap()
-                .is_none());
+                assert!(modelos_core::gpu::access::sampled(rejected, &rooted, 65536).is_none());
             }
             // A complete Mapping granule that crosses this specific layer
             // cannot be charged to that layer, despite sharing its Tensor.
@@ -355,14 +344,14 @@ fn actual() {
                 ..event
             };
             assert!(unsafe {
-                observe_state(&owner.memory, &mut usage, &view, outside, &rooted, 65536)
+                observe_state(&owner.memory, &mut usage, &view, outside, modelos_core::gpu::access::sampled(outside, &rooted, 65536).unwrap())
             }
             .unwrap()
             .is_none());
             assert_eq!(usage, Some(second));
             let foreign = ObjectMemory::<16, 16>::new(18);
             assert!(unsafe {
-                observe_state(&foreign, &mut usage, &view, event, &rooted, 65536)
+                observe_state(&foreign, &mut usage, &view, event, modelos_core::gpu::access::sampled(event, &rooted, 65536).unwrap())
             }
             .is_err());
             assert_eq!(usage, Some(second));

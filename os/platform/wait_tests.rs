@@ -131,13 +131,9 @@ fn absent_waitpkg_has_one_bounded_fallback() {
     }
 }
 #[test]
-fn invalid_or_zero_budget_never_enters_a_wait() {
+fn zero_budget_never_enters_a_wait() {
     unsafe {
         arch::reset(0, 0);
-        assert_eq!(mos_role_wait_word(core::ptr::null(), 0, 4096), -22);
-        let aligned = [0u32; 2];
-        let unaligned = aligned.as_ptr().cast::<u8>().add(1).cast();
-        assert_eq!(mos_role_wait_word(unaligned, 0, 4096), -22);
         assert_eq!(mos_role_wait_word(&42, 9, 0), 0);
         assert_eq!(arch::snapshot().monitors, 0);
         assert_eq!(arch::snapshot().sleeps, 0);

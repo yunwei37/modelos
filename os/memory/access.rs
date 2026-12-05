@@ -56,16 +56,15 @@ pub struct Usage {
 /// Consume one sample against an actual retained KV Mapping and canonical
 /// Object pin. There is no source acquisition, placement or policy choice.
 /// # Safety
-/// Same channel/PDB and active clear/drain as access::attribute, which the owner invalidates on a mapping change;
+/// The interval is already filtered by access::sampled. Same channel/PDB and active clear/drain as access::attribute, which the owner invalidates on a mapping change;
 /// all mapping owners stay retained through the enclosing owner callback.
 pub unsafe fn observe<'a, const O: usize, const R: usize>(
     memory: &mut crate::memory::ObjectMemory<O, R>,
     mappings: impl IntoIterator<Item = &'a crate::gpu::page_tables::Mapping>,
     event: crate::gpu::access::Event,
-    binding: &crate::gpu::fault::Binding,
-    granule: u64,
+    range: (u64, u64),
 ) -> Result<Option<Usage>> {
-    let Some(mapping) = crate::gpu::access::attribute(event, binding, granule, mappings)?
+    let Some(mapping) = crate::gpu::access::attribute(range, mappings)?
     else {
         return Ok(None);
     };
@@ -136,12 +135,9 @@ pub unsafe fn observe_state<const O: usize, const R: usize>(
     usage: &mut Option<StateRow>,
     view: &StateView<'_>,
     event: crate::gpu::access::Event,
-    binding: &crate::gpu::fault::Binding,
-    granule: u64,
+    (start, end): (u64, u64),
 ) -> Result<Option<StateRow>> {
-    let Some((start, end)) = crate::gpu::access::sampled(event, binding, granule) else {
-        return Ok(None);
-    };
+    let granule = end - start;
     let (first, bytes) = (view.range.address(), view.range.bytes());
     if start < first || start - first >= bytes || granule > bytes - (start - first) {
         return Ok(None);
@@ -254,7 +250,7 @@ mod tests {
             .eq([4, 5, 6]));
     }
 
-    use crate::gpu::{access::Event, fault::Binding, page_tables::{Hardware, Mapping, PageTables, Quiescent}};
+    use crate::gpu::{access::{Event, sampled}, fault::Binding, page_tables::{Hardware, Mapping, PageTables, Quiescent}};
     use crate::memory::{Location, ObjectMemory, Range, Tier};
     use std::collections::BTreeMap;
 
@@ -332,12 +328,12 @@ mod tests {
     fn kv_observations_sum_notifications_accesses_and_subregions() {
         let (mut memory, mapping) = mapped(Kind::KvBlock);
         let id = mapping.object();
-        let first = unsafe { observe(&mut memory, [&mapping], event(VA + 5, 3, 0b01), &binding(), PAGE) }
+        let first = unsafe { observe(&mut memory, [&mapping], event(VA + 5, 3, 0b01), (VA, VA + PAGE)) }
             .unwrap()
             .unwrap();
         assert_eq!(first.object, id);
         assert_eq!(first.counts, Counts { notifications: 1, accesses: 3, subregions: 1 });
-        let second = unsafe { observe(&mut memory, [&mapping], event(VA + PAGE, 4, 0b10), &binding(), PAGE) }
+        let second = unsafe { observe(&mut memory, [&mapping], event(VA + PAGE, 4, 0b10), (VA + PAGE, VA + 2 * PAGE)) }
             .unwrap()
             .unwrap();
         assert_eq!(second.version, first.version);
@@ -350,12 +346,12 @@ mod tests {
         let physical = Event { physical: true, ..event(VA, 1, 1) };
         let other_instance = Event { instance: 0x78, ..event(VA, 1, 1) };
         let other_aperture = Event { instance_aperture: 0, ..event(VA, 1, 1) };
-        for sample in [physical, other_instance, other_aperture, event(VA - PAGE, 1, 1)] {
-            assert_eq!(unsafe { observe(&mut memory, [&mapping], sample, &binding(), PAGE) }, Ok(None));
+        for sample in [physical, other_instance, other_aperture] {
+            assert_eq!(sampled(sample, &binding(), PAGE), None);
         }
         let unbound = Binding { roots: 0, ..binding() };
-        assert_eq!(unsafe { observe(&mut memory, [&mapping], event(VA, 1, 1), &unbound, PAGE) }, Ok(None));
-        let first = unsafe { observe(&mut memory, [&mapping], event(VA, 1, 1), &binding(), PAGE) }
+        assert_eq!(sampled(event(VA, 1, 1), &unbound, PAGE), None);
+        let first = unsafe { observe(&mut memory, [&mapping], event(VA, 1, 1), (VA, VA + PAGE)) }
             .unwrap()
             .unwrap();
         assert_eq!(first.counts.notifications, 1);
@@ -364,7 +360,8 @@ mod tests {
     #[test]
     fn an_object_that_is_not_kv_is_not_counted() {
         let (mut memory, mapping) = mapped(Kind::Tensor);
-        assert_eq!(unsafe { observe(&mut memory, [&mapping], event(VA, 1, 1), &binding(), PAGE) }, Ok(None));
+        assert_eq!(unsafe { observe(&mut memory, [&mapping], event(VA - PAGE, 1, 1), (VA - PAGE, VA)) }, Ok(None));
+        assert_eq!(unsafe { observe(&mut memory, [&mapping], event(VA, 1, 1), (VA, VA + PAGE)) }, Ok(None));
     }
 
     #[test]
@@ -376,7 +373,7 @@ mod tests {
         let view = StateView { range, bank: 1, role: 2, layer: 3, counter: Some(&counter) };
         let mut usage = None;
         let mut sample = |address, count, subregions| unsafe {
-            observe_state(&memory, &mut usage, &view, event(address, count, subregions), &binding(), PAGE)
+            observe_state(&memory, &mut usage, &view, event(address, count, subregions), sampled(event(address, count, subregions), &binding(), PAGE).unwrap())
         };
         assert_eq!(sample(VA, 1, 1), Ok(None)); // before the view
         assert_eq!(sample(VA + 3 * PAGE, 1, 1), Ok(None)); // after the view
@@ -402,7 +399,7 @@ mod tests {
         };
         let mut usage = None;
         for count in [1, 2] {
-            unsafe { observe_state(&memory, &mut usage, &view, event(VA, count, 0), &binding(), PAGE) }
+            unsafe { observe_state(&memory, &mut usage, &view, event(VA, count, 0), (VA, VA + PAGE)) }
                 .unwrap();
         }
         assert_eq!(usage.unwrap().counts, Counts { notifications: 2, accesses: 3, subregions: 0 });
@@ -420,7 +417,7 @@ mod tests {
             counter: None,
         };
         let mut usage = None;
-        let got = unsafe { observe_state(&memory, &mut usage, &view, event(VA, 1, 1), &binding(), 2 * PAGE) };
+        let got = unsafe { observe_state(&memory, &mut usage, &view, event(VA, 1, 1), (VA, VA + 2 * PAGE)) };
         assert_eq!(got, Ok(None));
         assert!(usage.is_none());
     }
