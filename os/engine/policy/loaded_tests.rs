@@ -7,12 +7,9 @@
 extern crate std;
 use super::*;
 
-/// A policy object built in the test: `os/policy-sample`, compiled here with
-/// the pinned toolchain and the shape a policy is built in (`-nostartfiles`,
-/// `panic = "abort"`, `#![no_std]`).
-///
-/// Built once per test binary, into `OUT_DIR`, so every test that loads a
-/// policy loads the same object and no `.so` is checked in.
+/// Build the sample once into `OUT_DIR`, with the same self-contained core
+/// and memory builtins as the default policy; no `.so` is checked in.
+/// The loaded object is `no_std`, `panic = "abort"` and linked `-nostartfiles`.
 pub(crate) fn sample() -> &'static [u8] {
     static BYTES: std::sync::OnceLock<std::vec::Vec<u8>> = std::sync::OnceLock::new();
     BYTES.get_or_init(|| {
@@ -20,14 +17,17 @@ pub(crate) fn sample() -> &'static [u8] {
         let target = concat!(env!("OUT_DIR"), "/policy-sample");
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let output = std::process::Command::new(cargo)
-            .args(["build", "--offline", "--release", "--manifest-path"])
+            .args(["build", "--offline", "--release", "--target=x86_64-unknown-linux-gnu", "--manifest-path"])
             .arg(manifest)
+            .args(["-Zbuild-std=core,compiler_builtins", "-Zbuild-std-features=compiler-builtins-mem"])
             .args(["--target-dir"])
             .arg(target)
             // The link flag is the build shape; a `RUSTFLAGS` inherited from
             // a kernel build (a different code model, no redzone) would make
             // this object a different one, so it is set here and not passed.
             .env_remove("CARGO_ENCODED_RUSTFLAGS")
+            .env("RUSTC_BOOTSTRAP", "1")
+            .env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "256")
             .env("RUSTFLAGS", "-C link-arg=-nostartfiles")
             .output()
             .expect("cargo builds the sample policy");
@@ -38,7 +38,7 @@ pub(crate) fn sample() -> &'static [u8] {
         );
         let bytes = std::fs::read(concat!(
             env!("OUT_DIR"),
-            "/policy-sample/release/libmodelos_policy_sample.so"
+            "/policy-sample/x86_64-unknown-linux-gnu/release/libmodelos_policy_sample.so"
         ))
         .expect("the sample's shared object is where cargo put it");
         assert!(!bytes.is_empty());

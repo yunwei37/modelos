@@ -14,7 +14,7 @@ const _: &str = env!("CARGO_MANIFEST_DIR");
 
 /// The ABI's version. A loader refuses a policy built for a different one:
 /// the tables' layout is the contract.
-pub const VERSION: u32 = 19;
+pub const VERSION: u32 = 20;
 
 /// OK, and the tables it was handed are the ones the mechanism reads now.
 pub const OK: i32 = 0;
@@ -386,7 +386,7 @@ pub struct Join {
     pub pcie_supported: u32,
     /// Per layer: the strategy its dispatch follows (a `Strategy` value).
     pub strategy: [u32; JOIN_LAYERS],
-    /// Layer-major available sources, one `Target` value per (layer, key).
+    /// Compact layer-major sources: `layers * entries` Target values, stride `entries`.
     pub targets: [u32; JOIN_LAYERS * JOIN_ENTRIES],
     /// PCIe fraction (out of 256) of routed misses and staging quota.
     pub pcie: u32,

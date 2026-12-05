@@ -285,7 +285,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             TokenBudget { round: StepRound::Prefill, useful_tokens: 157, passes: &limits, batch_slots: 1 }).unwrap();
         let bank = composition.join_bank();
         let publish = |strategy| unsafe { bank.publish(&std::vec![strategy; bank.layers() as usize],
-            &std::vec![strategy; (bank.layers() * bank.entries()) as usize], bank.entries() as usize, 256, 32) }.unwrap();
+            &std::vec![strategy; (bank.layers() * bank.entries()) as usize], 256, 32) }.unwrap();
         publish(1);
         let mut step = Step::open(u64::MAX - 1, &prefill);
         let mut lease = native.preparation.slots.reserve().unwrap();

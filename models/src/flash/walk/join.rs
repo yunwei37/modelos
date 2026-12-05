@@ -135,7 +135,7 @@ mod tests {
                 core::slice::from_raw_parts(split.as_ptr().cast(), 8),
             ) };
             unsafe {
-                bank.publish(&[(if scan { Strategy::Scan } else { Strategy::Probe }) as u32; 2], &[2,1,0,2, 2,1,0,2], 4, 256, 4).unwrap();
+                bank.publish(&[(if scan { Strategy::Scan } else { Strategy::Probe }) as u32; 2], &[2,1,0,2, 2,1,0,2], 256, 4).unwrap();
             };
             let result = unsafe {
                 resident_rows(

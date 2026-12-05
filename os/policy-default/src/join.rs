@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! The loaded policy writes the complete dictionary once before a Step.
-use modelos_policy_abi::{Join, Placement, JOIN_BITS, JOIN_ENTRIES};
+use modelos_policy_abi::{Join, Placement, JOIN_BITS};
 
 pub fn publish(table: &mut Join, resident: &[u8; JOIN_BITS], at_hand: &[u8; JOIN_BITS], placement: Placement, image: u32) {
     table.pcie = if table.pcie_supported == 0 { 0 } else {
@@ -8,7 +8,7 @@ pub fn publish(table: &mut Join, resident: &[u8; JOIN_BITS], at_hand: &[u8; JOIN
             .map_or(image, u32::from).min(256)
     };
     for layer in 0..table.layers {
-        let out = &mut table.targets[layer as usize * JOIN_ENTRIES..][..table.entries as usize];
+        let out = &mut table.targets[layer as usize * table.entries as usize..][..table.entries as usize];
         let mut misses = 0;
         for (key, target) in out.iter_mut().enumerate() {
             *target = if Join::fact(resident, layer, key as u32) {
@@ -46,7 +46,7 @@ mod tests {
         assert_eq!(t.publish, 1);
         assert_eq!(t.strategy[..2], [1, 1]);
         assert_eq!(t.targets[..4], [0, 2, 0, 2]);
-        assert_eq!(t.targets[JOIN_ENTRIES..JOIN_ENTRIES + 4], [2; 4]);
+        assert_eq!(t.targets[4..8], [2; 4]);
     }
     #[test]
     fn a_layer_whose_dictionary_is_all_resident_is_the_devices() {

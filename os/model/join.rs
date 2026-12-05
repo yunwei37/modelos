@@ -95,22 +95,19 @@ impl<'a> Bank<'a> {
     /// Exclusive owner between Steps; every accepted reader has drained.
     /// The arrays are incoming policy output. Refuse the whole publication
     /// before changing any retained cell.
-    pub unsafe fn publish(&self, strategies: &[u32], targets: &[u32], stride: usize, pcie: u32, room: u32) -> Result<()> {
+    pub unsafe fn publish(&self, strategies: &[u32], targets: &[u32], pcie: u32, room: u32) -> Result<()> {
         let layers = self.layers as usize;
         let entries = self.entries as usize;
-        if pcie > 256 || strategies.len() != layers || stride < entries
-            || targets.len() < (layers - 1) * stride + entries
+        if pcie > 256 || strategies.len() != layers || targets.len() != layers * entries
             || strategies.iter().any(|&s| Strategy::try_from(s).is_err())
-            || (0..layers).any(|layer| targets[layer * stride..layer * stride + entries]
-                .iter().any(|&t| Target::try_from(t).is_err()))
+            || targets.iter().any(|&t| Target::try_from(t).is_err())
         {
             return Err(Error::Invalid);
         }
-        for layer in 0..layers {
-            let out = core::slice::from_raw_parts_mut(
-                self.targets.as_ptr().add(layer * entries).cast_mut().cast::<u32>(), entries);
-            out.copy_from_slice(&targets[layer * stride..layer * stride + entries]);
-            self.strategies[layer].get().write_volatile(strategies[layer]);
+        core::slice::from_raw_parts_mut(self.targets.as_ptr().cast_mut().cast::<u32>(), targets.len())
+            .copy_from_slice(targets);
+        for (cell, &strategy) in self.strategies.iter().zip(strategies) {
+            cell.get().write_volatile(strategy);
         }
         self.strategies[layers].get().write_volatile(pcie);
         self.strategies[layers + 1].get().write_volatile(room);
@@ -149,7 +146,7 @@ mod tests {
         let input = [Strategy::Probe as u32, Strategy::Resident as u32, Strategy::Scan as u32];
         let mut split = [Target::Cpu as u32; 12];
         for layer in 0..3 { split[layer * 4 + layer] = Target::Resident as u32; }
-        unsafe { bank.publish(&input, &split, 4, 128, 2) }.unwrap();
+        unsafe { bank.publish(&input, &split, 128, 2) }.unwrap();
         for layer in 0..3 {
             let table = unsafe { bank.layer(layer) };
             assert_eq!((table.strategy as u32, table.pcie, table.room), (input[layer as usize], 128, 2));
@@ -159,9 +156,9 @@ mod tests {
         }
         let mut invalid = split;
         invalid[5] = 99;
-        assert_eq!(unsafe { bank.publish(&input, &invalid, 4, 128, 2) }, Err(Error::Invalid));
-        assert_eq!(unsafe { bank.publish(&[1, 99, 2], &split, 4, 128, 2) }, Err(Error::Invalid));
-        assert_eq!(unsafe { bank.publish(&input, &split, 4, 257, 1) }, Err(Error::Invalid));
+        assert_eq!(unsafe { bank.publish(&input, &invalid, 128, 2) }, Err(Error::Invalid));
+        assert_eq!(unsafe { bank.publish(&[1, 99, 2], &split, 128, 2) }, Err(Error::Invalid));
+        assert_eq!(unsafe { bank.publish(&input, &split, 257, 1) }, Err(Error::Invalid));
         for layer in 0..3 {
             let table = unsafe { bank.layer(layer) };
             assert_eq!((table.strategy as u32, table.pcie, table.room), (input[layer as usize], 128, 2));

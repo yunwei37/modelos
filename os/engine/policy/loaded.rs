@@ -311,7 +311,7 @@ impl Policy {
                 return Err(crate::Error::Invalid);
             }
             // External policy output is checked once at publication.
-            unsafe { bank.publish(&self.join.strategy[..layers], &self.join.targets, abi::JOIN_ENTRIES, self.join.pcie, self.join.room) }?;
+            unsafe { bank.publish(&self.join.strategy[..layers], &self.join.targets[..layers * entries], self.join.pcie, self.join.room) }?;
         }
         Ok(())
     }

@@ -122,7 +122,7 @@ mod tests {
             targets[if loaded { 2 } else { 1 }] = Target::Probe as u32;
             targets[7] = Target::Probe as u32;
             let selected = targets;
-            unsafe { bank.publish(&[Strategy::Probe as u32], &selected, 8, 256, 4) }.unwrap();
+            unsafe { bank.publish(&[Strategy::Probe as u32], &selected, 256, 4) }.unwrap();
             let join = unsafe { bank.layer(0) };
             let pending_state = [AtomicU32::new(1)];
             let pending = [Cell::new(
