@@ -43,7 +43,7 @@ pub struct Reader<Q> {
 }
 
 impl<Q: BlockQueue> Reader<Q> {
-    pub(crate) fn facts<T>(&self, read: impl FnOnce(&mut Q) -> Result<T>) -> Result<T> {
+    pub(crate) fn facts<T>(&self, read: impl FnOnce(&mut Q) -> T) -> T {
         read(&mut self.shared.borrow_mut().queue)
     }
     pub fn new(queue: Q) -> Self {

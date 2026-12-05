@@ -88,6 +88,8 @@ Join and Expert grouping keep their existing vocabulary and host callbacks.
 helper in `tests/support/flash_image.py` declares the same graphs in memory,
 leaving their opaque banks and original files untouched.
 
+Original matrix template address patches use Recipe operand slots, so the
+common Program manifest relocates them to each current binding through wake.
 The hybrid graph holds every stage variant in one record. `arch::segment` names
 the segments and `arch::mask(prompt, mtp, sample)` selects the ones a round
 visits; the template key carries that mask. Buffer order is the fixed

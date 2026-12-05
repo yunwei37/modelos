@@ -462,7 +462,7 @@ backings and hands their aliases to the activation context. Preparation writes
 the completed plan and binding metadata to the lease's extra CPU alias; seal and
 retirement borrow its groups through the same Step lease. Publication uses the accepted keep locally
 without rewriting the planned row count. QSA Commit prepares layer geometry,
-gamma and rotary mappings once before its bank-row loop. State initialization
+gamma and rotary values once before its bank-row loop. State initialization
 also counts access regions in its single visit. Worker ports
 borrow one retained flag array, with captured ports kept in declaration order.
 Descriptor uploads
@@ -471,6 +471,9 @@ remain in the model argument/workspace frame. Retirement drops the runtime
 and preparation views before C7 releases their backing Objects.
 
 Flash and Qwen use the same `TemplateKey` cache in the shared preparation frame.
+C7 retains native command sources through wake; fresh bindings and writable slots
+supply current metadata/KV addresses. QSA cos/sin fields use the existing argument
+ports alongside bank and row values.
 Preparation selects the Native or Vendor image and creates missing Vendor entries;
 the Vendor still selects and patches its executable graph. Original kernel widths,
 MTP parts and captured graphs distinguish recordings.

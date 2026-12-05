@@ -15,6 +15,6 @@ pub fn launch(kind: u32, raw: &[u8], addresses: &[u64]) -> Result<Launch> {
     words[6] = words.len() as u32;
     words.push(0);
     let bytes: Vec<_> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
-    let args: Vec<_> = original.patches.iter().map(|(operand, addend)| (addresses[*operand] + addend) as i64).collect();
-    Recipe::parse(&bytes)?.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(0, &args, &[])
+    let args: Vec<_> = original.patches.iter().map(|(operand, addend)| addresses[*operand] + addend).collect();
+    Recipe::parse(&bytes)?.launch_frame::<{modelos_core::gpu::program::MAX_PARAMETERS}>(0, &[], &args)
 }

@@ -224,7 +224,8 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         assert_eq!((delta.source, delta.destination, delta.bytes), (index_source + u64::from(next[0].position) * 4, pages.destination + u64::from(next[0].position) * 4, 4));
         let bytes = unsafe { core::slice::from_raw_parts((base + (areas.descriptor_source.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8,
             areas.descriptor_source.unwrap().bytes() as usize) };
-        let key = flight.round.template_key(&[model.schema().recipe.physical_rows(b"sample", target_rows).unwrap(); ROWS], 1, copy_count);
+        let mut key = flight.round.template_key(&[model.schema().recipe.physical_rows(b"sample", target_rows).unwrap(); ROWS], 1, copy_count);
+        key.dimensions[ROWS + 2] |= u64::from(geometry.kv_tokens()) << 32;
         let installed = (unsafe { preparation.template.cached(&key, None, None, &[]) }).unwrap().0.unwrap();
         std::println!("hybrid target_rows={target_rows} previous={previous} recording={:?}", installed.recording);
         let bytes = &bytes[..installed.descriptors.len()];
@@ -497,7 +498,6 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     gpu.native.as_mut().unwrap().release(batch[0]).unwrap();
 }
 #[test]
-#[ignore = "sole 27B Image; compares fresh recording and retained replay, GPU/MMU emulated"]
 fn verification_row_distributions_and_wake_mappings_share_the_recording() {
     let mut differences = Vec::new();
     for (phase, prompt, a, b) in [(Phase::Decode, 2, [1, 1], [1, 1]), (Phase::Decode, 2, [2, 3], [3, 2]),

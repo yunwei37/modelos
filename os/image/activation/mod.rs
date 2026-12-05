@@ -123,7 +123,7 @@ impl Activation {
             // and directory read on its lane 0, and the body that takes it reads
             // through the same lanes a weight disk has.
             let reader = (*owner.state).reader.as_ref().ok_or(Error::State)?;
-            (*owner.state).disk = Some(SourceDisk::over(reader, extents, port.extent)?);
+            (*owner.state).disk = Some(SourceDisk::over(reader, extents, port.extent));
             (*owner.state).segment = Some(source);
             owner.start_read(FileRange {
                 offset: part_base + bytes.checked_sub(512).ok_or(Error::Invalid)?,
@@ -223,7 +223,7 @@ impl Activation {
             let extents = core::slice::from_raw_parts(owner.extent, 1);
             state.disk = Some(SourceDisk::over(
                 state.reader.as_ref().unwrap(), extents, *owner.extent,
-            )?);
+            ));
             state.directory = parent.directory;
             // The directory is immutable Image data; the model frame holds
             // private mutable cache and binding state and is built below by

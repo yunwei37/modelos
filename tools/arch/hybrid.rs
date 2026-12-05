@@ -43,13 +43,13 @@ pub fn original(kind: u32, raw: &[u8]) -> modelos_core::gpu::Result<Original> {
             [(0,16),(1,24),(2,32),(3,40),(0,128)].map(|(a,b)| (a,b,0)).to_vec(), None),
         _ => unreachable!(),
     };
-    let mut p = Prog::new(patches.len() as u32, 0, 0);
+    let mut p = Prog::new(0, 0, 0);
     let grid = [0,4,8].map(|i| p.k(word(raw, geometry + i).into()));
     let block = [12,16,20].map(|i| p.k(word(raw, geometry + i).into()));
     let shared = p.k(word(raw, if kind == 1 {84} else if kind == 2 {68} else {28}).into());
     let mut f = frame((raw.len() - parameters) as u32, p, grid, block, shared);
     f.seed = raw[parameters..].to_vec();
-    f.fields = patches.iter().enumerate().map(|(i, (_, offset, _))| (*offset, 8, false, R::A(i as u32))).collect();
+    f.slots = patches.iter().enumerate().map(|(i, (_, offset, _))| (i as u32, *offset)).collect();
     if kind == 2 { f.workspace = Some(f.prog.k(wide(raw, 76) as i64)); }
     Ok(Original { frame: f, shape, patches: patches.into_iter().map(|(operand, _, addend)| (operand, addend)).collect(), reset })
 }
@@ -138,7 +138,7 @@ impl<'a, 'b> Builder<'a, 'b> {
         }
         let args: Vec<_> = t.patches.iter().map(|(operand, addend)| s.prog.addk(addresses[*operand], *addend as i64)).collect();
         let entry = s.prog.k(t.entry.into());
-        self.call(s, when, entry, &args, &[], None, t.program, if t.kind == 3 {Op::Fp8Nvjet} else {op});
+        self.call(s, when, entry, &[], &args, None, t.program, if t.kind == 3 {Op::Fp8Nvjet} else {op});
     }
     fn norm(&self, s: &mut Stage, rows: u32, kind: norm::Kind, addresses: [R; 3]) {
         let op = match kind { norm::Kind::Rms => Op::RmsNorm, norm::Kind::Residual => Op::ResidualNorm };

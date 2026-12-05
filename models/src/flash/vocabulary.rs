@@ -267,7 +267,9 @@ impl<'plan, 'a> BankGroups<'plan, 'a> {
             .map(move |first| BankGroup { first, rows: if first == group.first { group.rows } else { 0 }, ..*group }))
             .take(if self.commit_stride.is_some() { self.rows as usize } else { 1 })
     }
-    pub(super) fn row_value(self, row: u32, value: usize) -> u64 {
+    pub(super) fn row_value(self, row: u32, value: usize, model: &Model<'_>) -> u64 {
+        if value == 5 { return model.rotary().unwrap().cos; }
+        if value == 6 { return model.rotary().unwrap().sin; }
         let index = self.groups.partition_point(|g| g.first <= row) - 1;
         let group = &self.groups[index];
         let active = u64::from(if row == group.first { group.rows } else { 0 });
@@ -365,12 +367,12 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let schema = self.model.slot_schema(bank.selected());
                 for &offset in offsets.iter().filter(|_| schema.ranges() != 0) {
                     let (_, base, _) = schema.range(i);
-                    sequence.argument(offset, (1 + first * (schema.ranges() + 5) + i) as u16, base, 1);
+                    sequence.argument(offset, (1 + first * (schema.ranges() + 7) + i) as u16, base, 1);
                 }
             }
             for p in patches {
-                sequence.argument(p.offset, (1 + p.row * (ranges + 5) + ranges + p.value as u32) as u16,
-                    self.banks.row_value(p.row, p.value as usize) * p.scale, p.scale);
+                sequence.argument(p.offset, (1 + p.row * (ranges + 7) + ranges + p.value as u32) as u16,
+                    self.banks.row_value(p.row, p.value as usize, self.model) * p.scale, p.scale);
             }
             Ok(())
         };
@@ -411,7 +413,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let weight = w.draft_tensor(super::mtp::tensor::QUERY_NORM).map_err(|_| gpu::Error::Invalid)?;
                 let norm = self.model.native_qsa_norm(weight.data, g.heads, 2 * g.head_dim,
                     [query_gate.address(), query.address(), positions.address()], self.operands)?;
-                sink(Command::Kernel { role: (norm_role, None, &[], &[]), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
+                sink(Command::Kernel { role: (norm_role, None, &[], &native_qsa::ROTARY), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
                 if let Some(role) = fwht_role {
                     let a = self.model.recipe.launch_frame::<256>(self.model.recipe.entry(b"qsa_fwht")?,
                         &[i64::from(g.heads)], &[query.address(), query.address()])?;
@@ -808,9 +810,6 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let t = w.tensor(layer, 25).map_err(|_| Error::Invalid)?;
                 let gamma = modelos_core::image::retained_range(self.operands, t.data, width * 4)?;
                 let rot = self.model.rotary().map_err(|_| Error::Invalid)?;
-                let table_bytes = u64::from(rot.max_pos) * u64::from(g.rope_dims / 2) * 4;
-                let cos = modelos_core::image::retained_range(self.operands, rot.cos, table_bytes)?;
-                let sin = modelos_core::image::retained_range(self.operands, rot.sin, table_bytes)?;
                 let mut args = IndexAppendLayers {
                     position_stride: 1,
                     epsilon: g.eps.to_bits(),
@@ -823,7 +822,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         extrapolation: rot.ext_factor,
                         magnitude: rot.attn_factor,
                     },
-                    table: RopeTable { cos: cos.address(), sin: sin.address(), max_pos: rot.max_pos },
+                    table: RopeTable { cos: rot.cos, sin: rot.sin, max_pos: rot.max_pos },
                     ..Default::default()
                 };
                 args.layers.gamma[0] = gamma.address();
@@ -847,6 +846,8 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     let parameters = args.parameters();
                     use super::program::{RowPatch, RowValue};
                     let patches = [
+                        RowPatch { offset: core::mem::offset_of!(IndexAppendLayers, table), ..native_qsa::ROTARY[0] },
+                        RowPatch { offset: core::mem::offset_of!(IndexAppendLayers, table) + 8, ..native_qsa::ROTARY[1] },
                         RowPatch { offset: 28, row: group.first, value: RowValue::ActiveRows, scale: 1 },
                         RowPatch { offset: 168, row: group.first, value: RowValue::Active, scale: snapshot.address() },
                     ];

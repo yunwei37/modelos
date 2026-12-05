@@ -230,13 +230,13 @@ impl PrepareBackings {
                 extra: alias(declared.extra, &mut *self.ram.get())?,
             });
         }
-        // Wake replaces metadata/KV mappings used by fixed Program operands.
-        if let Some(sources) = &self.sources { sources.retire()?; }
-        self.sources = Some(Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), free: UnsafeCell::new(TemplateStorage {
-            descriptors: alias(requirements.template_descriptors, &mut *self.ram.get())?,
-            push_words: alias(requirements.template_push, &mut *self.ram.get())?,
-            relocations: alias(requirements.template_relocations, &mut *self.ram.get())?,
-        }), ram: self.ram.clone() }));
+        if self.sources.is_none() {
+            self.sources = Some(Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), free: UnsafeCell::new(TemplateStorage {
+                descriptors: alias(requirements.template_descriptors, &mut *self.ram.get())?,
+                push_words: alias(requirements.template_push, &mut *self.ram.get())?,
+                relocations: alias(requirements.template_relocations, &mut *self.ram.get())?,
+            }), ram: self.ram.clone() }));
+        }
         Ok(PreparationHandoff {
             template: self.sources.as_ref().unwrap().clone(),
             slots,
@@ -281,7 +281,7 @@ impl PrepareBackings {
         if !self.map.unmap(batch, space)? {
             return Ok(false);
         }
-        if let Some(sources) = &self.sources { (&mut *sources.cache.get()).clear(); }
+        if let Some(sources) = &self.sources { sources.retire().map_err(|_| Error::Engine)?; }
         retire_regions(&mut *self.ram.get(), 0).map_err(|_| Error::Engine)?;
         self.sources = None;
         Ok(true)
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!(moved.allocations.as_ptr(), slots);
         let handoff = unsafe { moved.handoff() }.unwrap();
         assert!(handoff.slots.iter().all(Option::is_none));
-        assert!(!Rc::ptr_eq(&handoff.template, &unsafe { moved.handoff() }.unwrap().template));
+        assert!(Rc::ptr_eq(&handoff.template, &unsafe { moved.handoff() }.unwrap().template));
     }
 
     #[test]
@@ -434,8 +434,8 @@ mod tests {
         drop((first, second, third, handoff));
         let fresh = unsafe { owner.handoff() }.unwrap();
         assert!(unsafe { &*fresh.template.cache.get() }.is_empty());
-        assert_eq!(unsafe { &*fresh.template.free.get() }.descriptors.as_ptr(), base.cast_const());
-        assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.get(id).is_err())) });
+        assert_ne!(unsafe { &*fresh.template.free.get() }.descriptors.as_ptr(), base.cast_const());
+        assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.get(id).is_ok())) });
         unsafe { retire_regions(&mut *owner.ram.get(), 0) }.unwrap();
         assert!(unsafe { objects::with_memory(|m| objects.iter().all(|&id| m.get(id).is_err())) });
     }

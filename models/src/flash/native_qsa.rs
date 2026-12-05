@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Native QSA source and bank bindings over Image-declared launch frames.
 //! The common Recipe supplies parameters and fixed launch geometry.
-use crate::flash::program::Command;
+use crate::flash::program::{Command, RowPatch, RowValue};
 use modelos_core::gpu::program::Launch;
 use modelos_core::gpu::{Error, Result};
 
@@ -11,6 +11,10 @@ pub const TOPK_KEY: u32 = 254;
 pub const MERGE_KEY: u32 = 252;
 pub const GATE_KEY: u32 = 255;
 pub const SNAPSHOT_KEY: u32 = 256;
+pub(in crate::flash) const ROTARY: [RowPatch; 2] = [
+    RowPatch { offset: 88, row: 0, value: RowValue::Cos, scale: 1 },
+    RowPatch { offset: 96, row: 0, value: RowValue::Sin, scale: 1 },
+];
 pub const NORM_ROPE_KEY: u32 = 243;
 pub const INDEX_APPEND_KEY: u32 = 245;
 pub const KV_APPEND_KEY: u32 = 247;
@@ -59,11 +63,6 @@ impl super::Model<'_> {
         let key_gamma = gamma(25)?;
         let query_gamma = gamma(26)?;
         let rot = self.rotary().map_err(|_| Error::Invalid)?;
-        // This slice is the text verifier. mRoPE's separate position table is
-        // not interchangeable with the cos/sin lookup tables.
-        let table_bytes = u64::from(rot.max_pos) * u64::from(g.rope_dims / 2) * 4;
-        let cos = modelos_core::image::retained_range(operands, rot.cos, table_bytes)?;
-        let sin = modelos_core::image::retained_range(operands, rot.sin, table_bytes)?;
         // In-place state and query are listed once as writes. Every operand
         // must still belong to a retained Mapping and exclude recorder storage.
 
@@ -92,14 +91,14 @@ impl super::Model<'_> {
                 &[group.rows, r.max_cells, rot.theta_scale, rot.freq_scale, rot.corr_low, rot.corr_high,
                     rot.ext_factor, rot.attn_factor, rot.max_pos].map(i64::from),
                 &[group.slice(p.key, width * 4).address(), group.slice(p.steps, 16).address(), key_gamma.address(),
-                    tail.address(), dead.address(), pooled.address(), block_positions.address(), cos.address(), sin.address()])?;
-            sink(Command::Kernel { role: (roles[1], None, &[(group.bank, group.first, 0, &[48, 56, 64, 72])], &[]), parameters: append.bytes(), grid: append.grid, block: append.block, shared: append.shared })?;
+                    tail.address(), dead.address(), pooled.address(), block_positions.address(), rot.cos, rot.sin])?;
+            sink(Command::Kernel { role: (roles[1], None, &[(group.bank, group.first, 0, &[48, 56, 64, 72])], &[RowPatch { offset: 120, ..ROTARY[0] }, RowPatch { offset: 128, ..ROTARY[1] }]), parameters: append.bytes(), grid: append.grid, block: append.block, shared: append.shared })?;
         }
         let norm = self.recipe.launch_frame::<256>(self.recipe.entry(b"qsa_norm")?,
             &[p.rows * g.idx_heads, g.idx_dim, g.idx_dim, rot.theta_scale, rot.freq_scale, rot.corr_low,
                 rot.corr_high, rot.ext_factor, rot.attn_factor, rot.max_pos].map(i64::from),
-            &[p.query.address(), query_gamma.address(), p.query.address(), p.positions.address(), cos.address(), sin.address()])?;
-        sink(Command::Kernel { role: (roles[2], None, &[], &[]), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
+            &[p.query.address(), query_gamma.address(), p.query.address(), p.positions.address(), rot.cos, rot.sin])?;
+        sink(Command::Kernel { role: (roles[2], None, &[], &ROTARY), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
         Ok(())
     }
 
@@ -214,7 +213,7 @@ impl super::Model<'_> {
         let bytes = u64::from(pool.physical_slots) * u64::from(pool.page_size) * u64::from(width);
         let norm = self.native_qsa_norm(gamma, p.rows * g.kv_heads, g.head_dim,
             [p.key.address(), p.key.address(), p.positions.address()], operands)?;
-        sink(Command::Kernel { role: (roles[0], None, &[], &[]), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
+        sink(Command::Kernel { role: (roles[0], None, &[], &ROTARY), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
         if let Some(role) = rotate {
             for r in [p.key, p.value] {
                 let fwht = self.recipe.launch_frame::<256>(self.recipe.entry(b"qsa_fwht")?,
@@ -270,7 +269,7 @@ impl super::Model<'_> {
 
         let norm = self.native_qsa_norm(gamma, vectors, 2 * g.head_dim,
             [qg.address(), query.address(), positions.address()], operands)?;
-        sink(Command::Kernel { role: (roles[0], None, &[], &[]), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
+        sink(Command::Kernel { role: (roles[0], None, &[], &ROTARY), parameters: norm.bytes(), grid: norm.grid, block: norm.block, shared: norm.shared })?;
         let fwht = self.recipe.launch_frame::<256>(self.recipe.entry(b"qsa_fwht")?,
             &[i64::from(vectors)], &[query.address(), query.address()])?;
         sink(Command::Kernel { role: (roles[1], None, &[], &[]), parameters: fwht.bytes(), grid: fwht.grid, block: fwht.block, shared: fwht.shared })

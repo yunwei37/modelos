@@ -17,7 +17,7 @@ pub(super) type Command<'a> = Step<'a, (
 )>;
 /// Values read from the owner's current contiguous row groups at binding.
 #[derive(Clone, Copy)]
-pub(super) enum RowValue { First, Local, ActiveRows, PairRows, Active }
+pub(super) enum RowValue { First, Local, ActiveRows, PairRows, Active, Cos, Sin }
 #[derive(Clone, Copy)]
 pub(super) struct RowPatch {
     pub offset: usize,

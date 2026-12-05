@@ -263,12 +263,13 @@ impl<'a> FlashSlot<'a> {
         })?;
         let count = round.groups.len();
         let banks = BankGroups::new(round.groups, round.inputs.rows());
-        let schema = self.model.slot_schema(0);
+        let model = self.model;
+        let schema = model.slot_schema(0);
         let ranges = schema.ranges() as usize;
         let arguments = |port: usize| {
-            let (row, field) = ((port / (ranges + 5)) as u32, port % (ranges + 5));
+            let (row, field) = ((port / (ranges + 7)) as u32, port % (ranges + 7));
             if field < ranges { schema.select(round.groups[round.groups.partition_point(|g| g.first <= row) - 1].bank.selected()).range(field as u32).1 }
-            else { banks.row_value(row, field - ranges) }
+            else { banks.row_value(row, field - ranges, model) }
         };
         if let Some(window) = round.window {
             let known = round.native_tail.as_ref().map(|tail| tail.known);
@@ -283,7 +284,6 @@ impl<'a> FlashSlot<'a> {
         let frame = self.native_execution;
         let preparation = frame.preparation;
         let (mut commands, relocations) = unsafe { slot.recording_storage(self.windows, self.local) };
-        let model = self.model;
         let layers = model.experts().layers() as usize;
         let roles = model.live().roles;
         let operands = round.operands;

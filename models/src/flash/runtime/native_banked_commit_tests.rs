@@ -134,9 +134,9 @@ pub(super) fn exercise(
             spans.push((w.data, u64::from(w.ne0) * u64::from(w.ne1.max(1)) * if w.kind == 0 { 4 } else { 2 }));
         }
     }
-    let rotary = model.rotary().unwrap();
+    let mut rotary = model.rotary().unwrap();
     let table = u64::from(rotary.max_pos) * u64::from(g.rope_dims / 2) * 4;
-    spans.extend([(rotary.cos, table), (rotary.sin, table)]);
+    spans.extend([(rotary.cos, table), (rotary.sin, table), (0xd800000000, 2 * table)]);
     let mut spans: Vec<_> = spans
         .into_iter()
         .map(|(a, n)| (a & !4095, (a + n).next_multiple_of(4096)))
@@ -210,9 +210,9 @@ pub(super) fn exercise(
         let schema = model.slot_schema(0);
         let ranges = schema.ranges() as usize;
         let arguments = |groups: v::BankGroups<'_, '_>, port: usize| {
-            let (row, field) = ((port / (ranges + 5)) as u32, port % (ranges + 5));
+            let (row, field) = ((port / (ranges + 7)) as u32, port % (ranges + 7));
             if field < ranges { schema.select(groups.groups()[groups.groups().partition_point(|g| g.first <= row) - 1].bank.selected()).range(field as u32).1 }
-            else { groups.row_value(row, field - ranges) }
+            else { groups.row_value(row, field - ranges, model) }
         };
         let observe = |groups, op, layer, ranges: &[MappedRange<'_>], key| {
             v::tests::observe(&v::Vocabulary { model, registry, operands: &maps, banks: groups,
@@ -351,6 +351,10 @@ pub(super) fn exercise(
             );
             assert_eq!(p.output, group.bank.range(canonical, history).unwrap().address());
         }
+        let original_state = model.native_state.get();
+        let mut wake_state = *model.native_state().unwrap();
+        (rotary.cos, rotary.sin) = (0xd800000000, 0xd800000000 + table);
+        wake_state.rotary = Some(rotary);
         for part in 0..4 {
             let mut window = native.window;
             window.inputs = unsafe { native.window.inputs.stage(&[17, 19, 23], layout.window.capacity, [30, 31, 7].iter().copied()) };
@@ -389,7 +393,8 @@ pub(super) fn exercise(
                 groups.groups().to_vec(),
                 vec![BankGroup::new(&banks[0], 0, 1), BankGroup::new(&banks[1], 1, 1)],
             ];
-            for variant in &variants {
+            for (variant, wake) in variants.iter().zip([true, false, true, false]) {
+                model.native_state.set(if wake { core::ptr::from_ref(&wake_state).cast() } else { original_state });
                 let rows = variant.iter().map(|g| g.rows).sum::<u32>();
                 let banks = BankGroups::new(variant, rows);
                 let mut next = native.window;
@@ -431,6 +436,7 @@ pub(super) fn exercise(
                     assert_eq!(&replay.push_words[..current.push_words.len()], expected.1);
                 }
             }
+            model.native_state.set(original_state);
             if part == 1 {
                 // The original head's final mapped readback and the real Commit
                 // suffix share one recording with GPU acceptance.

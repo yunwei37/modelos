@@ -3,8 +3,10 @@
 `Reader` lends read-only ports over one already admitted BlockQueue. The
 posting port keeps ownership until all accepted commands drain; another port
 receives Busy and cannot poll those completions. An uncertain queue error
-keeps its owners and refuses new readers. ExtentQueue and DiskDevice keep
-their original namespace and Move logic. Ports never reopen a ModelDisk,
+keeps its owners and refuses new readers. Source extent records are bounded
+against the selected device once at external admission; queue lanes borrow the
+same immutable table. The System disk reuses its GPT-admitted partition.
+ExtentQueue and DiskDevice keep their original namespace and Move logic. Ports never reopen a ModelDisk,
 duplicate its rings, or inherit write/flush authority. Host fixtures check
 the actual copied bytes, completion ownership and uncertain-error retention;
 physical runtime copies still need their first guest qualification.

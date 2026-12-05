@@ -43,8 +43,8 @@ fn activation_returns_its_copy_loan_and_compute_context_only_after_the_final_fen
         let reader = crate::disk::Reader::new(NoReads);
         let extent = crate::disk::SourceExtent { logical: 0, physical: 0, bytes: 4096 };
         let extents = Box::leak(Box::new([extent]));
-        let mut body = Body::empty(SourceDisk::over(&reader, extents, extent).unwrap(), pin, 7, 1, 0);
-        body.weight_disk = Some(SourceDisk::over(&reader, extents, extent).unwrap());
+        let mut body = Body::empty(SourceDisk::over(&reader, extents, extent), pin, 7, 1, 0);
+        body.weight_disk = Some(SourceDisk::over(&reader, extents, extent));
         body.attach_gpu(mover, pool).ok().unwrap();
         assert_eq!(body.copy.is_some(), independent);
         for last in [false, true] {
@@ -187,7 +187,7 @@ fn owned_pieces_and_alias_arenas_drain_only_their_exact_step_and_preserve_payloa
             objects::with_memory(|m| m.pin(disk._pin.as_ref().unwrap().object())).unwrap()));
         let mut body = Body::empty(disk, &*lease, 29, 1, 0);
         if weight {
-            let mut disk = SourceDisk::over(&Reader::new(wire()), extents, extent).unwrap();
+            let mut disk = SourceDisk::over(&Reader::new(wire()), extents, extent);
             disk._pin = Some(objects::with_memory(|m| m.pin((*lease).object())).unwrap());
             body.weight_disk = Some(disk);
         }

@@ -225,8 +225,8 @@ impl TmaCase {
         }).unwrap();
         let matrix = recipe::hybrid(directory, &source);
         let recipe = Recipe::parse(&matrix)?;
-        let args: Vec<_> = original.patches.iter().map(|&(i, addend)| (v[i].address() + addend) as i64).collect();
-        recipe.launch_frame(recipe.entry(format!("template/{index}").as_bytes())?, &args, &[])
+        let args: Vec<_> = original.patches.iter().map(|&(i, addend)| v[i].address() + addend).collect();
+        recipe.launch_frame(recipe.entry(format!("template/{index}").as_bytes())?, &[], &args)
     }
 }
 fn tma_cases() -> Vec<TmaCase> {

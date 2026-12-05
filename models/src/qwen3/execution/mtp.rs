@@ -516,6 +516,7 @@ impl<'a> Binding<'a> {
             }
             let mut key = round.template_key(&core::array::from_fn(|i| drafts[i][0].as_ref().map_or(0, |d| d.0.scratch.layout.rows())), target.inputs.summary.blocks, count);
             key.dimensions[ROWS + 1] = prompt_shape.map_or(0, |(chunks, conv)| u64::from(chunks) | (u64::from(conv) << 32));
+            key.dimensions[ROWS + 2] |= u64::from(rounds.layout.kv_tokens()) << 32;
             let port_operands = core::slice::from_raw_parts(copy_cpu, count);
             let (cached, mut vendor_image) = preparation.template.cached(&key,
                 #[cfg(target_os = "linux")] self.vendor.as_mut().map(|v| v as &mut dyn modelos_core::gpu::program::Stream),

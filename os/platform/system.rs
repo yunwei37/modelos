@@ -235,19 +235,12 @@ pub struct Parts<'a, S: BlockQueue> {
 }
 impl<S: BlockQueue> System<S> {
     /// Transfer the SAME live transport into the existing disk Step adapter.
-    /// Metadata error preserves it in this System; repeated takes are refused.
+    /// GPT admission already bounded its immutable partition; repeated takes are refused.
     pub fn take_parts(&mut self, max_bytes: u32) -> Result<Parts<'_, S>> {
         let scope = self.scope.as_ref().ok_or(crate::Error::State)?;
         let source = self.source.take().ok_or(crate::Error::State)?;
-        let capacity = self.capacity;
         let extents = unsafe { core::slice::from_raw_parts(self.extent, 1) };
-        let queue = match ExtentQueue::try_new(source.queue, extents, capacity) {
-            Ok(q) => q,
-            Err((_, source)) => {
-                self.source = Some(DiskDevice::new(source, max_bytes));
-                return Err(crate::Error::Invalid);
-            }
-        };
+        let queue = ExtentQueue::new(source.queue, extents);
         let disk = DiskDevice::new(queue, max_bytes);
         Ok(Parts {
             scope,
