@@ -67,13 +67,13 @@ impl<'a> NativeBinding<'a> {
             tensor.bytes,
         ))
     }
-    /// The part whose header extent holds the whole tensor.
+    /// The part whose header extent holds the tensor's starting offset.
     fn part(&self, tensor: Tensor<'a>) -> Result<&'a MappedPart<'a>> {
-        let end = tensor.offset + tensor.bytes;
         self.parts()
             .iter()
             .find(|part| {
-                part.source.offset <= tensor.offset && end <= part.source.offset + part.source.bytes
+                part.source.offset <= tensor.offset
+                    && tensor.offset < part.source.offset + part.source.bytes
             })
             .ok_or(Error::Invalid)
     }

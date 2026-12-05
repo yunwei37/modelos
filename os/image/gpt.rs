@@ -20,7 +20,6 @@ pub struct Header {
     first: u64,
     last: u64,
     array: u64,
-    count: u32,
     stride: u32,
     crc: u32,
     bytes: usize,
@@ -91,7 +90,6 @@ impl Header {
             first,
             last,
             array,
-            count,
             stride,
             crc: u32at(block, 88),
             bytes: bytes as usize,
@@ -108,30 +106,28 @@ impl Header {
             bytes: (self.bytes as u64).div_ceil(self.lba) * self.lba,
         }
     }
-    fn entry<'a>(&self, entries: &'a [u8], i: usize) -> Option<&'a [u8]> {
-        let start = i * self.stride as usize;
-        let entry = &entries[start..start + self.stride as usize];
-        (!entry[..16].iter().all(|b| *b == 0)).then_some(entry)
-    }
-    fn range(&self, e: &[u8]) -> Result<(u64, u64)> {
-        let (a, b) = (u64at(e, 32), u64at(e, 40));
-        if a < self.first || a > b || b > self.last || e[16..32].iter().all(|b| *b == 0) {
-            return Err(INVALID);
-        }
-        Ok((a, b))
-    }
     /// Check the complete original array and every live partition range, then
-    /// select the unique Image type without comparing different records.
+    /// select the unique Image type, refusing overlaps and repeated unique ids.
     pub fn image(self, entries: &[u8]) -> Result<Partition> {
         if entries.len() != self.bytes || crc(entries) != self.crc {
             return Err(INVALID);
         }
         let mut selected = None;
-        for i in 0..self.count as usize {
-            let Some(e) = self.entry(entries, i) else {
+        let stride = self.stride as usize;
+        for (i, e) in entries.chunks_exact(stride).enumerate() {
+            if e[..16].iter().all(|b| *b == 0) {
                 continue;
-            };
-            let (a, b) = self.range(e)?;
+            }
+            let (a, b) = (u64at(e, 32), u64at(e, 40));
+            if a < self.first || a > b || b > self.last || e[16..32].iter().all(|b| *b == 0) {
+                return Err(INVALID);
+            }
+            if entries[..i * stride].chunks_exact(stride).any(|old| {
+                old[..16].iter().any(|b| *b != 0)
+                    && (a <= u64at(old, 40) && u64at(old, 32) <= b || old[16..32] == e[16..32])
+            }) {
+                return Err(INVALID);
+            }
             if e[..16] == IMAGE {
                 if selected.is_some() {
                     return Err(INVALID);
@@ -263,7 +259,7 @@ mod tests {
         // No Image partition: the namespace is not a ModelOS disk.
         let (h, a) = header([plain(1, 8, 9), none(), none(), none()]);
         assert!(matches!(h.image(&a), Err(Error::NoDevice)));
-        // Two Image partitions and a range off the usable area are rejected.
+        // Two Image partitions, overlapping ranges and a range off the usable area.
         let (h, a) = header([
             entry(IMAGE, 1, 8, 9),
             entry(IMAGE, 2, 10, 11),
@@ -272,7 +268,7 @@ mod tests {
         ]);
         assert!(h.image(&a).is_err());
         let (h, a) = header([entry(IMAGE, 1, 8, 12), plain(2, 12, 14), none(), none()]);
-        assert!(h.image(&a).is_ok());
+        assert!(h.image(&a).is_err());
         let (h, a) = header([entry(IMAGE, 1, 8, 51), none(), none(), none()]);
         assert!(h.image(&a).is_err());
         // A flipped entry byte fails the array checksum; a short read fails too.
@@ -282,14 +278,14 @@ mod tests {
         assert!(h.image(&a).is_err());
     }
     #[test]
-    fn live_entries_keep_range_checks_without_comparing_unique_ids() {
+    fn a_live_entry_with_a_bad_range_or_a_repeated_unique_id_is_rejected() {
         let header = |entries| {
             let (block, array) = disk(entries);
             (Header::parse(&block, CAPACITY, LBA as u32).unwrap(), array)
         };
         // The same unique id on two disjoint partitions.
         let (h, a) = header([entry(IMAGE, 1, 8, 9), plain(1, 10, 11), none(), none()]);
-        assert!(h.image(&a).is_ok());
+        assert!(h.image(&a).is_err());
         // Starts before the first usable block, ends before it starts, and a zero unique id.
         let (h, a) = header([plain(1, 7, 9), none(), none(), none()]);
         assert!(h.image(&a).is_err());
