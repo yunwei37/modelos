@@ -48,8 +48,8 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
     let (p, d, s) = input();
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let geometry = state::Layout::for_tokens(&schema, 32).unwrap();
-    let grown = state::Layout::for_tokens(&schema, 64).unwrap();
+    let geometry = state::Layout::for_tokens(&schema, 32);
+    let grown = state::Layout::for_tokens(&schema, 64);
     let mut owner = support::Owner::new();
     let pool_backing = memory::KvBacking::reserve(
         &mut owner.memory,
@@ -304,8 +304,8 @@ fn mtp_checkpoint_case(split_kv: bool, full: bool) {
         let new_tokens = if full { 262144 } else { 64 };
         let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
         let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-        let geometry = state::Layout::for_tokens(&schema, old_tokens).unwrap();
-        let grown = state::Layout::for_tokens(&schema, new_tokens).unwrap();
+        let geometry = state::Layout::for_tokens(&schema, old_tokens);
+        let grown = state::Layout::for_tokens(&schema, new_tokens);
         assert!(geometry.has_mtp());
         let mut owner = support::Owner::new();
         // Emulated address capacity only, not a new guest/production RAM budget.
@@ -519,7 +519,7 @@ fn finished_request_checkpoint_projects_the_committed_version() {
     let (p, d, s) = input();
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let geometry = state::Layout::for_tokens(&schema, 16).unwrap();
+    let geometry = state::Layout::for_tokens(&schema, 16);
     let mut owner = support::Owner::new();
     let pool_backing = memory::KvBacking::reserve(
         &mut owner.memory,

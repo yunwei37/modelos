@@ -45,7 +45,7 @@ fn sixteen_actual_reservations_stage_cold_then_mixed_known_input_waves() {
     let bytes = u64::from_le_bytes(p[16..24].try_into().unwrap());
     let h = InputHeader::parse(&p, bytes).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let state = state::Layout::for_tokens(&schema, 256).unwrap();
+    let state = state::Layout::for_tokens(&schema, 256);
     let layout = Layout::for_model(&schema, 256).unwrap();
     let mut owner = support::Owner::new();
     let pool_backing =
@@ -188,7 +188,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
     let bytes = u64::from_le_bytes(p[16..24].try_into().unwrap());
     let h = InputHeader::parse(&p, bytes).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let geometry = state::Layout::for_tokens(&schema, 4).unwrap();
+    let geometry = state::Layout::for_tokens(&schema, 4);
     let layout = Layout::for_model(&schema, 4).unwrap();
     let mut owner = support::Owner::new();
     let pool_backing =
@@ -375,7 +375,7 @@ fn parallel_prompt_metadata_uses_exact_reservations_ragged_chunks_and_physical_p
     let h = InputHeader::parse(&p, bytes).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
     for full in [false, true] {
-        let geometry = state::Layout::for_tokens(&schema, 4096).unwrap();
+        let geometry = state::Layout::for_tokens(&schema, 4096);
         let layout = Layout::for_model(&schema, 4096).unwrap();
         let mut owner = support::Owner::new();
         let pool_backing = KvBacking::reserve(
@@ -568,7 +568,7 @@ fn one_prompt_token_keeps_extend_tables_while_a_real_decode_uses_decode_tables()
         (0, false, None, None), (124, false, None, None), (125, true, None, None),
         (125, true, Some(48), None), (125, true, None, Some(16)), (125, true, Some(48), Some(16)),
     ] {
-        let geometry = state::Layout::for_tokens(&schema, 4096).unwrap();
+        let geometry = state::Layout::for_tokens(&schema, 4096);
         let layout = Layout::for_model(&schema, 4096).unwrap();
         let mut owner = support::Owner::new();
         let pool_backing = KvBacking::reserve(
@@ -669,7 +669,7 @@ fn verification_packs_candidate_rows_and_keeps_state_columns_with_the_lease() {
     let (p, d, s) = input();
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let geometry = state::Layout::for_tokens(&schema, 256).unwrap();
+    let geometry = state::Layout::for_tokens(&schema, 256);
     let layout = Layout::for_model(&schema, 256).unwrap();
     assert!(geometry.mtp_columns() >= 3);
     let mut owner = support::Owner::new();
@@ -846,7 +846,7 @@ fn shifted_draft_ids_keep_target_positions_and_the_same_parent_writer() {
     let (p, d, s) = input();
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let geometry = state::Layout::for_tokens(&schema, 256).unwrap();
+    let geometry = state::Layout::for_tokens(&schema, 256);
     let layout = Layout::for_model(&schema, 256).unwrap();
     let mut owner = support::Owner::new();
     let pool_backing =
@@ -950,7 +950,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
     let f = schema.facts();
     assert_eq!((f.sequence, f.kv_slots, f.rows), (262144, 262145, 8192));
-    let geometry = state::Layout::for_tokens(&schema, f.kv_slots - 1).unwrap();
+    let geometry = state::Layout::for_tokens(&schema, f.kv_slots - 1);
     assert!(geometry.has_mtp());
     assert_eq!(geometry.kv_row_bytes(), 1024);
     assert_eq!(geometry.kv_plane_bytes(), 262145 * 1024);

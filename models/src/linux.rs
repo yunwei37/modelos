@@ -286,7 +286,7 @@ pub unsafe fn run(
     let module_layout = modelos_core::image::modules::upload::Layout::for_image(&mut modules, payload)?;
     let entries = load_modules(driver, &modules, payload)?;
     let registry = modelos_core::image::modules::Registry { entries: &entries };
-    let geometry = hybrid::state::Layout::for_tokens(model.schema(), capacity)?;
+    let geometry = hybrid::state::Layout::for_tokens(model.schema(), capacity);
     let kv_bytes = geometry.bytes().next_multiple_of(4096);
     let kv_address = (driver.allocate)(kv_bytes);
     if kv_address == 0 {
@@ -340,11 +340,11 @@ pub unsafe fn run(
             compute_units: driver.compute_units,
             max_threads_per_sm: driver.max_threads_per_sm,
         },
-    )?;
+    );
     let input_map = mapping(driver, &mut memory, InputsLayout::new(facts.sequence, 1, 4)?.bytes as u64)?;
     core::ptr::write_bytes(input_map.virtual_address() as *mut u8, 0, input_map.bytes() as usize);
     let input_cpu = core::slice::from_raw_parts_mut(input_map.virtual_address() as *mut u64, input_map.bytes() as usize / 8);
-    let inputs = Inputs::after_mapping(range(&input_map), input_cpu, InputsLayout::new(facts.sequence, 1, 4)?, &mut pool, &mut memory)?;
+    let inputs = Inputs::after_mapping(range(&input_map), input_cpu, InputsLayout::new(facts.sequence, 1, 4)?, &mut pool, &mut memory);
     let row_map = mapping(driver, &mut memory, metadata_layout.bytes())?;
     core::ptr::write_bytes(row_map.virtual_address() as *mut u8, 0, metadata_layout.bytes() as usize);
     let rows = core::slice::from_raw_parts_mut(row_map.virtual_address() as *mut UnsafeCell<u8>, metadata_layout.bytes() as usize);

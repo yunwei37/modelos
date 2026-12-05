@@ -31,7 +31,7 @@ impl<'a> Model<'a, Schema<'a>> {
     pub(crate) fn state_layout(&self, tokens: u32) -> Result<port::StateLayout> {
         let f = self.schema().facts();
         let tokens = tokens.min(f.kv_slots.saturating_sub(1));
-        let s = state::Layout::for_tokens(self.schema(), tokens)?;
+        let s = state::Layout::for_tokens(self.schema(), tokens);
         let metadata_bytes = metadata::Layout::for_model(self.schema(), tokens)?
             .bytes();
         Ok(port::StateLayout {
@@ -61,7 +61,7 @@ impl<'a> Model<'a, Schema<'a>> {
         bank: usize,
     ) -> Result<port::PreparationLayout> {
         let batch = self.schema().facts().batch;
-        let geometry = state::Layout::for_tokens(self.schema(), state.kv_tokens)?;
+        let geometry = state::Layout::for_tokens(self.schema(), state.kv_tokens);
         let ports = crate::qwen3::execution::mtp::Flight::copy_ports(&geometry, batch as usize);
         let extra = crate::qwen3::execution::mtp::Flight::layout().bytes
             + ports * (size_of::<modelos_core::gpu::program::CopyOperands>() + size_of::<modelos_core::gpu::program::CopySlot>())
@@ -86,8 +86,7 @@ impl<'a> Model<'a, Schema<'a>> {
         frame: &'a mut [u8],
         stride: u64,
     ) -> Result<(Arguments<'a>, u32)> {
-        let row = state::Layout::for_tokens(self.schema(), 1)?
-            .kv_row_bytes();
+        let row = state::Layout::for_tokens(self.schema(), 1).kv_row_bytes();
         let tokens = (stride / row - 1) as u32;
         let (_, runtime) = frame_layout(self)?;
         let count = self.schema().facts().layers as usize;

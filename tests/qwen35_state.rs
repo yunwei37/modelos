@@ -28,9 +28,9 @@ fn published_hybrid_geometry_covers_recorded_agent_growth() {
     let header =
         InputHeader::parse(&page, u64::from_le_bytes(page[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&data, header.bind(&directory).unwrap()).unwrap();
-    let initial = Layout::for_tokens(&schema, 8192).unwrap();
+    let initial = Layout::for_tokens(&schema, 8192);
     // R12's original recorded prompt plus output reservation, before admission.
-    let grown = Layout::for_tokens(&schema, 34793).unwrap();
+    let grown = Layout::for_tokens(&schema, 34793);
     let metadata = modelos_models::qwen3_5::metadata::Layout::for_model(&schema, 34793).unwrap();
     assert!(grown.has_mtp());
     assert_eq!(grown.kv_tokens(), 34793);
@@ -48,7 +48,7 @@ fn sixteen_contexts_and_fixed_gdn_prefix_use_all_original_layer_kinds() {
     let bytes = u64::from_le_bytes(p[16..24].try_into().unwrap());
     let h = InputHeader::parse(&p, bytes).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let full = Layout::for_tokens(&schema, schema.facts().kv_slots - 1).unwrap();
+    let full = Layout::for_tokens(&schema, schema.facts().kv_slots - 1);
     assert_eq!(full.layer_counts(), [48, 16]);
     assert_eq!(full.state_slots(), 19);
     assert_eq!(full.kv_tokens(), 16 * 8192);
@@ -56,8 +56,8 @@ fn sixteen_contexts_and_fixed_gdn_prefix_use_all_original_layer_kinds() {
     assert_eq!(full.kv_row_bytes(), 1024);
     assert_eq!(full.kv_plane_bytes(), 131073 * 1024);
     assert_eq!(full.bytes(), 7219937280);
-    let small = Layout::for_tokens(&schema, 16).unwrap();
-    let grown = Layout::for_tokens(&schema, 32).unwrap();
+    let small = Layout::for_tokens(&schema, 16);
+    let grown = Layout::for_tokens(&schema, 32);
     let mut owner = support::Owner::new();
     let map = owner.map(0x400000000, grown.bytes());
     let range = MappedRange::new(&map, 0, grown.bytes());
@@ -72,7 +72,6 @@ fn sixteen_contexts_and_fixed_gdn_prefix_use_all_original_layer_kinds() {
     let (key, value) = grown.kv(0, range);
     assert_eq!(key.address(), small.kv(0, range).0.address());
     assert_eq!(value.address() - key.address(), grown.kv_plane_bytes());
-    assert!(Layout::for_tokens(&schema, schema.facts().kv_slots).is_err());
 }
 
 #[test]
@@ -83,7 +82,7 @@ fn gdn_initialization_coalesces_only_fresh_rows_and_doubles_known_zero_prefixes(
     let bytes = u64::from_le_bytes(p[16..24].try_into().unwrap());
     let h = InputHeader::parse(&p, bytes).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let layout = Layout::for_tokens(&schema, 64).unwrap();
+    let layout = Layout::for_tokens(&schema, 64);
     let mut owner = support::Owner::new();
     let state = owner.map(0x400000000, layout.bytes());
     let zero = owner.map(0x800000000, 4096);
@@ -189,8 +188,8 @@ fn mtp_state_charges_candidate_banks_and_initializes_only_positive_canonical_row
     let (p, d, s) = input();
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&s, h.bind(&d).unwrap()).unwrap();
-    let small = Layout::for_tokens(&schema, 64).unwrap();
-    let grown = Layout::for_tokens(&schema, 128).unwrap();
+    let small = Layout::for_tokens(&schema, 64);
+    let grown = Layout::for_tokens(&schema, 128);
     assert!(small.has_mtp());
     assert_eq!((small.state_slots(), small.mtp_columns()), (19, 3));
     let mut indices = std::collections::BTreeSet::new();
@@ -310,7 +309,7 @@ fn accepted_mtp_columns_promote_recurrence_convolution_and_true_hidden_together(
     let h = InputHeader::parse(&p, u64::from_le_bytes(p[16..24].try_into().unwrap())).unwrap();
     let model = Model::bind_hybrid(NativeBinding::new(h.bind(&d).unwrap(), &[]), &s).unwrap();
     let schema = model.schema();
-    let layout = Layout::for_tokens(schema, 16).unwrap();
+    let layout = Layout::for_tokens(schema, 16);
     let mut owner = support::Owner::new();
     let map = owner.map(0x400000000, layout.bytes());
     let state = MappedRange::new(&map, 0, layout.bytes());
@@ -364,7 +363,7 @@ fn a_hybrid_kv_in_extents_apart_initializes_and_binds_over_every_extent() {
     let header =
         InputHeader::parse(&page, u64::from_le_bytes(page[16..24].try_into().unwrap())).unwrap();
     let schema = Schema::parse(&data, header.bind(&directory).unwrap()).unwrap();
-    let state = Layout::for_tokens(&schema, 16).unwrap();
+    let state = Layout::for_tokens(&schema, 16);
     let layout = hybrid::Layout::for_model(&schema, 16).unwrap();
     let mut owner = support::Owner::new();
     // VRAM free only as three holes of a third of the state each, apart:

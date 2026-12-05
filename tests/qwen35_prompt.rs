@@ -164,7 +164,7 @@ fn exercise(record: bool, whole: bool) {
         },
     ];
     let model = Model::bind_hybrid(NativeBinding::new(directory, &parts), directory.tensor_inline_named(b"modelos.qwen3_5").unwrap().unwrap()).unwrap();
-    let state_layout = state::Layout::for_tokens(model.schema(), 4096).unwrap();
+    let state_layout = state::Layout::for_tokens(model.schema(), 4096);
     let state = owner.map(0x2000000000, state_layout.bytes());
     let metadata = owner.map(0x3000000000, 262144);
     let at = |offset, bytes| MappedRange::new(&metadata, offset, bytes);

@@ -60,7 +60,7 @@ fn composition_factory_binds_the_actual_hybrid_image_contract() {
     .unwrap();
     let tokens = f.sequence.min(f.rows);
     let expected_state =
-        modelos_models::qwen3_5::state::Layout::for_tokens(&schema, tokens).unwrap();
+        modelos_models::qwen3_5::state::Layout::for_tokens(&schema, tokens);
     let state = model.state_layout().unwrap();
     assert_eq!(state.kv_bytes, expected_state.bytes());
     let shape = modelos_models::qwen::arch::HYBRID_DECODE_CLASS;

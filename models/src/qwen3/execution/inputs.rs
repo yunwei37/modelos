@@ -100,12 +100,12 @@ impl<'a> Inputs<'a> {
         layout: InputsLayout,
         pool: *mut KvPool<{ objects::RANGES }>,
         memory: *mut ObjectMemory<{ objects::OBJECTS }, { objects::RANGES }>,
-    ) -> Result<Self> {
+    ) -> Self {
         let cpu = backing.as_mut_ptr().cast::<u8>();
         for i in 0..layout.count {
             cpu.add(layout.slots).cast::<InputSlot>().add(i).write(InputSlot::EMPTY);
         }
-        Ok(Self {
+        Self {
             range,
             cpu,
             layout,
@@ -113,7 +113,7 @@ impl<'a> Inputs<'a> {
             assigned: &[],
             index_table: Cell::new(None),
             _exclusive: core::marker::PhantomData,
-        })
+        }
     }
     fn slot(&self, w: Work) -> &InputSlot {
         unsafe { &*self.cpu.add(self.layout.slots).cast::<InputSlot>().add(w.handle.slot as usize) }

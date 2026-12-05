@@ -66,9 +66,8 @@ fn mixed_decode_extend_payload_uses_known_prompt_and_original_indptr_gap() {
     advance(&b, 1);
     let mut prompts = vec![0; 32];
     prompts[8..16].copy_from_slice(&[10, 11, 12, 13, 14, 15, 16, 17]);
-    let l = Layout::for_work(&w, 1);
-    let mut out = vec![0xa5; l.bytes as usize + 8];
-    assert_eq!(Metadata::write_inputs(&w, 1, &prompts, 8, [&a, &b].into_iter(), &mut out), l);
+    let mut out = vec![0xa5; 184];
+    let l = Metadata::write_inputs(&w, 1, &prompts, 8, [&a, &b].into_iter(), &mut out);
     assert_eq!(l.rows, 4);
     assert_eq!(
         (0..4)
@@ -123,9 +122,8 @@ fn metadata_sizes_257_requests_without_a_fixed_table() {
             r
         })
         .collect();
-    let l = Layout::for_work(&w, 257);
-    let mut out = vec![0xa5; l.bytes as usize];
-    assert_eq!(Metadata::write_inputs(&w, 257, &[], 8, reservations.iter(), &mut out), l);
+    let mut out = vec![0xa5; Layout::capacity(257, 257, 257) as usize];
+    let l = Metadata::write_inputs(&w, 257, &[], 8, reservations.iter(), &mut out);
     assert_eq!(l.rows, 257);
     assert_eq!(word(&out, l.indptr + 257 * 4), 257);
     assert_eq!(wide(&out, l.slots + 256 * 8), 513);
@@ -179,10 +177,11 @@ fn one_private_request_capacity_holds_prefill_then_decode_payload() {
 
 #[test]
 fn decode_operand_addresses_stay_fixed_while_causal_indices_grow() {
-    let first = Layout::for_work(&[work(0, 7, 1, 1), work(1, 8, 6, 1)], 2);
+    let mut out = vec![0; Layout::capacity(2, 2, 8197) as usize];
+    let first = Metadata::write_inputs(&[work(0, 7, 1, 1), work(1, 8, 6, 1)], 2, &[], 0, core::iter::empty(), &mut out);
     for position in [2, 3, 32, 4095] {
         let next =
-            Layout::for_work(&[work(0, 7, position, 1), work(1, 8, position + 5, 1)], 2);
+            Metadata::write_inputs(&[work(0, 7, position, 1), work(1, 8, position + 5, 1)], 2, &[], 0, core::iter::empty(), &mut out);
         assert_eq!(
             (
                 next.ids,

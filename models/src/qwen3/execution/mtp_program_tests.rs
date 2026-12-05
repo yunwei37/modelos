@@ -65,7 +65,7 @@ fn bound_index_width_retains_prefill_tables_and_repairs_decode_sinks() {
         let mut cpu = vec![0u64; layout.bytes.div_ceil(8)];
         let base = cpu.as_ptr().cast::<u8>();
         let mut inputs = unsafe { super::super::Inputs::after_mapping(whole(&map), &mut cpu, layout,
-            &mut pool, &mut owner.memory) }.unwrap();
+            &mut pool, &mut owner.memory) };
         let source = Work { handle: modelos_core::Handle { slot: 0 }, request: 0, position: 0, count: 2, token: 7 };
         inputs.reserve(source, &[7, 8], 4).unwrap();
         support::publish_kv(inputs.reservation(source), 0, &[7, 8], 2);
@@ -142,7 +142,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
         Entry::after_module_upload(&support::module_info(source, payload), code, template, frame.virtual_address(), &windows).unwrap()
     }).collect();
     let registry = Registry { entries: &entries };
-    let geometry = qwen3_5::state::Layout::for_tokens(model.schema(), 256).unwrap();
+    let geometry = qwen3_5::state::Layout::for_tokens(model.schema(), 256);
     let backing = KvBacking::reserve(&mut owner.memory, Tier::Vram, geometry.bytes(), 4096, 256, 1).unwrap();
     let mut pool = KvPool::<{ modelos_core::platform::objects::RANGES }>::from_backing(backing).unwrap();
     let state = owner.map_object(pool.object(), 0x2000000000);
@@ -152,13 +152,13 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let workspace = owner.map(0x7000000000, qwen3_5::workspace::Layout::maximum(model.schema(), &model.architecture()).unwrap().bytes());
     let layers: Vec<_> = model.layers().collect();
     let rounds = unsafe { Rounds::after_mapping(&model, &layers, whole(&workspace), whole(&state), &metadata,
-        257, qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 }) }.unwrap();
+        257, qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 }) };
     let input_layout = super::super::InputsLayout::new(model.schema().facts().sequence, model.schema().facts().batch as usize, 4).unwrap();
     let input_map = owner.map_in(Tier::Ram, 0xc000000000, input_layout.bytes as u64);
     let mut input_cpu = vec![0u64; input_layout.bytes.div_ceil(8)];
     let input_base = input_cpu.as_ptr().cast::<u8>();
     let mut inputs = unsafe { super::super::Inputs::after_mapping(whole(&input_map), &mut input_cpu,
-        input_layout, &mut pool, &mut owner.memory) }.unwrap();
+        input_layout, &mut pool, &mut owner.memory) };
     let work = Work { handle: modelos_core::Handle { slot: 0 }, request: 1, position: 2, count: 1, token: 100 };
     inputs.reserve(Work { position: 0, count: 2, ..work }, &[1, 2], 16).unwrap();
     let sibling = Work { handle: modelos_core::Handle { slot: 1 }, request: 2, ..work };
@@ -531,7 +531,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
         Entry::after_module_upload(&support::module_info(source, payload), code, template, frame.virtual_address(), &windows).unwrap()
     }).collect();
     let registry = Registry { entries: &entries };
-    let tokens = 256.max(2 * (prompt + 64)); let geometry = qwen3_5::state::Layout::for_tokens(model.schema(), tokens).unwrap();
+    let tokens = 256.max(2 * (prompt + 64)); let geometry = qwen3_5::state::Layout::for_tokens(model.schema(), tokens);
     let backing = KvBacking::reserve(&mut owner.memory, Tier::Vram, geometry.bytes(), 4096, tokens, 1).unwrap();
     let mut pool = KvPool::<{ modelos_core::platform::objects::RANGES }>::from_backing(backing).unwrap();
     let state = owner.map_object(pool.object(), 0x2000000000);
@@ -541,12 +541,12 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
     let workspace = owner.map(0x7000000000, qwen3_5::workspace::Layout::maximum(model.schema(), &model.architecture()).unwrap().bytes());
     let layers: Vec<_> = model.layers().collect();
     let rounds = unsafe { Rounds::after_mapping(&model, &layers, whole(&workspace), whole(&state), &metadata,
-        tokens + 1, qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 }) }.unwrap();
+        tokens + 1, qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 }) };
     let input_layout = super::super::InputsLayout::new(model.schema().facts().sequence, model.schema().facts().batch as usize, 4).unwrap();
     let input_map = owner.map_in(Tier::Ram, 0xc000000000, input_layout.bytes as u64);
     let mut input_cpu = vec![0u64; input_layout.bytes.div_ceil(8)];
     let mut inputs = unsafe { super::super::Inputs::after_mapping(whole(&input_map), &mut input_cpu,
-        input_layout, &mut pool, &mut owner.memory) }.unwrap();
+        input_layout, &mut pool, &mut owner.memory) };
     let work = Work { handle: modelos_core::Handle { slot: 0 }, request: 1, position: 2, count: 1, token: 100 };
     let words = (1..=prompt).collect::<Vec<_>>();
     inputs.reserve(Work { position: 0, count: prompt, ..work }, &words, 64).unwrap();
@@ -569,7 +569,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
     let wake_metadata_map = owner.map_object(metadata_map.object(), 0x400000000000);
     let wake_metadata = qwen3_5::metadata::Port::new(metadata_layout, whole(&wake_metadata_map), whole(&wake_state), whole(&wake_state).sub(0, 4096));
     let wake_workspace = owner.map_object(workspace.object(), 0x500000000000);
-    let wake_rounds = unsafe { Rounds::after_mapping(&model, &layers, whole(&wake_workspace), whole(&wake_state), &wake_metadata, tokens + 1, qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 }) }.unwrap();
+    let wake_rounds = unsafe { Rounds::after_mapping(&model, &layers, whole(&wake_workspace), whole(&wake_state), &wake_metadata, tokens + 1, qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 }) };
     let mut mappings: Vec<_> = code.iter().collect();
     mappings.extend([&weights, &rotary, &frame, &local_map, &state, &metadata_map, &workspace, &input_map, &preparation_map, &wake_weights, &wake_rotary, &wake_state, &wake_metadata_map, &wake_workspace]);
     let (mut fifo, mut userd, mut bell, mut pending) = ([0u64; 4], [0u32; 36], [0u32; 37], [Pending::FREE; 4]);

@@ -719,7 +719,7 @@ impl<'a> modelos_core::model::Model<'a> for Context<'a> {
             qwen::InputsLayout::new(self.facts().sequence, self.facts().batch as usize,
                 match &*self.model.get() { Live::Dense { .. } => 8, Live::Hybrid { .. } => 4 })?,
             pool, memory,
-        )?);
+        ));
         Ok(())
     }
     unsafe fn initialize_metadata(
@@ -841,8 +841,7 @@ impl<'a> modelos_core::model::Model<'a> for Context<'a> {
                             compute_units,
                             max_threads_per_sm: 512,
                         },
-                    )
-                    .map_err(|_| Error::Invalid)?;
+                    );
                     (a.runtime, qwen::Source::Hybrid(rounds), preparation, inputs)
                 }
             })

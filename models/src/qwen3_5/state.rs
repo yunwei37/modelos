@@ -64,7 +64,7 @@ impl Layout {
     }
     /// GDN state is a fixed prefix. Changing KV capacity never changes its
     /// relative addresses; the owner still fences any physical relocation.
-    pub fn for_tokens(schema: &Schema<'_>, tokens: u32) -> Result<Self> {
+    pub fn for_tokens(schema: &Schema<'_>, tokens: u32) -> Self {
         let f = schema.facts();
         let [heads, values, key_dim, value_dim, conv_width] = schema.linear_geometry();
         let slots = schema.state_slots();
@@ -105,7 +105,7 @@ impl Layout {
         // The one State Object is mapped as complete MMU pages. An extra
         // pair of FP8 planes no longer inherits the old32-plane alignment.
         let bytes = (bytes + 4095) & !4095;
-        Ok(Self {
+        Self {
             kv_tokens: tokens,
             state_slots: slots,
             requests: f.batch,
@@ -127,7 +127,7 @@ impl Layout {
             kv_row,
             kv_plane,
             bytes,
-        })
+        }
     }
     pub fn has_mtp(&self) -> bool {
         self.columns != 0

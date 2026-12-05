@@ -240,7 +240,7 @@ pub fn hybrid(model: &Model<'_, Schema<'_>>, source: &Source<'_>) -> Vec<u8> {
     let maximum = Layout::maximum(schema, &Graph::parse(&out).unwrap()).unwrap();
     let staging = hybrid_staging(model, maximum.bytes(), chunk).unwrap();
     let slots = schema.recipe.rows(b"sample").max().unwrap();
-    let has_mtp = modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1).unwrap().has_mtp();
+    let has_mtp = modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1).has_mtp();
     for (class, rows, mtp) in [(1, slots, true), (2, slots, false), (3, maximum.rows(), true), (4, maximum.rows(), false)] {
         if mtp && !has_mtp { continue; }
         let passes = [PassShape { id: 0, rows, segments: 1 },
@@ -284,7 +284,7 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
     let schema = model.schema();
     let target = {
         let f = model.schema().facts();
-        let state = modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1)?;
+        let state = modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1);
         let counts = state.layer_counts();
         let kernels = ((counts[1] as usize * 20 + ((counts[0] as usize) * 24)) + 6);
         let [conv, recurrent] = state.cell_bytes();
@@ -331,7 +331,7 @@ fn hybrid_staging(model: &Model<'_, Schema<'_>>, workspace_bytes: u64, chunk: u3
         let copies = ((clears * 6) + 3);
         let draft = StagingLayout::for_launches(bank, kernels, copies)?;
         let count = ((model.schema().facts().batch as usize) * 2);
-        let selects = (2 * modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1)?.layer_counts()[0] as usize + 8)
+        let selects = (2 * modelos_models::qwen3_5::state::Layout::for_tokens(model.schema(), 1).layer_counts()[0] as usize + 8)
             * model.schema().facts().batch as usize + 1;
         let selection = StagingLayout::for_launches(bank, selects, count)?;
         Ok(StagingLayout {

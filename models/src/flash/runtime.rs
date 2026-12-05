@@ -670,8 +670,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         key.dimensions[..4].copy_from_slice(&[u64::from(plan.rows),
             u64::from(draft_shape.0) | (u64::from(draft_shape.1) << 32),
             captured.map_or(0, |entry| u64::from(entry.0) + 1),
-            u64::from(solo && plan.rows == 1) | (u64::from(prompt) << 2)
-                | (u64::from(solo) << 3) | (u64::from(solo && plan.rows > 1 && plan.groups[0].known) << 4)]);
+            u64::from(solo && plan.rows > 1 && plan.groups[0].known) << 4]);
         unsafe {
             let cpu = slot.aliases().extra.as_mut_ptr().cast::<u8>();
             cpu.add(crate::activation::preparation::StepStorage::new::<prompt::PreparedRound<'_>>().frame)

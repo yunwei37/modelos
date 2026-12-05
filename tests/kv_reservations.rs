@@ -367,7 +367,8 @@ fn a_qwen3_kv_in_extents_apart_initializes_assigns_and_binds_over_every_extent()
         count: 4,
         token: 0,
     }];
-    let layout = Layout::for_work(&w, 0);
+    let mut out = vec![0; Layout::capacity(4, 1, 0) as usize];
+    let layout = Metadata::write_inputs(&w, 0, &[9, 10, 11, 12, 0, 0], 6, core::iter::once(&r), &mut out);
     let input = owner.map_in(Tier::Ram, 0x300000000, layout.bytes);
     // A Qwen3 KV declared with a tail is mapped as each plane's head, a
     // part of an extent at a nonzero Object offset (the 8B Image's first Step
@@ -394,9 +395,6 @@ fn a_qwen3_kv_in_extents_apart_initializes_assigns_and_binds_over_every_extent()
         // The native metadata port initializes over the same KV range.
         let destination = MappedRange::new(&input, 0, layout.bytes);
         NativeInputs { range: destination, kv, zeros: destination };
-        let prompt = [9, 10, 11, 12, 0, 0];
-        let mut out = vec![0; layout.bytes as usize];
-        Metadata::write_inputs(&w, 0, &prompt, 6, core::iter::once(&r), &mut out);
         let at = layout.slots as usize;
         assert_eq!(
             u64::from_le_bytes(out[at..at + 8].try_into().unwrap()),

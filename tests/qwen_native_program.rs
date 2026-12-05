@@ -618,24 +618,12 @@ fn actual_image_projection(
                     input_arena_layout,
                     &mut kv_pool, &mut owner.memory,
                 )
-            }
-            .unwrap(),
+            },
         )
     };
 
-    let decode_rows = if phase == 1 {
-        work.len() as u32
-    } else {
-        leading
-    };
-    let input_layout = qwen3::native::metadata::Layout::for_work(&work, decode_rows);
-    // Automatic successor shapes use the same Image/pool upper footprint as
-    // activation, not just the first manual Work's serialized byte count.
-    let input_bytes = if automatic {
-        qwen3::native::metadata::Layout::capacity(facts.rows, facts.batch, (kv_slots - 1) as u32)
-    } else {
-        input_layout.bytes
-    };
+    // Successor shapes use the same Image/pool upper footprint as activation.
+    let input_bytes = qwen3::native::metadata::Layout::capacity(facts.rows, facts.batch, (kv_slots - 1) as u32);
     let metadata_map = owner.map(0xe000000000, input_bytes);
     let zero_map = owner.map_in(memory::Tier::Ram, 0xe100000000, 4096);
     let zero_cpu = [const { UnsafeCell::new(0) }; 4096];

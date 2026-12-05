@@ -35,18 +35,16 @@ impl<'a> Rounds<'a> {
         metadata: &'a Port<'a>,
         kv_slots: u32,
         device: sampling::Device,
-    ) -> Result<Self> {
-        let layout = state::Layout::for_tokens(model.schema(), kv_slots - 1)?;
-
-        Ok(Self {
+    ) -> Self {
+        Self {
             model,
             layers,
             workspace,
             state,
             metadata,
-            layout,
+            layout: state::Layout::for_tokens(model.schema(), kv_slots - 1),
             device,
-        })
+        }
     }
     /// Target, verification and shifted draft rows use the same retained
     /// metadata and Wave. A draft keeps its recorded shape as live rows shrink.

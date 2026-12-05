@@ -118,7 +118,7 @@ impl<'a> FlashSlot<'a> {
             });
         let device_plan = resident && !prompt;
         let mut key = *key;
-        key.dimensions[3] |= (u64::from(resident) << 5) | (u64::from(device_plan) << 1);
+        key.dimensions[3] |= u64::from(resident) << 5;
         let operands = c.operand_mappings();
         let window = *window;
         let inputs = if let Some(window) = window {

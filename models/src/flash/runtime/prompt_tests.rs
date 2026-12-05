@@ -155,9 +155,8 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             let draft = round.native_tail.as_ref().map_or_else(|| round.draft.as_ref().map_or((0, 0), |d| (d.capacity, d.rows)), |t| (t.generated, 0));
             let mut key = modelos_core::model::graph::TemplateKey { shape: if round.window.is_none() { crate::flash::arch::PREFILL_CLASS } else { crate::flash::arch::EXECUTION_CLASS }, mask: u32::MAX, dimensions: [0; 20] };
             key.dimensions[..4].copy_from_slice(&[u64::from(round.inputs.rows()), u64::from(draft.0) | (u64::from(draft.1) << 32),
-                round.captured.map_or(0, |e| u64::from(e.0) + 1), u64::from(round.window.is_some_and(|w| w.self_commit))
-                | ((if round.window.is_none() { 2 } else { u64::from(round.device_plan) }) << 1) | (u64::from(round.native_tail.is_some()) << 3)
-                | (u64::from(round.inputs.rows() > 1 && round.native_tail.as_ref().is_some_and(|tail| tail.known)) << 4) | (u64::from(round.resident) << 5)]);
+                round.captured.map_or(0, |e| u64::from(e.0) + 1),
+                (u64::from(round.inputs.rows() > 1 && round.native_tail.as_ref().is_some_and(|tail| tail.known)) << 4) | (u64::from(round.resident) << 5)]);
             key
         };
         let mut previous = None;

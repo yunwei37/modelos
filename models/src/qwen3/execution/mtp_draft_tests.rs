@@ -31,7 +31,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
     let schema = directory.tensor_inline_named(b"modelos.qwen3_5").unwrap().unwrap();
     let model = qwen::binding::Model::bind_hybrid(NativeBinding::new(directory, &parts), schema).unwrap();
     let layers: Vec<_> = model.layers().collect();
-    let state_layout = qwen3_5::state::Layout::for_tokens(model.schema(), 512).unwrap();
+    let state_layout = qwen3_5::state::Layout::for_tokens(model.schema(), 512);
     let backing = KvBacking::reserve(&mut owner.memory, Tier::Vram, state_layout.bytes(), 4096, 512, 1).unwrap();
     let mut pool = KvPool::<32>::from_backing(backing).unwrap();
     let state = owner.map_object(pool.object(), 0x4000000000);
@@ -51,7 +51,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
     let rounds = unsafe { Rounds::after_mapping(
         &model, &layers, whole(&workspace), whole(&state), &metadata, 513,
         qwen3_5::sampling::Device { compute_units: 132, max_threads_per_sm: 2048 },
-    ) }.unwrap();
+    ) };
     let mut scratch_layout = |rows, prompt| qwen3_5::workspace::Layout::for_shape(model.schema(), &model.architecture(), rows, prompt);
     let work = Work { handle: lease.handle(), request: 1, position: 4, count: 3, token: 100 };
     let batch = [work];

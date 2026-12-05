@@ -22,14 +22,6 @@ pub struct Layout {
     pub qo: u64,
 }
 impl Layout {
-    /// Size the original ABI from CURRENT normalized Work in compute order.
-    /// Decode Requests precede prefill Requests; a decode row has count one.
-    pub fn for_work(work: &[Work], decode_rows: u32) -> Self {
-        let rows = work.iter().map(|w| w.count).sum();
-        let indices = work.iter().enumerate().map(|(i, w)| w.position + u32::from(i < decode_rows as usize)).sum();
-        let requests = work.len() as u32;
-        Self::shape(rows, indices, requests + 1 + u32::from(decode_rows != 0 && decode_rows != requests), requests - decode_rows)
-    }
     /// Caller-charged upper footprint for this Image's row/Request limits and
     /// one actual private KV pool. It emits no Work, layout or token data.
     pub fn capacity(rows: u32, requests: u32, indices: u32) -> u64 {
@@ -87,7 +79,10 @@ impl Metadata<'_> {
         work: &[Work], decode_rows: u32, prompt_words: &[u32], prompt_stride: u32,
         reservations: impl Iterator<Item = &'a modelos_core::memory::KvReservation>, out: &mut [u8],
     ) -> Layout {
-        let l = Layout::for_work(work, decode_rows);
+        let rows = work.iter().map(|w| w.count).sum();
+        let indices = work.iter().enumerate().map(|(i, w)| w.position + u32::from(i < decode_rows as usize)).sum();
+        let requests = work.len() as u32;
+        let l = Layout::shape(rows, indices, requests + 1 + u32::from(decode_rows != 0 && decode_rows != requests), requests - decode_rows);
         let out = &mut out[..l.bytes as usize];
         out[l.qo as usize..l.indices as usize].fill(0);
         let mut row = 0u64;

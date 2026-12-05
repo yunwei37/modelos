@@ -57,7 +57,7 @@ impl Layout {
     pub fn for_model(schema: &Schema<'_>, tokens: u32) -> Result<Self> {
         let f = schema.facts();
         let rows = f.rows.min(schema.recipe.rows(b"gdn_prompt").max().ok_or(Error::Missing)?);
-        let state = state::Layout::for_tokens(schema, tokens)?;
+        let state = state::Layout::for_tokens(schema, tokens);
         let chunk = schema.program.fact(0);
         let conv_tokens = schema.program.fact(1);
         let attention_tiles = [schema.program.fact(2), schema.program.fact(3)];
