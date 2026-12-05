@@ -266,11 +266,9 @@ impl<'a> FlashSlot<'a> {
         let schema = self.model.slot_schema(0);
         let ranges = schema.ranges() as usize;
         let arguments = |port: usize| {
-            if port & 0x8000 != 0 {
-                use crate::flash::program::RowValue::*;
-                return banks.row_value(((port & 0x7fff) / 8) as u32, [First, Local, ActiveRows, PairRows, Active][port % 8]);
-            }
-            schema.select(banks.row((port / ranges) as u32).bank.selected()).range((port % ranges) as u32).1
+            let (row, field) = ((port / (ranges + 5)) as u32, port % (ranges + 5));
+            if field < ranges { schema.select(banks.row(row).bank.selected()).range(field as u32).1 }
+            else { banks.row_value(row, field - ranges) }
         };
         if let Some(window) = round.window {
             let known = round.native_tail.as_ref().map(|tail| tail.known);

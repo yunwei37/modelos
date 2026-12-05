@@ -33,9 +33,11 @@ Relocation capacity is `MaybeUninit`; recording initializes sites as they are
 emitted, and sealing exposes only that initialized prefix. Retention copies exactly that prefix.
 Scaled argument ports multiply a bound row-table value before adding the retained
 offset, so existing pointer and packed-scalar ABIs share the same relocation path.
-Recipe stages expose their declared pointer field offsets beside each kernel;
-recorders use these declarations without inspecting opaque scalar bytes. Dynamic
-COPYs use the CopyOperands table for uploads, row selection and sampler resets.
+Recipe stages carry each input/operand's Program port, recorded base and scale
+through address expressions into the original ABI fields and COPY operands.
+Recorders use these bindings directly; they never recover ports from pointer values. Dynamic
+COPYs use the CopyOperands table for uploads and row selection; fixed recipe
+resets retain their address ports.
 One failure record prevents sealing after relocation capacity or encoding errors.
 `Timing::after_mapping` and `BoundProgram::submission` also return their values
 directly; device preparation and posting retain their errors.

@@ -57,12 +57,13 @@ fn selector(text: &[u8], candidates: &[(u32, i64)]) -> Vec<u32> {
 
 /// A stage of inputs a and b and one operand. Registers: 0 and 1 are the
 /// inputs, 2 the operand, 3 the constant 0 and 4 the constant 1. It runs the
-/// first entry on (a, b) and the operand, copies b bytes from the operand to
+/// first entry on (a, b) and operand*b, copies b bytes from the operand to
 /// itself and runs a launch whose condition is false.
 fn stage() -> Vec<u32> {
-    let mut out = std::vec![0, 2, 2, 1, 2, 0, 3];
+    let mut out = std::vec![0, 2, 2, 1, 2, 1, 3];
     [0, 1].iter().for_each(|value| wide(&mut out, *value));
-    out.extend([12, 0, 4, 3, 0, 2, 1, 0, 0, 1, 2, 0]);
+    out.extend([2, 5, 2, 1, 0]); // Operand times input b retains its Program port and scale.
+    out.extend([12, 0, 4, 3, 0, 2, 1, 0, 0, 1, 5, 0]);
     out.extend([12, 2, 4, 0, 0, 1, 2, 0, 1, 2, 2, 0]);
     out.extend([12, 0, 3, 3, 0, 2, 1, 0, 0, 1, 2, 0]);
     for input in [b"a", b"b"] {
@@ -187,8 +188,8 @@ fn a_stage_runs_its_true_launches_in_order_over_inputs_and_operands() {
     let recipe = Recipe::parse(&bytes).unwrap();
     let input = |name: &[u8]| Ok(if name == b"a" { -3 } else { 9 });
     let mut seen = std::vec![];
-    recipe
-        .stage(b"go", 8, input, &[0x40], &mut |step, _| {
+    recipe.stage(b"go", 8, input, &[0x40], (&|_| (0, 0), &[(7, 0x30)]), &mut |step, bindings| {
+            assert_eq!(bindings.collect::<Vec<_>>(), if matches!(step, Step::Kernel { .. }) { std::vec![(8, 7, 0x1b0, 9)] } else { std::vec![(0, 7, 0x30, 1), (1, 7, 0x30, 1)] });
             seen.push(match step {
                 Step::Kernel { role, grid, .. } => (role.to_vec(), grid[0], 0, 0),
                 Step::Copy { source, destination, bytes } => (std::vec![], 0, source + destination, bytes),
@@ -197,7 +198,7 @@ fn a_stage_runs_its_true_launches_in_order_over_inputs_and_operands() {
         })
         .unwrap();
     assert_eq!(seen, [(b"first".to_vec(), 3, 0, 0), (std::vec![], 0, 0x80, 9)]);
-    assert!(matches!(recipe.stage(b"none", 8, input, &[0x40], &mut |_, _| Ok(())), Err(Error::Missing)));
+    assert!(matches!(recipe.stage(b"none", 8, input, &[0x40], (&|_| (0, 0), &[]), &mut |_, _| Ok(())), Err(Error::Missing)));
 }
 #[test]
 fn physical_rows_follow_the_image_stage_declarations() {

@@ -11,7 +11,8 @@ its model reference; `Binding` owns that choice and the compiler resources direc
 binds the fixed ForwardConfig, weight addresses and metadata Program once. Each
 round fills its row counts, output and causal metadata from the same ownership. Dense launches take shared storage
 from the Image recipe; publication resolves model-shaped compiler resources
-before recording.
+before recording. Recipes carry config/layer and hybrid graph operand ports
+into the same Sequence, with their original ABI offsets and scales.
 Its last drained decode encoding stays beside the same storage; exact config
 and resource identities permit reuse. It retains no old Work or Version.
 Changing shape/phase discards the encoding. Each Step validates current Work,

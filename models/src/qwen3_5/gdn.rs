@@ -42,14 +42,14 @@ pub fn verify(
     recipe: &Recipe<'_>,
     requests: &[super::forward::Request],
     copies: &[modelos_core::gpu::program::CopyOperands],
-    pointers: &[(&[u8], MappedRange<'_>)],
-    mut sink: impl FnMut(Step<'_>, &mut dyn Iterator<Item = usize>) -> Result<()>,
+    pointers: &[(&[u8], MappedRange<'_>, (u16, u64))],
+    mut sink: impl FnMut(Step<'_>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>) -> Result<()>,
 ) -> Result<()> {
     let mut port = 0;
     let mut run = |name: &[u8], request: usize, token: u32| {
         let copy = copies.get(port);
         let input = |name: &[u8]| -> Result<i64> {
-            if let Some((_,v)) = pointers.iter().find(|(n,_)| *n == name) { return Ok(v.address() as i64); }
+            if let Some((_,v,_)) = pointers.iter().find(|(n,_,_)| *n == name) { return Ok(v.address() as i64); }
             Ok(match name {
                 b"copy.source" => copy.unwrap().source as i64, b"copy.destination" => copy.unwrap().destination as i64,
                 b"copy.bytes" => copy.unwrap().bytes.into(),
@@ -57,7 +57,7 @@ pub fn verify(
                 _ => return Err(modelos_core::gpu::Error::Invalid),
             })
         };
-        recipe.stage(name, 0, input, &[], &mut |step, pointers| {
+        recipe.stage(name, 0, input, &[], (&|name| pointers.iter().find(|p| p.0 == name).map_or((0, 0), |p| p.2), &[]), &mut |step, pointers| {
             if matches!(step, Step::Copy { .. }) { port += 1; }
             sink(step, pointers)
         })

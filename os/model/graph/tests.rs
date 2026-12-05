@@ -185,8 +185,8 @@ fn declared_pass_selects_the_expected_stage_and_resolves_its_operands() {
     assert_eq!(
         emitted[0].2,
         [
-            Resolved { kind: Operand::LIVE, value: 0x2000_0104, bytes: 4 },
-            Resolved { kind: Operand::STATE, value: 0x3000_0000, bytes: 128 },
+            Resolved { index: 4, kind: Operand::LIVE, value: 0x2000_0104, bytes: 4 },
+            Resolved { index: 7, kind: Operand::STATE, value: 0x3000_0000, bytes: 128 },
         ],
     );
 }

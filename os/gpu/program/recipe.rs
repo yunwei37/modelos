@@ -36,6 +36,7 @@ pub struct Launch<const N: usize = MAX_PARAMETERS> {
     pub shared: u32,
     pub workspace_bytes: u64,
     pub semaphore_bytes: u64,
+    bindings: alloc::vec::Vec<(usize, u16, u64, u64)>,
 }
 impl<const N: usize> Launch<N> {
     pub fn bytes(&self) -> &[u8] { &self.parameters[..self.bytes] }
@@ -94,7 +95,7 @@ impl<'a> Record<'a> {
     fn text(&self, at: usize) -> &'a [u8] {
         &self.0[at + 1..].as_flattened()[..self.word(at) as usize]
     }
-    fn run(&self, at: usize, instructions: u32, regs: &mut [i128; REGISTERS]) -> Result<()> {
+    fn run(&self, at: usize, instructions: u32, regs: &mut [i128; REGISTERS], mut bindings: Option<&mut [(u16, u64, u64); REGISTERS]>) -> Result<()> {
         for i in 0..instructions as usize {
             let w = at + 5 * i;
             let (op, dst) = (self.word(w), self.word(w + 1) as usize);
@@ -125,6 +126,18 @@ impl<'a> Record<'a> {
                 }
                 _ => return Err(Error::Invalid),
             };
+            if let Some(bindings) = bindings.as_deref_mut() {
+                let (x, y) = (bindings[self.word(w + 2) as usize], bindings[self.word(w + 3) as usize]);
+                let scaled = |(port, base, scale): (u16, u64, u64), n: i128| (port, base.wrapping_mul(n as u64), scale.wrapping_mul(n as u64));
+                bindings[dst] = match op {
+                    0 => if x.2 != 0 { x } else { y },
+                    1 => if x.2 != 0 { x } else { scaled(y, -1) },
+                    2 => if x.2 != 0 { scaled(x, b) } else { scaled(y, a) },
+                    10 => scaled(x, 1i128 << b.clamp(0, 100)),
+                    15 => if c != 0 { x } else { y },
+                    _ => (0, 0, 0),
+                };
+            }
             regs[dst] = v;
         }
         Ok(())
@@ -136,7 +149,7 @@ impl<'a> Recipe<'a> {
     /// frame as Image recipes. Widths are the original ABI's scalar alignment.
     pub fn arguments<const N: usize>(fields: impl IntoIterator<Item = (usize, u64)>) -> Launch<N> {
         let mut launch = Launch { parameters: [0; N], bytes: 0, grid: [0; 3],
-            block: [0; 3], shared: 0, workspace_bytes: 0, semaphore_bytes: 0 };
+            block: [0; 3], shared: 0, workspace_bytes: 0, semaphore_bytes: 0, bindings: alloc::vec::Vec::new() };
         for (width, value) in fields {
             let offset = (launch.bytes + width - 1) & !(width - 1);
             launch.field(offset, width, i128::from(value));
@@ -231,6 +244,9 @@ impl<'a> Recipe<'a> {
 
     /// Check invocation arity and evaluate into a frame sized for the caller's ABI.
     pub fn launch_frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64]) -> Result<Launch<N>> {
+        self.frame(entry, args, addresses, &[], &[])
+    }
+    fn frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64], inputs: &[(u16, u64, u64)], pointers: &[(u16, u64, u64)]) -> Result<Launch<N>> {
         let e = self.entries.get(entry as usize).ok_or(Error::Invalid)?;
         let f = &self.frames[e.word(2) as usize];
         let (bytes, constants, instructions) = (f.word(1) as usize, f.word(4), f.word(5));
@@ -244,27 +260,25 @@ impl<'a> Recipe<'a> {
             regs[i] = value;
         }
         let mut at = 18 + 2 * constants as usize;
-        f.run(at, instructions, &mut regs)?;
+        let mut bindings = [(0, 0, 0); REGISTERS];
+        bindings[..inputs.len()].copy_from_slice(inputs);
+        f.run(at, instructions, &mut regs, Some(&mut bindings))?;
         at += 5 * instructions as usize;
-        let mut launch = Launch {
-            parameters: [0; N],
-            bytes,
-            grid: [0; 3],
-            block: [0; 3],
-            shared: 0,
-            workspace_bytes: 0,
-            semaphore_bytes: 0,
-        };
+        let mut launch: Launch<N> = Self::arguments(core::iter::empty());
+        launch.bytes = bytes;
         let seed = f.0[at + 3 * fields as usize + 2 * slots as usize + requires as usize..].as_flattened();
         launch.parameters[..seed.len()].copy_from_slice(seed);
         for _ in 0..fields {
             let (offset, width, source) = (f.word(at) as usize, (f.word(at + 1) & 0xff) as usize, regs[f.word(at + 2) as usize]);
             launch.field(offset, width, source);
+            let (port, base, scale) = bindings[f.word(at + 2) as usize];
+            if width == 8 && scale != 0 { launch.bindings.push((offset, port, base, scale)); }
             at += 3;
         }
         for _ in 0..slots {
             let (operand, offset) = (f.word(at) as usize, f.word(at + 1) as usize);
             launch.field(offset, 8, i128::from(*addresses.get(operand).ok_or(Error::Invalid)?));
+            if let Some(&(port, base, scale)) = pointers.get(operand).filter(|p| p.2 != 0) { launch.bindings.push((offset, port, base, scale)); }
             at += 2;
         }
         for i in 0..3 {
@@ -281,16 +295,18 @@ impl<'a> Recipe<'a> {
         Ok(launch)
     }
 
-    /// Evaluate stage `name`: `input` names each value it declares, `operands`
-    /// are the resolved addresses of the graph stage, `cores` the device's
-    /// compute units. Each launch whose condition holds goes to `emit`.
+    /// Evaluate stage launches with input values and resolved operands.
+    /// `ports` declares Program argument ports; zero keeps a value fixed.
+    /// Emitted bindings are (ABI offset, port, recorded base, scale); COPY offsets
+    /// 0 and 1 denote source and destination. Replay never evaluates recipes.
     pub fn stage(
         &self,
         name: &[u8],
         cores: u32,
         input: impl Fn(&[u8]) -> Result<i64>,
         operands: &[u64],
-        emit: &mut impl FnMut(Step<'_>, &mut dyn Iterator<Item = usize>) -> Result<()>,
+        ports: (&dyn Fn(&[u8]) -> (u16, u64), &[(u16, u64)]),
+        emit: &mut impl FnMut(Step<'_>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>) -> Result<()>,
     ) -> Result<()> {
         let stage = self.stages.iter().find(|stage| stage.record.name() == name).ok_or(Error::Missing)?;
         let s = &stage.record;
@@ -299,21 +315,25 @@ impl<'a> Recipe<'a> {
         let constants_at = 7;
         let program = constants_at + 2 * constants;
         let mut regs = [0i128; REGISTERS];
-        for (reg, name) in regs.iter_mut().zip(&stage.inputs) {
-            *reg = i128::from(input(name)?);
+        let mut bindings = [(0, 0, 0); REGISTERS];
+        for (i, name) in stage.inputs.iter().enumerate() {
+            regs[i] = i128::from(input(name)?);
+            let (port, base) = ports.0(name);
+            bindings[i] = (port, base, u64::from(port != 0));
         }
         for (i, address) in operands.iter().enumerate() {
             regs[inputs + i] = i128::from(*address);
+            if let Some(&(port, base)) = ports.1.get(i) { bindings[inputs + i] = (port, base, u64::from(port != 0)); }
         }
         for i in 0..constants {
             regs[inputs + count + i] = i128::from(s.value(constants_at + 2 * i));
         }
-        s.run(program, instructions, &mut regs)?;
+        s.run(program, instructions, &mut regs, Some(&mut bindings))?;
         for launch in &stage.launches {
             let (kind, when, a, b) = (launch.word(1), launch.word(2), launch.word(3), launch.word(4));
             let (n_args, n_addresses, n_instructions) = (launch.word(5) as usize, launch.word(6) as usize, launch.word(7));
             // The launch's own instructions may read what an earlier probe left.
-            launch.run(8, n_instructions, &mut regs)?;
+            launch.run(8, n_instructions, &mut regs, Some(&mut bindings))?;
             let first = 8 + 5 * n_instructions as usize;
             let role = first + n_args + n_addresses;
             if regs[when as usize] == 0 {
@@ -327,22 +347,22 @@ impl<'a> Recipe<'a> {
                 *address = regs[launch.word(first + n_args + i) as usize] as u64;
             }
             let (args, addresses) = (&args[..n_args], &addresses[..n_addresses]);
+            let copy_ports = || (0..2).map(|i| { let (port, base, scale) = bindings[launch.word(first + n_args + i) as usize]; (i, port, base, scale) });
             match kind {
                 // A kernel of the entry in register `a`, run as the launch's role or the entry's name.
                 0 | 3 => {
                     let entry = regs[a as usize] as u32;
                     let given = launch.text(role);
-                    let launch = self.launch_frame::<MAX_PARAMETERS>(entry, args, addresses)?;
+                    let args_ports: alloc::vec::Vec<_> = (0..n_args).map(|i| bindings[launch.word(first + i) as usize]).collect();
+                    let address_ports: alloc::vec::Vec<_> = (0..n_addresses).map(|i| bindings[launch.word(first + n_args + i) as usize]).collect();
+                    let launch = self.frame::<MAX_PARAMETERS>(entry, args, addresses, &args_ports, &address_ports)?;
                     if kind == 3 {
                         // A probe records nothing: it leaves the sizes the launch asks for in registers b and b + 1.
                         regs[b as usize..b as usize + 2].copy_from_slice(&[i128::from(launch.workspace_bytes), i128::from(launch.semaphore_bytes)]);
                         continue;
                     }
                     let entry = &self.entries[entry as usize];
-                    let f = &self.frames[entry.word(2) as usize];
-                    let at = 18 + 2*f.word(4) as usize + 5*f.word(5) as usize + 3*f.word(6) as usize;
-                    let mut pointers = (0..f.word(7) as usize).map(|i| f.word(at + 2*i + 1) as usize);
-                    emit(Step::Kernel { role: if given.is_empty() { entry.name() } else { given }, parameters: &launch.parameters[..launch.bytes], grid: launch.grid, block: launch.block, shared: launch.shared }, &mut pointers)?;
+                    emit(Step::Kernel { role: if given.is_empty() { entry.name() } else { given }, parameters: &launch.parameters[..launch.bytes], grid: launch.grid, block: launch.block, shared: launch.shared }, &mut launch.bindings.iter().copied())?;
                 }
                 // The selector `a` over the arguments and the device's cores: its entry in register b, its splits in b + 1.
                 1 => {
@@ -350,11 +370,13 @@ impl<'a> Recipe<'a> {
                     regs[b as usize..b as usize + 2].copy_from_slice(&[i128::from(entry), i128::from(splits)]);
                 }
                 2 => {
-                    emit(Step::Copy { source: addresses[0], destination: addresses[1], bytes: args[0] as u32 }, &mut core::iter::empty())?;
+                    emit(Step::Copy { source: addresses[0], destination: addresses[1], bytes: args[0] as u32 }, &mut copy_ports())?;
                 }
                 6 => {
-                    for CopyOperands { source, destination, bytes } in zero_copies(addresses[0], addresses[1], args[0] as u64, args[1] as u64) {
-                        emit(Step::Copy { source, destination, bytes }, &mut core::iter::empty())?;
+                    for (i, CopyOperands { source, destination, bytes }) in zero_copies(addresses[0], addresses[1], args[0] as u64, args[1] as u64).enumerate() {
+                        let mut ports: alloc::vec::Vec<_> = copy_ports().collect();
+                        if i != 0 { ports[0] = (0, ports[1].1, ports[1].2, ports[1].3); }
+                        emit(Step::Copy { source, destination, bytes }, &mut ports.into_iter())?;
                     }
                 }
                 _ => return Err(Error::Invalid),
@@ -392,7 +414,7 @@ impl<'a> Recipe<'a> {
             for i in 0..constants {
                 regs[arguments + 2 + own + i] = i128::from(s.value(constants_at + 2 * i));
             }
-            s.run(program, instructions, regs)
+            s.run(program, instructions, regs, None)
         };
         load(&mut regs, first, 1)?;
         for i in 0..requires {

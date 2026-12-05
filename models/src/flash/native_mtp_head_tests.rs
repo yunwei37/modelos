@@ -52,9 +52,9 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
             let r = |i: u64| MappedRange::new(&arena, i << 20, 1 << 20);
             maps.push(&arena);
             unsafe { model.prompt().weights().bind(&maps) };
-            let mut operands = [Resolved { kind: 0, value: 0, bytes: 0 }; 11];
+            let mut operands = [Resolved { index: 0, kind: 0, value: 0, bytes: 0 }; 11];
             for (i, operand) in operands[1..].iter_mut().enumerate() {
-                *operand = Resolved { kind: 0, value: r(i as u64).address(), bytes: r(i as u64).bytes() };
+                *operand = Resolved { index: 0, kind: 0, value: r(i as u64).address(), bytes: r(i as u64).bytes() };
             }
             let vocabulary_calls = v::Vocabulary { model: &model, registry, operands: &maps,
                 banks: v::BankGroups::new(&[], 1), plans: &[], positions: None, input: None, patch_copies: false };

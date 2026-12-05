@@ -75,9 +75,9 @@ record. A repeated source keeps its CPU relocation and successful device fence.
 
 The first dense binding materializes its retained template in each cold binding
 slot. Subsequent bindings refresh COPY and every recipe-declared pointer through
-the same relocation manifest. Dense recording uses symbolic config and layer
-ports; binding supplies current metadata, scratch, weights, KV and readback
-addresses. Counter-reset COPY retains its recipe-derived length in the template
+the same relocation manifest. Dense recording uses real config and layer
+addresses; recipes retain their Program ports, offsets and scales. Binding
+supplies current metadata, scratch, weights, KV and readback addresses. Counter-reset COPY retains its recipe-derived length in the template
 and patches only its address ports; cache hits do not evaluate recipes. The C7 source
 and shape index survive dense park/wake; its new preparation owns fresh slots
 and keeps no retired Mapping reference. Capacity-dependent scalar geometry stays

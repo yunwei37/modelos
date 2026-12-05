@@ -320,7 +320,7 @@ fn accepted_mtp_columns_promote_recurrence_convolution_and_true_hidden_together(
     for (keep, lease) in (1..=3).flat_map(|keep| [0, 2, 15].map(move |lease| (keep, lease))) {
         let slot = layout.canonical_slot(lease);
         let (mut selected, mut calls) = (Vec::new(), 0);
-        model.promote_mtp(layout, state, lease, columns, 132, |command, _| {
+        model.promote_mtp(layout, state, lease, columns, 132, [(0, 0); 2], |command, _| {
             let Step::Kernel { role, parameters, grid, block, .. } = command else { panic!("original indexed copy") };
             assert_eq!(hybrid_input::tag(role).1, Op::Embedding);
             let wide = |at| u64::from_le_bytes(parameters[at..at + 8].try_into().unwrap());

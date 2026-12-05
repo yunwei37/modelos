@@ -536,27 +536,20 @@ impl<'a> Binding<'a> {
                 };
                 let frames = &rounds.model.schema().recipe;
                 let identity = readback.sub((IDENTITY * 8) as u64, (ROWS * 8) as u64);
-                let pointer_port = |value| {
-                    let (port, range) = ranges.clone().enumerate().find(|(_, r)| value >= r.address() && value - r.address() < r.bytes()).unwrap();
-                    ((1 + base_ports + port) as u16, range.address())
-                };
-                let record = |sequence: &mut gpu::program::Sequence<'_>, command: gpu::program::Step<'_>, pointers: &mut dyn Iterator<Item = usize>, patches: &[(usize, usize)], copy: Option<usize>| -> gpu::Result<Option<CopySlot>> {
+                let argument = |port: usize| ((1 + base_ports + port) as u16, arguments[base_ports + port]);
+                let record = |sequence: &mut gpu::program::Sequence<'_>, command: gpu::program::Step<'_>, pointers: &mut dyn Iterator<Item = (usize, u16, u64, u64)>, patches: &[(usize, usize)], copy: Option<usize>| -> gpu::Result<Option<CopySlot>> {
                     let copied = match command {
                         gpu::program::Step::Copy { source, destination, bytes } => {
                             let copied = sequence.copy(source, destination, bytes, None, copy)?;
-                            if copy.is_none() { sequence.copy_arguments([source, destination].map(pointer_port)); }
+                            if copy.is_none() { sequence.copy_arguments(core::array::from_fn(|_| { let (_, port, base, _) = pointers.next().unwrap(); (port, base) })); }
                             Some(copied)
                         }
                         gpu::program::Step::Kernel { role, parameters, grid, block, shared } => {
                             let program = u32::from_le_bytes(role.get(..4).ok_or(gpu::Error::Invalid)?.try_into().unwrap());
                             let entry = &self.registry.entries[rounds.model.binding.directory().program_ordinal(program) as usize];
                             sequence.kernel(entry.resources(), entry.template(), parameters, grid, block, shared, None, entry.vendor)?;
-                            let semaphore = [qwen3_5::Op::GateTensor as u32, qwen3_5::Op::MtpTensor as u32].contains(&u32::from_le_bytes(role.get(4..8).ok_or(gpu::Error::Invalid)?.try_into().unwrap())).then_some(48);
-                            for offset in pointers.chain(semaphore).filter(|offset| !patches.iter().any(|(at, _)| at == offset)) {
-                                let value = u64::from_le_bytes(parameters[offset..offset+8].try_into().unwrap());
-                                if value == 0 { continue; }
-                                let (port, base) = pointer_port(value);
-                                sequence.argument(offset, port, base, 1);
+                            for (offset, port, base, scale) in pointers.filter(|(offset, _, _, _)| !patches.iter().any(|(at, _)| at == offset)) {
+                                sequence.argument(offset, port, base, scale);
                             }
                             None
                         }
@@ -564,15 +557,15 @@ impl<'a> Binding<'a> {
                     for &(offset, port) in patches { sequence.argument(offset, (1 + port) as u16, arguments[port], 1); }
                     Ok(copied)
                 };
-                let gather = |sequence: &mut gpu::program::Sequence<'_>, shape: [u32; 5], index: MappedRange<'_>, source: MappedRange<'_>, destination: MappedRange<'_>, patches: &[(usize, usize)]| -> gpu::Result<()> {
+                let gather = |sequence: &mut gpu::program::Sequence<'_>, shape: [u32; 5], index: MappedRange<'_>, source: MappedRange<'_>, destination: MappedRange<'_>, ports: [usize; 3], patches: &[(usize, usize)]| -> gpu::Result<()> {
                     let [rows, width, count, threads, stride] = shape;
                     frames.stage(b"index_select", 0, |name| Ok(match name {
                         b"rows" => rows, b"columns" => width, b"vocab" => count,
                         b"blocks" => threads, b"stride" => stride, _ => return Err(gpu::Error::Unsupported),
                     }.into()), &[destination.address(), source.address(), index.address()],
-                        &mut |step, pointers| record(sequence, step, pointers, patches, None).map(|_| ()))
+                        (&|_| (0, 0), &ports.map(argument)), &mut |step, pointers| record(sequence, step, pointers, patches, None).map(|_| ()))
                 };
-                let append = |sequence: &mut gpu::program::Sequence<'_>, wave: &Wave<'_, '_>, sample, start: usize, mut bound: qwen3_5::forward::CopyPorts<'_>, copies: &mut [MaybeUninit<CopySlot>], tail: Option<(MappedRange<'_>, usize)>| -> gpu::Result<()> {
+                let append = |sequence: &mut gpu::program::Sequence<'_>, wave: &Wave<'_, '_>, sample, start: usize, mut bound: qwen3_5::forward::CopyPorts<'_>, copies: &mut [MaybeUninit<CopySlot>], tail: Option<(MappedRange<'_>, usize)>, indices_port: usize| -> gpu::Result<()> {
                     let mut convolution = 0;
                     let requests = wave.inputs.requests;
                     let histories: usize = requests.iter().map(|q| q.tokens as usize).sum();
@@ -587,9 +580,21 @@ impl<'a> Binding<'a> {
                             if let Some((index, length)) = tail.filter(|_| op == "sample" && wave.scratch.layout.is_prompt()) {
                                 let width = rounds.layout.hidden_row_bytes() as u32 / 2;
                                 gather(sequence, [1, width, wave.inputs.requests[0].tokens, 1, width], index,
-                                    wave.scratch.get(Buffer::Hidden), wave.scratch.get(Buffer::HeadHidden), &[(664, length)])?;
+                                    wave.scratch.get(Buffer::Hidden), wave.scratch.get(Buffer::HeadHidden), [1, 1, 0], &[(664, length)])?;
                             }
-                            wave.lower(op, layer, operands, &mut bound, &mut |command, pointers, port| {
+                            let bindings: alloc::vec::Vec<_> = operands.iter().map(|r| {
+                                use modelos_core::model::graph::Operand;
+                                argument(match r.kind {
+                                    Operand::BUFFER => 1, Operand::STATE => 2,
+                                    Operand::LIVE => match r.index { 5 => 4, 6 => 0, 7 => indices_port, 14 => 1, 26..=29 => 2, _ => 3 },
+                                    Operand::WEIGHT => {
+                                        let tensor = rounds.model.binding.directory().tensor(r.index);
+                                        5 + batch.len() + rounds.model.binding.parts().iter().position(|p| p.source.offset <= tensor.offset && tensor.offset < p.source.offset + p.source.bytes).unwrap()
+                                    }
+                                    _ => return (0, 0),
+                                })
+                            }).collect();
+                            wave.lower(op, layer, operands, &bindings, &mut bound, &mut |command, pointers, port| {
                                 let patches = if wave.inputs.verification.is_some()
                                     && matches!(&command, gpu::program::Step::Kernel { role, .. } if role.get(4..8) == Some((qwen3_5::Op::Convolution as u32).to_le_bytes().as_slice())) {
                                     let patch = (64, ARGUMENTS*requests.len() + convolution % histories);
@@ -635,7 +640,7 @@ impl<'a> Binding<'a> {
                         match op {
                             "target" => {
                                 for port in 0..uploads.len() { copy(port)?; }
-                                append(&mut sequence, &target, round.sampled, uploads.len(), target_ports.take().unwrap(), ports, None).map_err(Into::into)
+                                append(&mut sequence, &target, round.sampled, uploads.len(), target_ports.take().unwrap(), ports, None, 3).map_err(Into::into)
                             }
                             "accept" => {
                                 GREEDY.record(self.registry, &mut sequence,
@@ -645,11 +650,11 @@ impl<'a> Binding<'a> {
                                 Ok(())
                             }
                             "columns" => gather(&mut sequence, [1,4,3,1,4], index,
-                                readback.sub(((RECURRENT_TABLE+3*i)*8) as u64,24), recurrent, &[]).map_err(Into::into),
+                                readback.sub(((RECURRENT_TABLE+3*i)*8) as u64,24), recurrent, [0; 3], &[]).map_err(Into::into),
                             "next" => {
                                 let n = u64::from(round.work[i].count);
                                 gather(&mut sequence, [1,4,n as u32,1,4], index,
-                                    readback.sub(first*8,n*8), bank(NEXT_BANK).sub((i*8) as u64,8),
+                                    readback.sub(first*8,n*8), bank(NEXT_BANK).sub((i*8) as u64,8), [0; 3],
                                     &[(216, ARGUMENTS*i+4), (664, ARGUMENTS*i+5)]).map_err(Into::into)
                             }
                             _ => {
@@ -664,12 +669,12 @@ impl<'a> Binding<'a> {
                                     "prime_metadata" | "second_metadata" => {
                                         let patches = [(216, ARGUMENTS*i+6+usize::from(!prime)), (664, length)];
                                         gather(&mut sequence, [1,(stride/2) as u32,*variants,u32::MAX,(stride/2) as u32], index,
-                                            readback.sub(*metadata as u64, u64::from(*variants)*stride as u64), rounds.metadata.destination,
+                                            readback.sub(*metadata as u64, u64::from(*variants)*stride as u64), rounds.metadata.destination, [3, 0, 0],
                                             &patches[..1+usize::from(round.verify)]).map_err(Into::into)
                                     }
                                     "prime_state" => {
                                         let mut selected = 0;
-                                        rounds.model.promote_mtp(rounds.layout, rounds.state, input.handle.slot, [column,recurrent], target.device.compute_units, &mut |c: gpu::program::Step<'_>, pointers: &mut dyn Iterator<Item = usize>| {
+                                        rounds.model.promote_mtp(rounds.layout, rounds.state, input.handle.slot, [column,recurrent], target.device.compute_units, [argument(2), argument(0)], &mut |c: gpu::program::Step<'_>, pointers: &mut dyn Iterator<Item = (usize, u16, u64, u64)>| {
                                             let hidden = selected == 2;
                                             let destination = ARGUMENTS*i + if hidden { 3 } else if selected % 2 == 0 { 0 } else { 2 };
                                             let source = ARGUMENTS*i + if hidden { 3 } else { 1 };
@@ -682,18 +687,18 @@ impl<'a> Binding<'a> {
                                     "prime_hidden" => copy(*port).map_err(Into::into),
                                     "prime_ids" if round.verify => gather(&mut sequence,
                                         [input.count,2,input.count,1,4], identity,
-                                        readback.sub(first*8,u64::from(input.count)*8), ids,
+                                        readback.sub(first*8,u64::from(input.count)*8), ids, [3, 0, 0],
                                         &[(216,ARGUMENTS*i+4),(440,length),(664,length)]).map_err(Into::into),
                                     "prime_ids" => copy(*port + 1).map_err(Into::into),
                                     "second_ids" => gather(&mut sequence, [1,2,1,1,4], identity,
-                                        bank(PRIME_BANK+i).sub(0,8), ids, &[]).map_err(Into::into),
+                                        bank(PRIME_BANK+i).sub(0,8), ids, [3, 0, 0], &[]).map_err(Into::into),
                                     "second_hidden" => gather(&mut sequence, [1,(row_bytes/2) as u32,round.work[i].count,1,(row_bytes/2) as u32],
-                                        column, previous_hidden.unwrap(), hidden, &[(664,length)]).map_err(Into::into),
+                                        column, previous_hidden.unwrap(), hidden, [1, 1, 0], &[(664,length)]).map_err(Into::into),
                                     "prime" | "second" => {
                                         let start = *port + usize::from(prime) * (1 + usize::from(!round.verify && round.work[i].position + round.work[i].count >= round.prompt[i]));
                                         let draft_ports = draft_ports.take().unwrap();
                                         append(&mut sequence, draft, round.prime_sample(i), start, draft_ports, ports,
-                                            prime.then_some((column, length))).map_err(Into::into)
+                                            prime.then_some((column, length)), 5 + i).map_err(Into::into)
                                     }
                                     _ => Err(Error::Invalid),
                                 }

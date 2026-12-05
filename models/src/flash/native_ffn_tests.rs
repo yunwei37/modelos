@@ -52,9 +52,9 @@ fn expert_input_quantizer_keeps_original_i64_abi_and_separate_image() {
                     let maps = [&input, &output];
                     let vocabulary = V::Vocabulary { model: &model, registry, operands: &maps,
                         banks: V::BankGroups::new(&[], rows), plans: &[], positions: None, input: None, patch_copies: false };
-                    let operands = [Resolved { kind: 0, value: input.virtual_address(), bytes: input.bytes() },
-                        Resolved { kind: 0, value: output.virtual_address(), bytes: output.bytes() },
-                        Resolved { kind: 0, value: 2560, bytes: 0 }];
+                    let operands = [Resolved { index: 0, kind: 0, value: input.virtual_address(), bytes: input.bytes() },
+                        Resolved { index: 0, kind: 0, value: output.virtual_address(), bytes: output.bytes() },
+                        Resolved { index: 0, kind: 0, value: 2560, bytes: 0 }];
                     let calls = V::tests::observe(&vocabulary, "native_expert_quantize", 0, rows, &operands, EXPERT_QUANTIZE_KEY);
                     assert_eq!(calls.len(), 1);
                     let call = &calls[0];

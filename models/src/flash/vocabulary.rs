@@ -270,15 +270,14 @@ impl<'plan, 'a> BankGroups<'plan, 'a> {
             BankGroup { first, rows: if first == group.first { group.rows } else { 0 }, ..*group }
         })
     }
-    pub(super) fn row_value(self, row: u32, value: super::program::RowValue) -> u64 {
-        use super::program::RowValue::*;
+    pub(super) fn row_value(self, row: u32, value: usize) -> u64 {
         let active = |row| if row < self.rows { let g = self.row(row); if g.first == row { g.rows } else { 0 } } else { 0 };
         match value {
-            First => u64::from(self.row(row).first),
-            Local => u64::from(row - self.row(row).first),
-            ActiveRows => u64::from(active(row)),
-            PairRows => u64::from(active(row)) | (u64::from(active(row + 1)) << 32),
-            Active => u64::from(self.row(row).first == row),
+            0 => u64::from(self.row(row).first),
+            1 => u64::from(row - self.row(row).first),
+            2 => u64::from(active(row)),
+            3 => u64::from(active(row)) | (u64::from(active(row + 1)) << 32),
+            _ => u64::from(self.row(row).first == row),
         }
     }
     fn primary(self) -> &'a BankBinding<'a> {
@@ -361,6 +360,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
         if matches!(op, "native_combine" | "combine") {
             if let Some(cpu) = &exchange { sequence.wait_external(cpu.x)?; }
         }
+        let ranges = self.model.slot_schema(0).ranges();
         let mut sink = |call: Command<'_>| {
             let Command::Kernel { role: (entry, cluster, state, patches), parameters, grid, block, shared } = call else {
                 return Err(gpu::Error::Invalid);
@@ -370,12 +370,12 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let schema = self.model.slot_schema(bank.selected());
                 for &offset in offsets.iter().filter(|_| schema.ranges() != 0) {
                     let (_, base, _) = schema.range(i);
-                    sequence.argument(offset, (1 + first * schema.ranges() + i) as u16, base, 1);
+                    sequence.argument(offset, (1 + first * (schema.ranges() + 5) + i) as u16, base, 1);
                 }
             }
             for p in patches {
-                sequence.argument(p.offset, 1 + (0x8000 | p.row as u16 * 8 | p.value as u16),
-                    self.banks.row_value(p.row, p.value) * p.scale, p.scale);
+                sequence.argument(p.offset, (1 + p.row * (ranges + 5) + ranges + p.value as u32) as u16,
+                    self.banks.row_value(p.row, p.value as usize) * p.scale, p.scale);
             }
             Ok(())
         };
@@ -846,7 +846,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                             table.state[row as usize] = group.bank.range(address, n).map_err(|_| Error::Invalid)?.address();
                             table.keep[row as usize] = keep.map_or(0, |r| r.address());
                             table.first[row as usize] = row as i32;
-                            table.rows[row as usize] = groups.row_value(row, ActiveRows) as i32;
+                            table.rows[row as usize] = groups.row_value(row, ActiveRows as usize) as i32;
                             if row % 2 == 0 {
                                 patches[row as usize / 2] = RowPatch { offset: 272 + row as usize * 4, row, value: PairRows, scale: 1 };
                             }
@@ -992,7 +992,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 }
                 self.model.recipe.stage(op.as_bytes(), 0, |name| Ok(i64::from(
                     if name == b"eps" { g.eps.to_bits() } else { rows })),
-                    &addresses[..if op == "ple" { 16 } else { 15 }], &mut |step, _| {
+                    &addresses[..if op == "ple" { 16 } else { 15 }], (&|_| (0, 0), &[]), &mut |step, _| {
                     let modelos_core::gpu::program::Step::Kernel {
                         role, parameters, grid, block, shared,
                     } = step else { return Err(gpu::Error::Invalid) };
@@ -1498,7 +1498,7 @@ impl Model<'_> {
             b"kind" => kind, b"row_bytes" => row_bytes, b"previous" => previous,
             b"injected" => injected, b"normalized" => normalized, b"separate" => separate, b"count" => count, b"elements" => elements,
             _ => return Err(gpu::Error::Missing),
-        }), &addresses[..n], &mut |step, _| {
+        }), &addresses[..n], (&|_| (0, 0), &[]), &mut |step, _| {
             let modelos_core::gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step
                 else { return Err(gpu::Error::Invalid) };
             let index = u32::from_le_bytes(role.get(..4).ok_or(gpu::Error::Invalid)?.try_into().unwrap());

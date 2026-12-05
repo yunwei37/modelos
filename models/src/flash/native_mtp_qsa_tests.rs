@@ -133,12 +133,12 @@ fn mtp_attention_keeps_original_dense_source_operands() {
                 maps.push(&arena);
                 let g = model.prompt().weights().geometry();
                 let n = u64::from(g.heads) * u64::from(g.head_dim) * 4;
-                let mut operands = std::vec![Resolved { kind: 0, value: 8192, bytes: 0 }];
+                let mut operands = std::vec![Resolved { index: 0, kind: 0, value: 8192, bytes: 0 }];
                 let mut offset = 0;
                 operands.extend([n * 2, u64::from(g.heads) * 4, n, 16, 8192 * 4,
                     native_qsa::attention_scratch_floats(g.heads, g.head_dim, 8192).unwrap() * 4, n, n]
                     .map(|bytes| {
-                        let operand = Resolved { kind: 0, value: arena.virtual_address() + offset, bytes };
+                        let operand = Resolved { index: 0, kind: 0, value: arena.virtual_address() + offset, bytes };
                         offset = (offset + bytes).next_multiple_of(256); operand
                     }));
                 let groups = [v::BankGroup::new(&bank, 0, 1)];

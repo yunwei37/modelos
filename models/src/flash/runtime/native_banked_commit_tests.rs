@@ -197,8 +197,8 @@ pub(super) fn exercise(
             for position in [0, 33] {
                 crate::flash::qsa::PositionRows::write_iter(&mut positions, position..position + rows, g.idx_top_k, 4);
                 let mut operands: Vec<_> = [1, 2, 15, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(chunk)
-                    .into_iter().map(|r| modelos_core::model::graph::Resolved { kind: 0, value: r.address(), bytes: r.bytes() }).collect();
-                operands.push(modelos_core::model::graph::Resolved { kind: 0, value: prompt_data.virtual_address() + (1 << 20),
+                    .into_iter().map(|r| modelos_core::model::graph::Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }).collect();
+                operands.push(modelos_core::model::graph::Resolved { index: 0, kind: 0, value: prompt_data.virtual_address() + (1 << 20),
                     bytes: 512 * u64::from(g.heads + g.kv_heads + g.idx_heads) * 4 });
                 let prompt_groups = [v::BankGroup::new(&banks[0], 0, rows)];
                 let calls: Vec<_> = v::tests::observe(&v::Vocabulary { model, registry, operands: &maps,
@@ -213,11 +213,9 @@ pub(super) fn exercise(
         let schema = model.slot_schema(0);
         let ranges = schema.ranges() as usize;
         let arguments = |groups: v::BankGroups<'_, '_>, port: usize| {
-            if port & 0x8000 != 0 {
-                use crate::flash::program::RowValue::*;
-                return groups.row_value(((port & 0x7fff) / 8) as u32, [First, Local, ActiveRows, PairRows, Active][port % 8]);
-            }
-            schema.select(groups.row((port / ranges) as u32).bank.selected()).range((port % ranges) as u32).1
+            let (row, field) = ((port / (ranges + 5)) as u32, port % (ranges + 5));
+            if field < ranges { schema.select(groups.row(row).bank.selected()).range(field as u32).1 }
+            else { groups.row_value(row, field - ranges) }
         };
         let mut calls = Vec::new();
         let role = |name| model.entry(registry, name).unwrap();

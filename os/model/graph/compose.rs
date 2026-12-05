@@ -8,6 +8,7 @@ use crate::{Error, Result};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Resolved {
     pub kind: u32,
+    pub index: u32,
     /// A buffer's, weight's, state's or port's device address; a fact's value.
     pub value: u64,
     /// Its bytes (0 for a fact).
@@ -71,7 +72,7 @@ pub fn compose<E>(
                     _ => (u64::from(graph.fact(o.index)), 0),
                 };
                 *r = Resolved {
-                    kind: o.kind,
+                    kind: o.kind, index: o.index,
                     value,
                     bytes,
                 };

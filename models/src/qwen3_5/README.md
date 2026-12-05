@@ -40,7 +40,8 @@ Multiple Requests assemble their compact CSR indices directly from the same view
 consumes that table's explicit port order, including the verification recipe's
 `copy.source`, `copy.destination` and `copy.bytes` inputs. Cached replay patches
 the retained slots from the table without evaluating recipes or recording commands.
-Recipe pointer declarations also feed the existing argument relocation ports.
+Recipe evaluation carries graph operand ports, bases and scales into the
+existing argument relocations without reverse lookup of pointer addresses.
 Each binding supplies its current readback, workspace, state, metadata, zero
 source and tensor-bank bases. Parking ends the model's views and drains its
 slots; C7 retains the immutable template until its actual backing retires.
@@ -237,7 +238,7 @@ Parallel prefill and 2..15-row padding remain work.
 
 The wave borrows the owner's `binding::Layer` frame of layer kinds and state
 ordinals. Tensor operands resolve directly from graph weight ports; verification
-looks up its four GDN weights when recording. Schema retains
+selects its four GDN weights from those same declared tensor identities. Schema retains
 the MTP descriptor, Recipe and Program graph parsed once
 at Image admission; each Wave only computes its row/chunk-dependent layout.
 The frame and all mapped tensor owners remain

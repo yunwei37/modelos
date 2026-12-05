@@ -92,8 +92,7 @@ impl Layer {
         unsafe { core::slice::from_raw_parts(core::ptr::from_ref(self).cast(), core::mem::size_of::<Self>() / 8) }
     }
 }
-/// Borrowed layer storage makes the Rust composition API independent of the
-/// retired pointer representation. There is one descriptor and one composer.
+/// Dense original-ABI arguments and their retained layer storage.
 pub struct Forward<'a> {
     pub config: ForwardConfig,
     pub layers: &'a [Layer],
@@ -108,39 +107,23 @@ pub const NORM_ABI_UPSTREAM: u32 = 1;
 /// The dense graph's live ports and weight roles, numbered as `modelos.arch`
 /// declares them (`tools/arch/graph.rs`). A layer's K and V are its KV ports.
 impl Places for Forward<'_> {
-    fn weight(&self, layer: u32, role: u32) -> modelos_core::Result<(u64, u64)> {
-        let address = if role < 3 {
-            [self.config.embedding, self.config.final_norm, self.config.head][role as usize]
-        } else {
-            let l = self.layers.get(layer as usize).ok_or(modelos_core::Error::Invalid)?;
-            *[l.input_norm, l.qkv_weight, l.q_norm, l.k_norm, l.output_weight,
-                l.post_norm, l.gate_up_weight, l.down_weight]
-                .get(role as usize - 3).ok_or(modelos_core::Error::Invalid)?
-        };
-        Ok((address, 0))
-    }
-
-    fn live(&self, layer: u32, role: u32) -> modelos_core::Result<(u64, u64)> {
-        let f = &self.config;
-        let ports = [
-            f.ids, f.positions, f.slots, f.lengths, f.indptr, f.indices, f.splits, f.uneven,
-            f.residual, f.hidden, f.qkv, f.attention, f.gate_up, f.activation, f.mid, f.lse,
-            f.partial, f.selected, f.logits, f.tokens, f.rope, f.logits_f32, f.counters, f.qo,
-        ];
-        Ok((
-            match role {
-                24 | 25 => {
-                    let l = self.layers.get(layer as usize).ok_or(modelos_core::Error::Invalid)?;
-                    [l.k, l.v][role as usize - 24]
-                }
-                _ => *ports.get(role as usize).ok_or(modelos_core::Error::Invalid)?,
-            },
-            0,
-        ))
-    }
+    fn weight(&self, layer: u32, role: u32) -> modelos_core::Result<(u64, u64)> { Ok((self.argument(layer, modelos_core::model::graph::Operand::WEIGHT, role).1, 0)) }
+    fn live(&self, layer: u32, role: u32) -> modelos_core::Result<(u64, u64)> { Ok((self.argument(layer, modelos_core::model::graph::Operand::LIVE, role).1, 0)) }
 }
 
 impl Forward<'_> {
+    fn argument(&self, layer: u32, kind: u32, role: u32) -> (u16, u64) {
+        use modelos_core::model::graph::Operand;
+        let n = self.config.addresses().len();
+        let role = role as usize;
+        let index = match kind {
+            Operand::WEIGHT if role < 3 => [20, 22, 23][role],
+            Operand::WEIGHT => n + layer as usize * 10 + [0, 1, 2, 3, 6, 7, 8, 9][role - 3],
+            _ if role >= 24 => n + layer as usize * 10 + role - 20,
+            _ => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24, 25, 27][role],
+        };
+        ((1 + index) as u16, if index < n { self.config.addresses()[index] } else { self.layers[(index - n) / 10].addresses()[(index - n) % 10] })
+    }
     /// Lower one stage the OS composer resolved from the Image's graph; `o`
     /// holds the stage's operands in the graph's order. After the final KV
     /// write, only sampled rows need the output projection and FFN.
@@ -157,7 +140,7 @@ impl Forward<'_> {
         op: &str,
         layer: u32,
         o: &[Resolved],
-        sink: &mut impl FnMut(Step<'_>, &mut dyn Iterator<Item = usize>) -> Result<()>,
+        sink: &mut impl FnMut(Step<'_>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>) -> Result<()>,
     ) -> Result<()> {
         let f = &self.config;
         let outputs = last_rows.len() as u32;
@@ -173,7 +156,9 @@ impl Forward<'_> {
         let final_rows = widths[0] != 0 && (layer + 1 == f.layer_count || op == "final_norm");
         if final_rows && !sample { return Ok(()); }
         let tail = final_rows && outputs == 1;
+        let pointer = |name: &[u8]| match name { b"logits_f32" => Some(24), b"tokens" => Some(19), b"partial" => Some(16), b"counters" => Some(25), b"counter_zero" => Some(26), _ => None };
         let input = |name: &[u8]| {
+            if let Some(index) = pointer(name) { return Ok(f.addresses()[index] as i64); }
             Ok(match name {
                 b"sample" => i64::from(sample),
                 b"outputs" => i64::from(outputs),
@@ -197,21 +182,20 @@ impl Forward<'_> {
                 b"device_cores" => f.device_cores.into(),
                 b"metadata_shared" => f.metadata_shared.into(),
                 b"down_splits" => f.down_splits.into(),
-                b"logits_f32" => f.logits_f32 as i64,
-                b"tokens" => f.tokens as i64,
-                b"partial" => f.partial as i64,
-                b"counters" => f.counters as i64,
-                b"counter_zero" => f.counter_zero as i64,
                 _ => return Err(Error::Invalid),
             })
         };
         let mut addresses = [0; OPERANDS];
-        addresses.iter_mut().zip(o).for_each(|(a, r)| *a = r.value);
+        let mut bindings = [(0, 0); OPERANDS];
+        for ((a, binding), r) in addresses.iter_mut().zip(&mut bindings).zip(o) {
+            *a = r.value;
+            if matches!(r.kind, modelos_core::model::graph::Operand::WEIGHT | modelos_core::model::graph::Operand::LIVE) { *binding = self.argument(layer, r.kind, r.index); }
+        }
         if tail {
             for (address, width) in addresses.iter_mut().zip(widths) {
                 *address += u64::from(last_rows[0]) * u64::from(width) * 2;
             }
         }
-        recipe.stage(op.as_bytes(), f.device_cores, input, &addresses[..o.len().min(OPERANDS)], sink)
+        recipe.stage(op.as_bytes(), f.device_cores, input, &addresses[..o.len().min(OPERANDS)], (&|name| pointer(name).map_or((0, 0), |i| ((1 + i) as u16, f.addresses()[i])), &bindings[..o.len().min(OPERANDS)]), sink)
     }
 }

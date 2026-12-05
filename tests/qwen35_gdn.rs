@@ -120,7 +120,7 @@ fn relocated_b16_uses_the_serving_recipe_and_in_place_state() {
     let ports = recipe::record(Some((&schema, &recipe::hybrid::specialization::Source::parse(&hybrid_input::source()).unwrap())), None).1.into_iter().find(|(name, _)| *name == stage).unwrap().1;
     let operands: Vec<_> = ports.iter().map(|name| names.iter().position(|n| *n == name.as_bytes()).map_or(0, |i| views[i].address())).collect();
     let mut calls = Vec::new();
-    r.stage(&stage, 0, |_| Ok(0), &operands, &mut |c, _| {
+    r.stage(&stage, 0, |_| Ok(0), &operands, (&|_| (0, 0), &[]), &mut |c, _| {
         if let Step::Kernel { role, parameters, grid, .. } = c {
             let op = u32::from_le_bytes(role[4..8].try_into().unwrap());
             if [Op::Convolution as u32, Op::Recurrence as u32, Op::GatedNorm as u32].contains(&op) {
@@ -142,7 +142,7 @@ fn relocated_b16_uses_the_serving_recipe_and_in_place_state() {
     assert_eq!(pointer(40), views[14].address());
     assert_eq!(u64::from_le_bytes(calls[2].2[8..16].try_into().unwrap()), views[15].address());
     let mut calls = 0;
-    assert_eq!(r.stage(&stage, 0, |_| Ok(0), &operands, &mut |_, _| {
+    assert_eq!(r.stage(&stage, 0, |_| Ok(0), &operands, (&|_| (0, 0), &[]), &mut |_, _| {
         calls += 1;
         Err(Error::Busy)
     }), Err(Error::Busy));
@@ -291,12 +291,12 @@ fn verification_keeps_each_convolution_prefix_by_lease_and_restores_before_overw
     let mut copy = |source, destination| copies.push(modelos_core::gpu::program::CopyOperands { source, destination, bytes: cell as u32 });
     for q in requests { copy(histories.address() + (u64::from(q.slot) * 3 + u64::from(q.previous - 1)) * cell, state.address() + u64::from(q.slot) * cell); }
     for q in requests { for column in 0..q.tokens { copy(state.address() + u64::from(q.slot) * cell, histories.address() + (u64::from(q.slot) * 3 + u64::from(column)) * cell); } }
-    let pointers: &[(&[u8], MappedRange<'_>)] = &[
-        (b"projected_qkvz", packed), (b"projected_ba", ba), (b"conv_state", state), (b"conv_weight", weight), (b"indices", indices),
-        (b"conv.qkv", qkv), (b"conv.z", z), (b"conv.b", b), (b"conv.a", a),
-        (b"qkv", qkv), (b"a", a), (b"b", b), (b"a_log", a_log), (b"dt_bias", dt),
-        (b"state_indices", temporal), (b"cu_seqlens", cu), (b"accepted", accepted), (b"recurrent_state", recurrent),
-        (b"z", z), (b"norm_weight", norm), (b"normalized", output),
+    let pointers: &[(&[u8], MappedRange<'_>, (u16, u64))] = &[
+        (b"projected_qkvz", packed, (0, 0)), (b"projected_ba", ba, (0, 0)), (b"conv_state", state, (0, 0)), (b"conv_weight", weight, (0, 0)), (b"indices", indices, (0, 0)),
+        (b"conv.qkv", qkv, (0, 0)), (b"conv.z", z, (0, 0)), (b"conv.b", b, (0, 0)), (b"conv.a", a, (0, 0)),
+        (b"qkv", qkv, (0, 0)), (b"a", a, (0, 0)), (b"b", b, (0, 0)), (b"a_log", a_log, (0, 0)), (b"dt_bias", dt, (0, 0)),
+        (b"state_indices", temporal, (0, 0)), (b"cu_seqlens", cu, (0, 0)), (b"accepted", accepted, (0, 0)), (b"recurrent_state", recurrent, (0, 0)),
+        (b"z", z, (0, 0)), (b"norm_weight", norm, (0, 0)), (b"normalized", output, (0, 0)),
     ];
     #[derive(Debug, PartialEq)]
     enum Event {

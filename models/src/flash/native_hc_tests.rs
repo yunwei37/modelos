@@ -109,7 +109,7 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
             _ => unreachable!(),
         }), &[r.residual, r.low, r.scales, r.injection_out, r.mixed, part,
              r.previous_output, r.previous_injection, r.norm, r.down, r.up, r.inject],
-        &mut |step, _| {
+        (&|_| (0, 0), &[]), &mut |step, _| {
             let modelos_core::gpu::program::Step::Kernel { parameters, .. } = step else { panic!("kernel") };
             for i in 0..rows.len() {
                 for (offset, bytes) in [(0,16),(16,1),(40,32),(72,4),(80,88)] {
@@ -139,7 +139,7 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
                 b"rows" => rows, b"eps" => i64::from(g.eps.to_bits()),
                 b"normalized" => 0, b"injected" => 1, b"separate" => separate,
                 _ => unreachable!(),
-            }), &addresses, &mut |step, _| {
+            }), &addresses, (&|_| (0, 0), &[]), &mut |step, _| {
                 let modelos_core::gpu::program::Step::Kernel { role, parameters, grid, block, shared } = step else { panic!("kernel") };
                 if [44,46].contains(&u32::from_le_bytes(role[..4].try_into().unwrap())) {
                     let output = u64::from_le_bytes(parameters[296..304].try_into().unwrap());

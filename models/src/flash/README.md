@@ -288,7 +288,8 @@ Native port aliases use their initialized argument-frame offsets.
 
 Flash controller passes use the same `activation::preparation::Preparation`
 as Qwen. Binding reads state addresses directly from the round's bank projection
-at the original sparse row ports. Program keys omit the redundant first-group
+at contiguous Program ports for each row's state ranges and five row values;
+there is no private row-value bit encoding. Program keys omit the redundant first-group
 width and MTP front bitmap; the remaining group widths distinguish the original
 MMVF ABIs and PLE/recurrence command topology.
 The original charged template capacity is one shared arena; distinct

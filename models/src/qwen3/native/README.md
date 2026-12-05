@@ -15,16 +15,16 @@ attention and matrix entries retain their declared specialization limits.
 
 The public interface is `Forward::lower`: the OS `compose_program` walks the
 Image's graph with `Forward` as its placement table and evaluates the stage
-records in `modelos.recipe`. Stages declare arguments, address expressions,
-selectors, launches and counter resets. Dense preparation supplies attention scale
+records in `modelos.recipe`. Stages carry the declared config/layer Program ports
+through address expressions, selectors, launches and counter resets. Dense preparation supplies attention scale
 from its geometry facts once per recording and fills selected-row
 COPY operands once for recording or replay; cached Programs only patch these
 ports, without composing the graph. Singleton final-layer row selection stays
 in Rust. After the final
 KV write, hidden-only chunks omit the unused output projection, FFN and norm. Metadata overwrites each live token/index
 entry directly, leaving only query-prefix/counter storage to clear. The composer
-records each evaluated stage into the GPU's sole `Sequence`. These recipes allocate, upload and publish
-nothing. Dependencies are the OS Image, GPU entry and retained Mapping ports.
+records each evaluated stage into the GPU's sole `Sequence`. These recipes allocate no device storage and perform no upload or
+publication. Dependencies are the OS Image, GPU entry and retained Mapping ports.
 The optional adapter tape sizes its per-layer hidden/intermediate storage from
 that forward, rather than a model-sized constant. Source adapter padding is an
 entry ABI. No new training execution follows from tape sizing alone.

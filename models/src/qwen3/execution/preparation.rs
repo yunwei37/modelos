@@ -78,12 +78,6 @@ impl<'a> Preparation<'a> {
         if let Some(program) = self.template.cached(&key, None, None, &[])?.0 { return Ok((program, copies)); }
         slot.begin_recording();
         let (mut storage, relocations) = slot.recording_storage(windows, local);
-        let mut config = plan.config;
-        let mut layers = plan.layers.to_vec();
-        let fields = core::slice::from_raw_parts_mut(core::ptr::addr_of_mut!(config).byte_add(core::mem::offset_of!(model::ForwardConfig, ids)).cast(), plan.config.addresses().len());
-        let layer_fields = core::slice::from_raw_parts_mut(layers.as_mut_ptr().cast::<u64>(), layers.len() * 10);
-        for (port, field) in fields.iter_mut().chain(layer_fields).enumerate() { *field = (port as u64 + 1) << 32; }
-        let plan = model::Forward { config, layers: &layers };
         let mut sequence = storage.record(relocations, &[]);
         for (i, copy) in copies.iter().take(upload_count).enumerate() {
             sequence.copy(copy.source, copy.destination, copy.bytes, None, Some(i))?;
@@ -104,15 +98,12 @@ impl<'a> Preparation<'a> {
                 Step::Kernel { role, parameters, grid, block, shared } => {
                     let entry = registry.entries.iter().find(|entry| entry.source().role == role).ok_or(gpu::Error::Missing)?;
                     sequence.kernel(entry.resources(), entry.template(), parameters, grid, block, shared, None, entry.vendor)?;
-                    for pointer in pointers {
-                        let value = u64::from_le_bytes(parameters[pointer..pointer + 8].try_into().unwrap());
-                        sequence.argument(pointer, (value >> 32) as u16, value & !u64::from(u32::MAX), 1);
-                    }
+                    for (offset, port, base, scale) in pointers { sequence.argument(offset, port, base, scale); }
                     Ok(())
                 }
                 Step::Copy { source, destination, bytes } => {
                     sequence.copy(source, destination, bytes, None, None)?;
-                    sequence.copy_arguments([source, destination].map(|value| ((value >> 32) as u16, value & !u64::from(u32::MAX))));
+                    sequence.copy_arguments(core::array::from_fn(|_| { let (_, port, base, _) = pointers.next().unwrap(); (port, base) }));
                     Ok(())
                 },
             })

@@ -80,7 +80,7 @@ impl<'image> Model<'image> {
                 conv_weight.address(), history.address(), p.input.address(),
                 projection_weights[0].address(), projection_weights[1].address(),
                 p.key.address(), p.value.address(),
-            ], &mut |step, _| {
+            ], (&|_| (0, 0), &[]), &mut |step, _| {
                 let Step::Kernel { role, parameters, grid, block, shared } = step
                     else { return Err(Error::Invalid) };
                 let index = u32::from_le_bytes(role[..4].try_into().unwrap());

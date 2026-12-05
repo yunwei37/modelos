@@ -88,10 +88,10 @@ print(json.dumps(dict(calls=out,names=names)))
                 let groups = [V::BankGroup::new(&bank, 0, rows)];
                 let vocabulary = V::Vocabulary { model: &model, registry, operands: &maps,
                     banks: V::BankGroups::new(&groups, rows), plans: &[], positions: None, input: None, patch_copies: false };
-                let mut o: [_; 9] = core::array::from_fn(|i| Resolved { kind: 0,
+                let mut o: [_; 9] = core::array::from_fn(|i| Resolved { index: 0, kind: 0,
                     value: arena.virtual_address() + i as u64 * (256 << 10), bytes: 256 << 10 });
                 o[3].bytes = if rows == 1 { 4 } else { 0 };
-                o[8] = Resolved { kind: 0, value: phase, bytes: 0 };
+                o[8] = Resolved { index: 0, kind: 0, value: phase, bytes: 0 };
                 let actual = V::tests::observe(&vocabulary, "native_gdn_phase", 0, rows, &o, key);
                 assert_eq!(actual.len(), if phase == 0 { rows as usize } else { 1 });
                 let a = &actual[0];

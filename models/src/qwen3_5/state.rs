@@ -242,8 +242,8 @@ impl Model<'_, Schema<'_>> {
         layout: Layout,
         state: MappedRange<'_>,
         lease: u32,
-        indices: [MappedRange<'_>; 2], cores: u32,
-        mut sink: impl FnMut(modelos_core::gpu::program::Step<'_>, &mut dyn Iterator<Item = usize>) -> Result<()>,
+        indices: [MappedRange<'_>; 2], cores: u32, ports: [(u16, u64); 2],
+        mut sink: impl FnMut(modelos_core::gpu::program::Step<'_>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>) -> Result<()>,
     ) -> Result<()> {
         let slot = u64::from(layout.canonical_slot(lease));
         let hidden = layout.mtp_hidden(state, lease, 0);
@@ -260,7 +260,7 @@ impl Model<'_, Schema<'_>> {
                 b"source_layer_stride" => (source_stride / 2) as i64,
                 b"destination_layer_stride" => (destination_stride / 2) as i64,
                 _ => return Err(modelos_core::gpu::Error::Unsupported),
-            }), &[destination, source, indices[index].address()], &mut sink)?;
+            }), &[destination, source, indices[index].address()], (&|_| (0, 0), &[ports[0], ports[0], ports[1]]), &mut sink)?;
         }
         Ok(())
     }

@@ -20,7 +20,7 @@ fn launch(w: &[u32], stride: u32, v: [MappedRange<'_>; 3]) -> (Vec<u8>, [u32; 3]
     Recipe::parse(&bytes).unwrap().stage(b"index_select", 0, |name| Ok(match name {
         b"rows" => w[0], b"columns" => w[1], b"vocab" => w[2],
         b"blocks" => w[3], b"stride" => stride, _ => unreachable!(),
-    }.into()), &[output.address(), weight.address(), indices.address()], &mut |c, _| {
+    }.into()), &[output.address(), weight.address(), indices.address()], (&|_| (0, 0), &[]), &mut |c, _| {
         if let Step::Kernel { parameters, grid, block, shared, .. } = c {
             out = Some((parameters.to_vec(), grid, block, shared));
         }
