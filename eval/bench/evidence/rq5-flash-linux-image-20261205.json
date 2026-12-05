@@ -187,5 +187,34 @@
     "gpu_started": false,
     "logs": "/workspaces/.agent-state/coordinator/pod-agents/t-0919-vfio-fix-rq5-flash-linux-image-and-refresh-summary/evidence",
     "remaining": "Inference completion, TPOT, owner cycles, threads, interrupts and module text must be observed by the next existing RQ5-M1 slot. No extra slot or guest was started."
+  },
+  "integration": {
+    "parent": "8edaac2eb",
+    "additional_report": "results/bench/20261205T090010Z-2e6b051b6-modelos-g485.json",
+    "additional_latest_coordinates": 37,
+    "coverage": [
+      340,
+      140,
+      670
+    ],
+    "scheduled_selection": {
+      "scene": "rq5-flash-linux-image-sample20",
+      "limit_s": 1740,
+      "gpu_started": false,
+      "proof": "/workspaces/.agent-state/coordinator/pod-agents/t-0919-vfio-fix-rq5-flash-linux-image-and-refresh-summary/evidence/rq5-committed-dry/suite.json"
+    },
+    "source_delta": {
+      "rust": 0,
+      "python": -6,
+      "tests": 0
+    },
+    "builds_passed": 8,
+    "python_tests_passed": 11,
+    "current_image": {
+      "path": "/local-nvme/model-disks/flash-live8/flash-parts.raw",
+      "bytes": 304487936,
+      "modified_ns": 1796462776081348998
+    },
+    "decoder": "--parts model/factory and --loads passed after integration"
   }
 }
