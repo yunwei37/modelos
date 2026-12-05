@@ -228,7 +228,7 @@ impl<'a> FlashSlot<'a> {
                 release,
             },
             after: 0,
-        })?;
+        });
         self.assist(step)?;
         Ok(())
     }

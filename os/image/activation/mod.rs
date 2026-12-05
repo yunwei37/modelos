@@ -273,7 +273,7 @@ impl Activation {
                 after: 0,
             }],
             &[],
-        )?);
+        ));
         Ok(())
     }
     /// One bounded original disk/Step action per existing owner pass. Only the

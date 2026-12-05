@@ -702,6 +702,15 @@ impl<'a> Booted<'a, super::ports::Mapped<'a>> {
     ) -> Result<
         crate::gpu::page_tables::mmu::Mmu<'a, super::ports::ArenaRam<'a>, super::ports::Shared<'a>>,
     > {
-        self.hardware.take_mmu()
+        use super::ports::{ArenaRam, Shared};
+        let hardware = &mut self.hardware;
+        if hardware.mmu_taken { return Err(Error::Busy) }
+        let mmu = crate::gpu::page_tables::mmu::Mmu::inherit_ports(Shared(hardware.bar), ArenaRam(hardware.ram))
+            .map_err(|(e, _, _)| match e {
+                crate::memory::Error::Busy => Error::Busy,
+                _ => Error::Invalid,
+            })?;
+        hardware.mmu_taken = true;
+        Ok(mmu)
     }
 }

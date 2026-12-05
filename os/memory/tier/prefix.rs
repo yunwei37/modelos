@@ -743,7 +743,7 @@ impl Store {
             let (mut transfers, storage) = self.spare.take().unwrap_or_default();
             transfers.try_reserve(self.pending.len())?;
             let mut step = Step::open_in(self.pending[0].ticket, &[], storage);
-            step.append(Node { device: 0, op: Op::Move { plan: &*ptr::addr_of!(self.frames[first].copy) }, after: 0 })?;
+            step.append(Node { device: 0, op: Op::Move { plan: &*ptr::addr_of!(self.frames[first].copy) }, after: 0 });
             step.seal();
             native.device_mut().clear_prepared();
             for op in self.pending.iter().filter(|p| !p.done && p.kind == Kind::Save) {
@@ -1203,7 +1203,7 @@ mod tests {
                     after: 0,
                 }],
                 &[],
-            ).unwrap();
+            );
             assert_eq!(step.post_ready(&mut [&mut BusyCopy]), Ok(0));
             gpu.prefix.step = Some(StepTicket::new(step, alloc::vec![(slot, transfer.0, transfer.1)], None));
             assert_eq!(m.free(object), Err(memory::Error::Busy));

@@ -204,8 +204,7 @@ fn same_memory_pins_reach_existing_channel_and_device_with_original_ce_packet() 
             after: 0,
         }],
         &[],
-    )
-    .unwrap();
+    );
     assert_eq!(step.post_ready(&mut [&mut device]), Ok(1));
     assert_eq!(device.poll(), Ok(None));
     assert_eq!(owner.memory.free(arena), Err(memory::Error::Busy));
@@ -253,8 +252,7 @@ fn same_memory_pins_reach_existing_channel_and_device_with_original_ce_packet() 
             after: 0,
         }],
         &[],
-    )
-    .unwrap();
+    );
     assert_eq!(clear_step.post_ready(&mut [&mut clear_device]), Ok(1));
     assert_eq!(clear_device.poll(), Ok(None));
     assert_eq!(owner.memory.free(arena), Err(memory::Error::Busy));
@@ -349,8 +347,7 @@ fn same_memory_pins_reach_existing_channel_and_device_with_original_ce_packet() 
             after: 0,
         }],
         &[],
-    )
-    .unwrap();
+    );
     assert_eq!(loan_step.post_ready(&mut [&mut model]), Ok(1));
     assert_eq!(model.poll(), Ok(None));
     loan_step.cancel();

@@ -119,9 +119,7 @@ impl<'a> Lease<'a> {
     /// original context. A release flag without collected tickets is not enough.
     pub unsafe fn release(mut self) -> core::result::Result<(), Self> {
         let slots = &mut *self.pool.slots.get();
-        if self.taken.as_ref().is_none_or(|t| t.channel.in_flight())
-            || slots[self.at].is_some()
-        {
+        if self.taken.as_ref().is_none_or(|t| t.channel.in_flight()) {
             return Err(self);
         }
         slots[self.at] = self.taken.take();

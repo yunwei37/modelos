@@ -66,7 +66,7 @@ fn busy_preserves_preparation_and_cancel_waits_for_exact_ticket() {
         next_id(u64::MAX),
         Err(Error::Capacity)
     ));
-    let mut flight = StepTicket::new(crate::step::Step::new(id, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]).unwrap(),
+    let mut flight = StepTicket::new(crate::step::Step::new(id, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]),
         (slot, Rc::clone(&held)), None);
     assert_eq!(flight.step.post_ready(&mut devices), Ok(0));
     assert!(slots.reserve().is_none());
@@ -195,7 +195,7 @@ fn retained_ranges_upload_once_then_patch_and_cancellation_requires_a_new_fence(
         let nodes = [Node { device: 0, op: Op::Gpu, after: 0 }];
         let serial = next_id(0).unwrap();
         let mut open = crate::step::Step::open(serial, &[]);
-        open.append(nodes[0]).unwrap();
+        open.append(nodes[0]);
         let mut step = unsafe { bound.prepare_step(open, None) };
         assert_eq!(step.step.post_ready(&mut [&mut gpu]), Ok(1));
         assert_eq!(unsafe { fifo.add(round % 2).read() }, areas.push.address() + (skip * 4) as u64
@@ -372,7 +372,7 @@ fn recording_rebinds_at(offsets: (usize, usize)) {
         }];
         let serial = next_id(0).unwrap();
         let mut open = crate::step::Step::open(serial, &[]);
-        open.append(nodes[0]).unwrap();
+        open.append(nodes[0]);
         let step = unsafe { bound.prepare_step(open, None) };
         let mut flight = step;
         assert_eq!(flight.step.post_ready(&mut [&mut gpu]), Ok(1));
@@ -431,7 +431,7 @@ fn only_a_completed_program_keeps_its_slot_device_image() {
         let binding = bound(slots.reserve().unwrap());
         let binding = if vendor { BoundProgram::vendor(binding.slot) } else { binding };
         let mut step = unsafe { binding.prepare_step(
-            crate::step::Step::new(next_id(0).unwrap(), &nodes, &[]).unwrap(), None) };
+            crate::step::Step::new(next_id(0).unwrap(), &nodes, &[]), None) };
         assert_eq!(step.step.post_ready(&mut devices), Ok(1 + usize::from(gpu_accepts)));
         assert_eq!(image.get(), 1, "a peer acceptance does not complete the Program upload");
         if cancel { step.cancel(); }

@@ -103,7 +103,7 @@ fn version_publication_waits_for_explicit_step_completion_and_uses_consumed_inpu
     let consumed = [10, 11, 12];
     r.begin_write(serial, work[0].position);
     assert_eq!(r.writer(), Some(serial));
-    let mut step = Step::new(serial, &nodes, &work).unwrap();
+    let mut step = Step::new(serial, &nodes, &work);
     let mut queue = CpuQueue::<1>::new();
     let (mut device, mut worker) = queue.split().unwrap();
     assert_eq!(step.post_ready(&mut [&mut device]), Ok(1));
@@ -138,7 +138,7 @@ fn version_publication_waits_for_explicit_step_completion_and_uses_consumed_inpu
     }];
     let cancel_serial = next_id(0).unwrap();
     r.begin_write(cancel_serial, cancel_work[0].position);
-    let mut step = Step::new(cancel_serial, &nodes, &cancel_work).unwrap();
+    let mut step = Step::new(cancel_serial, &nodes, &cancel_work);
     assert_eq!(step.post_ready(&mut [&mut device]), Ok(1));
     step.cancel();
     assert!(unsafe { step.retirement() }.is_none());

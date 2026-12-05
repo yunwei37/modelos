@@ -165,7 +165,7 @@ impl<'a> Binding<'a> {
             RetainedRound::Target { sampled } => (*sampled, batch),
             RetainedRound::Mtp(flight) => (flight.round.sampled, &flight.round.work[..batch.len()]),
         };
-        step.append(modelos_core::step::Node { device: 0, op: modelos_core::step::Op::Gpu, after: 0 }).map_err(stage(10))?;
+        step.append(modelos_core::step::Node { device: 0, op: modelos_core::step::Op::Gpu, after: 0 });
         let assignments = self.inputs.assigned;
         for (work, assignment) in work.iter().zip(assignments) {
             assignment.begin_write(step.id(), work.position);

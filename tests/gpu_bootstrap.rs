@@ -241,7 +241,6 @@ fn step() -> Step<'static> {
         }],
         &[],
     )
-    .unwrap()
 }
 fn run(ex: &mut Executor<'_, Mock>, s: &mut Step<'_>) -> bool {
     for _ in 0..2000 {

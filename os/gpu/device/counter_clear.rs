@@ -161,7 +161,7 @@ impl Clear {
                     device: 1,
                     op: Op::Gpu,
                     after: 0,
-                })?;
+                });
                 step.seal();
                 self.clearing = true;
             }
@@ -203,7 +203,7 @@ impl Clear {
                 batch: SlotBatch::new(&mut self.mapping, 0, 1),
             },
             after: 0,
-        })?;
+        });
         step.post_ready(&mut [&mut SlotDevice {
             inflight: &mut self.map,
             space,

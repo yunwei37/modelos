@@ -378,7 +378,7 @@ impl ReadLanes {
             device: self.first + lane,
             op: Op::Move { plan },
             after: 0,
-        })?;
+        });
         let mut read = ReadCompletion { node, tag, geometry: planned, to: start, padding: [0; 1024] };
         let end = planned.leading + planned.logical;
         ptr::copy_nonoverlapping(start, read.padding.as_mut_ptr(), planned.leading);

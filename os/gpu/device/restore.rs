@@ -102,7 +102,7 @@ impl<'a, S: BlockQueue> Restore<'a, S> {
                 after: 0,
             }],
             &[],
-        )?, (), None));
+        ), (), None));
         Ok(())
     }
     /// Initial schedule policy only; a published schedule is never replaced.

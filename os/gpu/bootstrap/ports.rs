@@ -122,7 +122,7 @@ pub unsafe trait Pci {
     fn write(&mut self, bdf: u64, offset: u64, width: u64, value: u64) -> Result<()>;
 }
 /// Same retained serialized BAR register port used by GSP and MMU.
-pub struct Shared<'a>(&'a RefCell<Mmio<'a>>);
+pub struct Shared<'a>(pub(super) &'a RefCell<Mmio<'a>>);
 impl Registers for Shared<'_> {
     fn read32(&mut self, a: u64) -> resources::Result<u32> {
         self.0
@@ -141,13 +141,13 @@ impl Registers for Shared<'_> {
 /// clocks and scratch remain outside any allocator/transport duplication.
 #[must_use = "Retain actual aliases and firmware DMA storage through reset/drain"]
 pub struct Mapped<'a> {
-    bar: &'a RefCell<Mmio<'a>>,
+    pub(super) bar: &'a RefCell<Mmio<'a>>,
     bars: &'a [Bar<'a>],
-    ram: &'a [Ram<'a>],
+    pub(super) ram: &'a [Ram<'a>],
     clock: &'a mut dyn Clock,
     pci: &'a mut dyn Pci,
     queue: Option<Queue<'a, Shared<'a>>>,
-    mmu_taken: bool,
+    pub(super) mmu_taken: bool,
 }
 impl<'a> Mapped<'a> {
     /// # Safety
@@ -173,26 +173,6 @@ impl<'a> Mapped<'a> {
             queue: None,
             mmu_taken: false,
         }
-    }
-    /// Handoff one persistent MMU sequence over these SAME retained BAR/arena
-    /// ports. Only the exact completed Booted owner may call this; metadata
-    /// parsing alone cannot grant it. Unknown/busy refusal returns no new MMU.
-    pub(crate) fn take_mmu(
-        &mut self,
-    ) -> Result<super::super::page_tables::mmu::Mmu<'a, ArenaRam<'a>, Shared<'a>>> {
-        if self.mmu_taken {
-            return Err(Error::Busy);
-        }
-        let mmu = super::super::page_tables::mmu::Mmu::inherit_ports(
-            Shared(self.bar),
-            ArenaRam(self.ram),
-        )
-        .map_err(|(e, _, _)| match e {
-            crate::memory::Error::Busy => Error::Busy,
-            _ => Error::Invalid,
-        })?;
-        self.mmu_taken = true;
-        Ok(mmu)
     }
     fn ram(&self, a: u64, n: u64) -> Result<&Ram<'a>> {
         self.ram
@@ -348,7 +328,7 @@ unsafe impl Hardware for Mapped<'_> {
 
 /// Only original retained boot arenas resolve RAM page-table words. Immutable
 /// Program/tokenizer payloads and unrelated Kernel objects are not admitted.
-pub struct ArenaRam<'a>(&'a [Ram<'a>]);
+pub struct ArenaRam<'a>(pub(super) &'a [Ram<'a>]);
 impl ArenaRam<'_> {
     fn at(&self, address: u64, words: usize) -> crate::memory::Result<(&Ram<'_>, usize)> {
         let bytes = words.checked_mul(8).ok_or(crate::memory::Error::Invalid)?;

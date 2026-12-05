@@ -11,7 +11,7 @@ use crate::{
     Error, Result,
 };
 /// The one Op a SlotDevice accepted and has not completed.
-pub(crate) type Inflight = Option<(Ticket, Op<'static>, u64, Option<u64>)>;
+pub(crate) type Inflight = Option<(Ticket, SlotBatch, bool, u64, Option<u64>)>;
 pub(crate) struct SlotDevice<'a, 'c> {
     pub inflight: &'a mut Inflight,
     pub space: &'a mut Space<'c>,
@@ -21,32 +21,25 @@ impl Device for SlotDevice<'_, '_> {
         if self.inflight.is_some() {
             return Ok(Posted::Busy);
         }
-        *self.inflight = Some((
-            ticket,
-            match *op {
-                Op::Map { batch } => Op::Map { batch },
-                Op::Unmap { batch } => Op::Unmap { batch },
-                _ => return Err(Error::Invalid),
-            },
-            crate::platform::envelope::now_ns(), None,
-        ));
+        let (batch, map) = match *op {
+            Op::Map { batch } => (batch, true),
+            Op::Unmap { batch } => (batch, false),
+            _ => return Err(Error::Invalid),
+        };
+        *self.inflight = Some((ticket, batch, map, crate::platform::envelope::now_ns(), None));
         Ok(Posted::Accepted)
     }
     fn poll(&mut self) -> Result<Option<Completion>> {
-        let Some((ticket, op, began, _)) = *self.inflight else {
+        let Some((ticket, batch, map, began, _)) = *self.inflight else {
             return Ok(None);
         };
         // Safety: `SlotBatch::new`'s contract, held until this completion.
-        let done = match op {
-            Op::Map { batch } => unsafe { self.map(batch) }?,
-            Op::Unmap { batch } => unsafe { self.unmap(batch) }?,
-            _ => return Err(Error::Invalid),
-        };
+        let done = unsafe { if map { self.map(batch) } else { self.unmap(batch) } }?;
         if !done {
             return Ok(None);
         }
         let now = crate::platform::envelope::now_ns();
-        let (_, _, _, fence) = self.inflight.take().unwrap();
+        let (_, _, _, _, fence) = self.inflight.take().unwrap();
         crate::image::activation::timing::observe(2, now.saturating_sub(began));
         if let Some(begin) = fence { crate::image::activation::timing::observe(3, now.saturating_sub(begin)); }
         Ok(Some(Completion { ticket, result: Ok(()), busy_ns: now.saturating_sub(began) }))
@@ -133,7 +126,7 @@ impl SlotDevice<'_, '_> {
             return Ok(());
         }
         if let Some(fence) = self.space.invalidate().map_err(|_| Error::Engine)? {
-            if let Some((_, _, _, began)) = self.inflight.as_mut() {
+            if let Some((_, _, _, _, began)) = self.inflight.as_mut() {
                 began.get_or_insert(crate::platform::envelope::now_ns());
             }
             for slot in indices.map(|i| &mut *slots.add(i)) {
@@ -173,7 +166,7 @@ impl SlotStep {
     fn drive(&mut self, op: Op<'static>, space: &mut Space<'_>) -> Result<bool> {
         let (step, inflight) = self.0.get_or_insert_with(|| {
             let mut step = Step::open_in(1, &[], core::mem::take(&mut self.1));
-            step.append(Node { device: 0, op, after: 0 }).unwrap();
+            step.append(Node { device: 0, op, after: 0 });
             step.seal();
             (StepTicket::new(step, (), None), None)
         });

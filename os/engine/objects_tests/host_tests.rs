@@ -304,7 +304,7 @@ impl Runtime<'static> for Host {
                 release: Release::NONE,
             },
             after: 0,
-        })?;
+        });
         Ok(unsafe { bound(plan.1).prepare_step(step, None) })
     }
     fn retire(

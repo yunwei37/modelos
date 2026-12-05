@@ -101,7 +101,7 @@ impl<S: BlockQueue> System<S> {
         }));
         self.step = Some(StepTicket::new(Step::new(self.phase, &[Node {
             device: 0, op: Op::Move { plan: &*cell }, after: 0,
-        }], &[])?, (), None));
+        }], &[]), (), None));
         Ok(())
     }
     /// Advance the same metadata Step once; errors retain all accepted DMA owners.

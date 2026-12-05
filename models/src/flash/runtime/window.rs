@@ -25,7 +25,7 @@ impl<'a> FlashSlot<'a> {
                     release: Release::NONE,
                 },
                 after: 0,
-            })?;
+            });
         }
         Ok(())
     }

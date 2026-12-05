@@ -219,7 +219,7 @@ impl<'c> Resources<'c> {
                 device: 0,
                 op: Op::Map { batch: SlotBatch::new(self.slots, MAPS, MAPS + 1) },
                 after: 0,
-            })?;
+            });
             self.step = Some(step);
             self.mapped = true;
             self.done = false;
@@ -255,7 +255,7 @@ impl<'c> Resources<'c> {
                 device: 1,
                 op: Op::Move { plan: movement },
                 after: 1,
-            })?;
+            });
         }
         let step = self.step.as_mut().ok_or(Error::State)?;
         if self.mover.is_some() && step.completed_node(1).is_ok() {
@@ -280,7 +280,7 @@ impl<'c> Resources<'c> {
                     batch: SlotBatch::of(self.slots, plan.spans[..plan.count].iter().map(|span| span.slot)),
                 },
                 after: step.node_count() as u16,
-            })?;
+            });
             step.seal();
         }
         let step = self.step.as_mut().ok_or(Error::State)?;

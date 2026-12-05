@@ -122,8 +122,7 @@ fn state_save_and_restore_operands_require_the_original_step_fence() {
                 after: 0,
             }],
             &[],
-        )
-        .unwrap();
+        );
         step.post_ready(&mut [&mut device]).unwrap();
         assert_eq!(step.status(), Status::Running);
         assert!(

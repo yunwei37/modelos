@@ -62,7 +62,7 @@ fn owner_polls_fanout_backpressure_and_join() {
         Node { device: 2, op: cpu_op, after: 0 },
         Node { device: 1, op: cpu_op, after: 1 },
     ];
-    let mut step = Step::new(10, &nodes, &[]).unwrap();
+    let mut step = Step::new(10, &nodes, &[]);
     let mut disk = Queue::default();
     let mut cpu = Queue {
         busy: true,
@@ -103,7 +103,7 @@ fn cancellation_drains_the_accepted_ticket() {
         after: 0,
     }];
     let mut q = Queue::default();
-    let mut step = Step::new(7, &nodes, &[]).unwrap();
+    let mut step = Step::new(7, &nodes, &[]);
     step.post_ready(&mut [&mut q]).unwrap();
     step.cancel();
     assert_eq!(step.status(), Status::Draining);
@@ -148,7 +148,7 @@ fn pending_worker_copy_retains_its_ticket_and_release_until_retirement() {
             let (mut device, mut worker) = queue.split().unwrap();
             let mut gpu = Queue::default();
             let id = next_id(0).unwrap();
-            let mut ticket = StepTicket::new(Step::new(id, &nodes, &[]).unwrap(), (), None);
+            let mut ticket = StepTicket::new(Step::new(id, &nodes, &[]), (), None);
             assert_eq!(ticket.step.post_ready(&mut [&mut device, &mut gpu]), Ok(1));
             assert!(ticket.step.flag_blocked, "the CPU waits for its producer");
             gpu.busy = true; // The accepted Program waits for the worker's release.
@@ -203,7 +203,7 @@ fn a_copy_posts_after_the_worker_publishes_and_its_consumer_waits_for_its_releas
         Node { device: 0, op: Op::Move { plan: &plan }, after: 0 },
         Node { device: 1, op: consumer, after: 0 },
     ];
-    let mut step = Step::new(5, &nodes, &[]).unwrap();
+    let mut step = Step::new(5, &nodes, &[]);
     let (mut disk, mut cpu) = (Queue::default(), Queue::default());
     assert_eq!(step.post_ready(&mut [&mut disk, &mut cpu]), Ok(0), "the worker has not published");
     assert!(disk.ticket.is_none() && cpu.ticket.is_none());
@@ -246,7 +246,7 @@ fn fenced_failure_blocks_dependents_without_losing_other_ownership() {
     ];
     let mut a = Queue::default();
     let mut b = Queue::default();
-    let mut step = Step::new(4, &nodes, &[]).unwrap();
+    let mut step = Step::new(4, &nodes, &[]);
     assert_eq!(step.post_ready(&mut [&mut a, &mut b]), Ok(2));
     let c = a.poll().unwrap().unwrap();
     step.complete(Completion { result: Err(Error::Engine), ..c }).unwrap();
@@ -304,7 +304,7 @@ fn a_multi_node_round_produces_its_exact_terminal_proof() {
             count: 1,
         },
     ];
-    let mut step = Step::new(7, &nodes, &work).unwrap();
+    let mut step = Step::new(7, &nodes, &work);
     assert!(unsafe { step.retirement() }.is_none());
     let mut a = Queue::default();
     let mut b = Queue::default();
@@ -437,7 +437,7 @@ fn a_step_sorts_the_busy_time_by_the_kind_of_op_that_fenced() {
         Node { device: 0, op: gpu, after: 0 },
         Node { device: 1, op: cpu, after: 0 },
     ];
-    let mut step = Step::new(7, &nodes, &[]).unwrap();
+    let mut step = Step::new(7, &nodes, &[]);
     let (mut a, mut b) = (Queue::default(), Queue::default());
     let mut devices: [&mut dyn Device; 2] = [&mut a, &mut b];
     step.post_ready(&mut devices).unwrap();
@@ -462,23 +462,22 @@ fn gpu_node() -> Node<'static> {
 fn an_open_step_grows_until_sealed_and_an_empty_sealed_step_is_complete() {
     let mut step = Step::open(3, &[]);
     assert_eq!(step.status(), Status::Ready);
-    assert_eq!(step.append(gpu_node()), Ok(0));
-    assert_eq!(step.append(gpu_node()), Ok(1));
+    assert_eq!(step.append(gpu_node()), 0);
+    assert_eq!(step.append(gpu_node()), 1);
     step.seal();
     assert_eq!(step.status(), Status::Ready);
     assert!(!step.is_drained());
-    let empty = Step::new(4, &[], &[]).unwrap();
+    let empty = Step::new(4, &[], &[]);
     assert_eq!((empty.id(), empty.status()), (4, Status::Complete));
     assert!(empty.is_drained());
 }
 
 #[test]
-fn a_step_holds_at_most_a_u16_worth_of_nodes() {
+fn owner_node_indices_cover_the_u16_ticket_range() {
     let mut step = Step::open(1, &[]);
     for at in 0..=u16::MAX {
-        assert_eq!(step.append(gpu_node()), Ok(at));
+        assert_eq!(step.append(gpu_node()), at);
     }
-    assert_eq!(step.append(gpu_node()), Err(Error::Capacity));
     assert_eq!(step.completed_node(u16::MAX).err(), Some(Error::State));
     assert_eq!(step.status(), Status::Ready);
 }
@@ -486,7 +485,7 @@ fn a_step_holds_at_most_a_u16_worth_of_nodes() {
 #[test]
 fn a_cancelled_or_refused_step_takes_no_more_nodes_and_posts_nothing() {
     let mut cancelled = Step::open(1, &[]);
-    cancelled.append(gpu_node()).unwrap();
+    cancelled.append(gpu_node());
     cancelled.cancel();
     let mut q = Queue::default();
     assert_eq!(cancelled.post_ready(&mut [&mut q]), Ok(0));
@@ -503,7 +502,7 @@ fn a_cancelled_or_refused_step_takes_no_more_nodes_and_posts_nothing() {
 
 #[test]
 fn a_completion_uses_the_posted_ticket_op_and_checks_its_bounds() {
-    let mut step = Step::new(5, &[gpu_node(), gpu_node()], &[]).unwrap();
+    let mut step = Step::new(5, &[gpu_node(), gpu_node()], &[]);
     let mut q = Queue::default();
     assert_eq!(step.post_ready(&mut [&mut q]), Ok(1));
     let completion = q.poll().unwrap().unwrap();
@@ -524,7 +523,7 @@ fn a_post_error_fails_the_step_and_keeps_it_draining_until_the_op_fences() {
             Ok(None)
         }
     }
-    let mut step = Step::new(8, &[gpu_node()], &[]).unwrap();
+    let mut step = Step::new(8, &[gpu_node()], &[]);
     assert_eq!(step.post_ready(&mut [&mut Failing]), Err(Error::Engine));
     assert_eq!(step.failure(), Some(Error::Engine));
     // The device may own the Op: its memory stays reserved.
@@ -538,7 +537,7 @@ fn a_post_error_fails_the_step_and_keeps_it_draining_until_the_op_fences() {
 
 #[test]
 fn a_node_is_inspectable_only_after_its_own_op_fenced() {
-    let mut step = Step::new(9, &[gpu_node(), gpu_node()], &[]).unwrap();
+    let mut step = Step::new(9, &[gpu_node(), gpu_node()], &[]);
     assert_eq!(step.completed_node(0).err(), Some(Error::State));
     assert_eq!(step.completed_node(7).err(), Some(Error::State));
     let mut q = Queue::default();
@@ -553,8 +552,8 @@ fn a_node_is_inspectable_only_after_its_own_op_fenced() {
 #[test]
 fn an_open_step_accepts_prepared_nodes_and_a_device_failure_fails_the_step() {
     let mut step = Step::open(6, &[]);
-    step.append(gpu_node()).unwrap();
-    step.append(gpu_node()).unwrap();
+    step.append(gpu_node());
+    step.append(gpu_node());
     assert_eq!((step.status(), step.completed_node(0).err()), (Status::Ready, Some(Error::State)));
     let mut q = Queue::default();
     for _ in 0..2 {
@@ -563,13 +562,13 @@ fn an_open_step_accepts_prepared_nodes_and_a_device_failure_fails_the_step() {
     }
     assert_eq!((step.id(), step.node_count(), step.status()), (6, 2, Status::Ready));
     assert!(!step.is_drained(), "an activation may still append before sealing");
-    step.append(Node { after: 2, ..gpu_node() }).unwrap();
+    step.append(Node { after: 2, ..gpu_node() });
     step.seal();
     assert!(!step.is_drained(), "sealing does not complete its last Op");
     step.post_ready(&mut [&mut q]).unwrap();
     step.complete(q.poll().unwrap().unwrap()).unwrap();
     assert_eq!(step.status(), Status::Complete);
-    let mut failing = Step::new(7, &[gpu_node()], &[]).unwrap();
+    let mut failing = Step::new(7, &[gpu_node()], &[]);
     failing.post_ready(&mut [&mut q]).unwrap();
     let mut done = q.poll().unwrap().unwrap();
     done.result = Err(Error::Engine);
@@ -580,7 +579,7 @@ fn an_open_step_accepts_prepared_nodes_and_a_device_failure_fails_the_step() {
 
 #[test]
 fn one_ticket_drains_and_reuses_resources_and_graph_storage() {
-    let step = Step::new(19, &[gpu_node(), Node { after: 1, ..gpu_node() }], &[]).unwrap();
+    let step = Step::new(19, &[gpu_node(), Node { after: 1, ..gpu_node() }], &[]);
     let mut task = crate::model::program::StepTicket::new(step, alloc::vec![19u64], None);
     let mut queue = Queue::default();
     for _ in 0..2 { unsafe { task.poll(&mut [&mut queue]) }.unwrap(); }
@@ -595,7 +594,7 @@ fn one_ticket_drains_and_reuses_resources_and_graph_storage() {
     assert_eq!((step.nodes.as_ptr(), step.states.as_ptr()), addresses);
     assert_eq!(step.node_count(), 0);
     assert_eq!(step.complete_prefix, 0);
-    step.append(gpu_node()).unwrap();
+    step.append(gpu_node());
     step.seal();
     let mut task = crate::model::program::StepTicket::new(step, resources, None);
     task.step.post_ready(&mut [&mut queue]).unwrap();

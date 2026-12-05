@@ -262,3 +262,7 @@ directly; its weight/moment/gradient IDs are admission inputs only.
 The activation owner also holds the prefix medium and its share observations.
 Startup and activation read one System pointer and scheduling table from the
 activation owner. Registration reads model names from the retained Image.
+
+The owner constructs each Step with node indices that fit the u16 ticket field.
+`Step::new` and `append` return the built graph and node index directly;
+device submission and completion retain their fallible fence protocol.

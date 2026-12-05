@@ -98,7 +98,7 @@ impl<Q: BlockQueue> ObjectMove<Q> {
             device: 0,
             op: Op::Move { plan },
             after: 0,
-        }).unwrap();
+        });
         step.seal();
         j.step = Some(StepTicket::new(step, (), None));
         Ok(())

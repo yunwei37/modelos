@@ -222,7 +222,7 @@ pub fn complete_step(
         op: Op::Gpu,
         after: 0,
     }];
-    let mut step = Step::new(id, &nodes, batch).unwrap();
+    let mut step = Step::new(id, &nodes, batch);
     let mut device = CopyDevice(None);
     assert_eq!(step.post_ready(&mut [&mut device]), Ok(1));
     let completion = device.poll().unwrap().unwrap();

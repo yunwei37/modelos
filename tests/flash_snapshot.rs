@@ -106,7 +106,7 @@ fn completed(m: &mut ObjectMemory<8, 8>, resources: (Snapshot, Lease), ticket: T
         }
         fn poll(&mut self) -> modelos_core::Result<Option<Completion>> { Ok(self.1.take()) }
     }
-    let step = Step::new(ticket.step, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]).unwrap();
+    let step = Step::new(ticket.step, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]);
     let mut copy = StepTicket::new(step, resources, None);
     let mut device = CopyDevice(result, None);
     for _ in 0..2 {

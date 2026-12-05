@@ -189,3 +189,7 @@ Stage Programs retain their existing Submission and device timing.
 
 Bootstrap context admission rejects repeated native channel identities after
 checking each operation payload boundary.
+
+Only `Booted::take_mmu` hands off the retained BAR/arena MMU sequence;
+its original busy and repeated-handoff refusal remain on that owner.
+Slot-device flight metadata holds its batch and map/unmap direction directly.

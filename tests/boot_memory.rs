@@ -400,7 +400,7 @@ fn original_payloads_use_one_disk_device_and_exact_whole_step_fences() {
     }));
     let mut device = DiskDevice::new(Queue(io.clone()), 4096);
     let nodes = [first.node(0), second.node(0)];
-    let mut step = Step::new(83, &nodes, &[]).unwrap();
+    let mut step = Step::new(83, &nodes, &[]);
     assert_eq!(step.post_ready(&mut [&mut device]), Ok(1));
     let mut first_fenced = false;
     for _ in 0..100 {

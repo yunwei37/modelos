@@ -47,7 +47,7 @@ impl<'a> Job<'a> {
     ) -> Result<ProgramStep<'a>> {
         let (push, release, value) = self.programs.next().unwrap();
         let bound = BoundProgram::image(slot, push, release, value);
-        step.append(Node { device: 0, op: Op::Gpu, after: 0 })?;
+        step.append(Node { device: 0, op: Op::Gpu, after: 0 });
         device.prepare(bound.submission(mappings));
         Ok(bound.prepare_step(step, None))
     }

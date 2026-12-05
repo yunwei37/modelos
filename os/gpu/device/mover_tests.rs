@@ -95,8 +95,7 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
             device: 0,
             op: Op::Move { plan: &disk_move },
             after: 0,
-        })
-        .unwrap();
+        });
         let mut disk = Disk(None);
         assert_eq!(step.post_ready(&mut [&mut disk]), Ok(1));
         step.complete(disk.poll().unwrap().unwrap()).unwrap();
@@ -131,8 +130,7 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
                 device: 1,
                 op: Op::Move { plan: &upload },
                 after: 0,
-            })
-            .unwrap();
+            });
         step.seal();
         assert_eq!(step.post_ready(&mut [&mut disk, &mut mover]), Ok(1));
         if reset { step.refuse(Error::Engine); step.cancel(); assert_eq!(step.status(), Status::Draining); }

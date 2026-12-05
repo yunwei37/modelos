@@ -452,7 +452,7 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
             composition.prelude_copies(|_| Ok(0)).unwrap();
             let prelude = unsafe { &*composition.host_pointer(HostBuffer::Prelude).cast::<PreludeCopies>() };
             let nodes = [Node { device: 0, op: Op::Move { plan: &prelude.declared }, after: 0 }];
-            let mut step = Step::new(92, &nodes, &[]).unwrap();
+            let mut step = Step::new(92, &nodes, &[]);
             assert_eq!(step.post_ready(&mut [unsafe { &mut *composition.host_pointer(HostBuffer::MtpBatch).cast::<PromptBody<'_>>() }.copy.get_mut().as_mut().unwrap()]), Ok(1));
             assert_eq!(slot.release_copy(), Err(Error::State));
             step.complete(unsafe { &mut *composition.host_pointer(HostBuffer::MtpBatch).cast::<PromptBody<'_>>() }.copy.get_mut().as_mut().unwrap().poll().unwrap().unwrap()).unwrap();

@@ -958,11 +958,11 @@ impl Body {
     /// One of Upload's Moves, a node of this Step on the copy engine.
     pub(crate) fn append_gpu(&mut self, plan: &'static Move) -> Result<u16> {
         let device = self.disk.devices.len() + self.weight_disk.as_ref().map_or(0, |d| d.devices.len());
-        self.step.as_mut().ok_or(Error::State)?.step.append(Node {
+        Ok(self.step.as_mut().ok_or(Error::State)?.step.append(Node {
             device,
             op: Op::Move { plan },
             after: 0,
-        })
+        }))
     }
     /// Close this Step to further nodes: the joined stage's last node is in.
     pub(crate) fn seal_gpu(&mut self) -> Result<()> {

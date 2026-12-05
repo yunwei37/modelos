@@ -98,7 +98,7 @@ mod tests {
                     memory.unpin(resources.1);
                     resources.1 = memory.pin(resources.0.object()).unwrap();
                 }
-                let step = Step::new(1, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]).unwrap();
+                let step = Step::new(1, &[Node { device: 0, op: Op::Gpu, after: 0 }], &[]);
                 let mut ticket = StepTicket::new(step, resources, None);
                 let mut device = CopyDevice { completion: None, ready: false,
                     result: if status == Status::Failed(crate::Error::Engine) { Err(crate::Error::Engine) } else { Ok(()) } };

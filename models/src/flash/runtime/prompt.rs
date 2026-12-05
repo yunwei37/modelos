@@ -218,7 +218,7 @@ impl<'a> FlashSlot<'a> {
                             device: 1,
                             op: Op::Cpu { kernel: crate::flash::walk::ROUND, args: step.id(), rows, producer: Producer::NONE, release },
                             after: 0,
-                        })?;
+                        });
                         if !r.device_plan { self.assist(step)?; }
                         Ok(())
                     } else { self.prompt_body(r.inputs.rows(), step, layers, flag, checkout) }
@@ -516,14 +516,14 @@ impl<'a> FlashSlot<'a> {
             device: 0,
             op: Op::Gpu,
             after: 0,
-        })?;
+        });
         if prelude.declared.list().1 != 0 {
             self.borrow_copy(checkout)?;
             step.append(Node {
                 device: 2,
                 op: Op::Move { plan: &prelude.declared },
                 after: 0,
-            })?;
+            });
         }
         Ok((layers, flag))
     }

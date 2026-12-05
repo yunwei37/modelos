@@ -303,3 +303,6 @@ and restores sector neighbours at its original node's completion, before tag
 delivery. ModelDisk uses the shared per-request byte limit directly instead of
 asking every identical ring for it. External extent bounds and device completion
 checks, including NVMe peer visibility, keep their existing admission paths.
+
+ObjectMove appends its single Move to the owner-built Step directly;
+the reserved plan remains pinned until that Step and any queued flush drain.

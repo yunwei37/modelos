@@ -150,7 +150,7 @@ impl<'a, S: BlockQueue> Initialize<'a, S> {
                 self.first_step + self.current as u64,
                 &[load.node(0)],
                 &[],
-            )?);
+            ));
         }
         let step = self.step.as_mut().unwrap();
         if let Some(completion) = self.parts.disk.poll()? {
