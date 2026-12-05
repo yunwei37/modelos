@@ -9,7 +9,6 @@ pub struct Request {
     pub has_initial: bool,
 }
 pub struct Tables<'a> {
-    pub indices: &'a mut [i32],
     pub has_initial: &'a mut [u8],
     pub chunk_indices: &'a mut [i32],
     pub chunk_offsets: &'a mut [i64],
@@ -53,7 +52,6 @@ impl Plan {
         t.chunk_offsets[0] = 0;
         let mut chunk = 0usize;
         for (i, r) in self.requests[..b].iter().enumerate() {
-            t.indices[i] = r.slot as i32;
             t.has_initial[i] = u8::from(r.has_initial);
             for j in 0..r.tokens.div_ceil(self.chunk) {
                 t.chunk_indices[chunk * 2] = i as i32;
@@ -82,18 +80,16 @@ mod tests {
         assert_eq!(plan.chunk(), 64);
     }
     #[test]
-    fn tables_hold_slots_prefix_sums_and_per_chunk_pairs() {
+    fn tables_hold_initial_flags_prefix_sums_and_per_chunk_pairs() {
         let plan = Plan::new(&requests(), 64);
-        let (mut indices, mut has_initial) = ([0i32; 3], [0u8; 3]);
+        let mut has_initial = [0u8; 3];
         let mut chunk_indices = [0i32; 8];
         let mut chunk_offsets = [0i64; 4];
         plan.write(Tables {
-            indices: &mut indices,
             has_initial: &mut has_initial,
             chunk_indices: &mut chunk_indices,
             chunk_offsets: &mut chunk_offsets,
         });
-        assert_eq!(indices, [5, 2, 9]);
         assert_eq!(has_initial, [1, 0, 1]);
         assert_eq!(chunk_indices, [0, 0, 0, 1, 1, 0, 2, 0]);
         assert_eq!(chunk_offsets, [0, 2, 3, 4]);

@@ -36,7 +36,6 @@ pub struct Launch<const N: usize = MAX_PARAMETERS> {
     pub shared: u32,
     pub workspace_bytes: u64,
     pub semaphore_bytes: u64,
-    bindings: alloc::vec::Vec<(usize, u16, u64, u64)>,
 }
 impl<const N: usize> Launch<N> {
     pub fn bytes(&self) -> &[u8] { &self.parameters[..self.bytes] }
@@ -149,7 +148,7 @@ impl<'a> Recipe<'a> {
     /// frame as Image recipes. Widths are the original ABI's scalar alignment.
     pub fn arguments<const N: usize>(fields: impl IntoIterator<Item = (usize, u64)>) -> Launch<N> {
         let mut launch = Launch { parameters: [0; N], bytes: 0, grid: [0; 3],
-            block: [0; 3], shared: 0, workspace_bytes: 0, semaphore_bytes: 0, bindings: alloc::vec::Vec::new() };
+            block: [0; 3], shared: 0, workspace_bytes: 0, semaphore_bytes: 0 };
         for (width, value) in fields {
             let offset = (launch.bytes + width - 1) & !(width - 1);
             launch.field(offset, width, i128::from(value));
@@ -244,9 +243,12 @@ impl<'a> Recipe<'a> {
 
     /// Evaluate a constructed invocation into a frame sized for the caller's ABI.
     pub fn launch_frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64]) -> Result<Launch<N>> {
-        self.frame(entry, args, addresses, &[], &[])
+        self.frame::<N, _>(entry, args, addresses, core::iter::empty(), |_| None, |launch, _| Ok(launch))
     }
-    fn frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64], inputs: &[(u16, u64, u64)], pointers: &[(u16, u64, u64)]) -> Result<Launch<N>> {
+    fn frame<const N: usize, T>(&self, entry: u32, args: &[i64], addresses: &[u64],
+        inputs: impl Iterator<Item = (u16, u64, u64)>, pointers: impl Fn(usize) -> Option<(u16, u64, u64)>,
+        emit: impl FnOnce(Launch<N>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>) -> Result<T>,
+    ) -> Result<T> {
         let e = &self.entries[entry as usize];
         let f = &self.frames[e.word(2) as usize];
         let (bytes, constants, instructions) = (f.word(1) as usize, f.word(4), f.word(5));
@@ -260,25 +262,21 @@ impl<'a> Recipe<'a> {
         }
         let mut at = 18 + 2 * constants as usize;
         let mut bindings = [(0, 0, 0); REGISTERS];
-        bindings[..inputs.len()].copy_from_slice(inputs);
+        for (i, binding) in inputs.enumerate() { bindings[i] = binding; }
         f.run(at, instructions, &mut regs, Some(&mut bindings))?;
         at += 5 * instructions as usize;
         let mut launch: Launch<N> = Self::arguments(core::iter::empty());
         launch.bytes = bytes;
         let seed = f.0[at + 3 * fields as usize + 2 * slots as usize + requires as usize..].as_flattened();
         launch.parameters[..seed.len()].copy_from_slice(seed);
-        for _ in 0..fields {
-            let (offset, width, source) = (f.word(at) as usize, (f.word(at + 1) & 0xff) as usize, regs[f.word(at + 2) as usize]);
-            launch.field(offset, width, source);
-            let (port, base, scale) = bindings[f.word(at + 2) as usize];
-            if width == 8 && scale != 0 { launch.bindings.push((offset, port, base, scale)); }
-            at += 3;
+        let slots_at = at + 3 * fields as usize;
+        let fields = f.0[at..slots_at].chunks_exact(3).map(Record);
+        let slots = f.0[slots_at..slots_at + 2 * slots as usize].chunks_exact(2).map(Record);
+        for field in fields.clone() {
+            launch.field(field.word(0) as usize, (field.word(1) & 0xff) as usize, regs[field.word(2) as usize]);
         }
-        for _ in 0..slots {
-            let (operand, offset) = (f.word(at) as usize, f.word(at + 1) as usize);
-            launch.field(offset, 8, i128::from(addresses[operand]));
-            if let Some(&(port, base, scale)) = pointers.get(operand).filter(|p| p.2 != 0) { launch.bindings.push((offset, port, base, scale)); }
-            at += 2;
+        for slot in slots.clone() {
+            launch.field(slot.word(1) as usize, 8, i128::from(addresses[slot.word(0) as usize]));
         }
         for i in 0..3 {
             launch.grid[i] = u32::try_from(regs[f.word(9 + i) as usize]).map_err(|_| Error::Bounds)?;
@@ -291,7 +289,13 @@ impl<'a> Recipe<'a> {
                 *field = regs[index as usize] as u64;
             }
         }
-        Ok(launch)
+        emit(launch, &mut fields.filter_map(|field| {
+            let (port, base, scale) = bindings[field.word(2) as usize];
+            (field.word(1) & 0xff == 8 && scale != 0).then(|| (field.word(0) as usize, port, base, scale))
+        }).chain(slots.filter_map(|slot| {
+            let (port, base, scale) = pointers(slot.word(0) as usize)?;
+            (scale != 0).then(|| (slot.word(1) as usize, port, base, scale))
+        })))
     }
 
     /// Evaluate stage launches with input values and resolved operands.
@@ -346,22 +350,23 @@ impl<'a> Recipe<'a> {
                 *address = regs[launch.word(first + n_args + i) as usize] as u64;
             }
             let (args, addresses) = (&args[..n_args], &addresses[..n_addresses]);
-            let copy_ports = || (0..2).map(|i| { let (port, base, scale) = bindings[launch.word(first + n_args + i) as usize]; (i, port, base, scale) });
+            let copy_ports = || core::array::from_fn::<_, 2, _>(|i| { let (port, base, scale) = bindings[launch.word(first + n_args + i) as usize]; (i, port, base, scale) });
             match kind {
                 // A kernel of the entry in register `a`, run as the launch's role or the entry's name.
                 0 | 3 => {
                     let entry = regs[a as usize] as u32;
                     let given = launch.text(role);
-                    let args_ports: alloc::vec::Vec<_> = (0..n_args).map(|i| bindings[launch.word(first + i) as usize]).collect();
-                    let address_ports: alloc::vec::Vec<_> = (0..n_addresses).map(|i| bindings[launch.word(first + n_args + i) as usize]).collect();
-                    let launch = self.frame::<MAX_PARAMETERS>(entry, args, addresses, &args_ports, &address_ports)?;
-                    if kind == 3 {
-                        // A probe records nothing: it leaves the sizes the launch asks for in registers b and b + 1.
-                        regs[b as usize..b as usize + 2].copy_from_slice(&[i128::from(launch.workspace_bytes), i128::from(launch.semaphore_bytes)]);
-                        continue;
-                    }
-                    let entry = &self.entries[entry as usize];
-                    emit(Step::Kernel { role: if given.is_empty() { entry.name() } else { given }, parameters: &launch.parameters[..launch.bytes], grid: launch.grid, block: launch.block, shared: launch.shared }, &mut launch.bindings.iter().copied())?;
+                    self.frame::<MAX_PARAMETERS, _>(entry, args, addresses,
+                        (0..n_args).map(|i| bindings[launch.word(first + i) as usize]),
+                        |i| (i < n_addresses).then(|| bindings[launch.word(first + n_args + i) as usize]), |launch, bindings| {
+                        if kind == 3 {
+                            // A probe records nothing: it leaves the sizes the launch asks for in registers b and b + 1.
+                            regs[b as usize..b as usize + 2].copy_from_slice(&[i128::from(launch.workspace_bytes), i128::from(launch.semaphore_bytes)]);
+                            return Ok(());
+                        }
+                        let entry = &self.entries[entry as usize];
+                        emit(Step::Kernel { role: if given.is_empty() { entry.name() } else { given }, parameters: &launch.parameters[..launch.bytes], grid: launch.grid, block: launch.block, shared: launch.shared }, bindings)
+                    })?;
                 }
                 // The selector `a` over the arguments and the device's cores: its entry in register b, its splits in b + 1.
                 1 => {
@@ -369,11 +374,11 @@ impl<'a> Recipe<'a> {
                     regs[b as usize..b as usize + 2].copy_from_slice(&[i128::from(entry), i128::from(splits)]);
                 }
                 2 => {
-                    emit(Step::Copy { source: addresses[0], destination: addresses[1], bytes: args[0] as u32 }, &mut copy_ports())?;
+                    emit(Step::Copy { source: addresses[0], destination: addresses[1], bytes: args[0] as u32 }, &mut copy_ports().into_iter())?;
                 }
                 6 => {
                     for (i, CopyOperands { source, destination, bytes }) in zero_copies(addresses[0], addresses[1], args[0] as u64, args[1] as u64).enumerate() {
-                        let mut ports: alloc::vec::Vec<_> = copy_ports().collect();
+                        let mut ports = copy_ports();
                         if i != 0 { ports[0] = (0, ports[1].1, ports[1].2, ports[1].3); }
                         emit(Step::Copy { source, destination, bytes }, &mut ports.into_iter())?;
                     }

@@ -184,22 +184,26 @@ fn a_selector_with_every_split_skipped_is_unsupported() {
 
 #[test]
 fn a_stage_runs_its_true_launches_in_order_over_inputs_and_operands() {
-    let bytes = record();
-    let recipe = Recipe::parse(&bytes).unwrap();
-    let input = |name: &[u8]| Ok(if name == b"a" { -3 } else { 9 });
-    let mut seen = std::vec![];
-    recipe.stage(b"go", 8, input, &[0x40], (&|_| (0, 0), &[(7, 0x30)]), &mut |step, bindings| {
-            assert_eq!(bindings.collect::<Vec<_>>(), if matches!(step, Step::Kernel { .. }) { std::vec![(8, 7, 0x1b0, 9)] } else { std::vec![(0, 7, 0x30, 1), (1, 7, 0x30, 1)] });
-            seen.push(match step {
-                Step::Kernel { role, grid, .. } => (role.to_vec(), grid[0], 0, 0),
-                Step::Copy { source, destination, bytes } => (std::vec![], 0, source + destination, bytes),
-            });
-            Ok(())
-        })
-        .unwrap();
-    assert_eq!(seen, [(b"first".to_vec(), 3, 0, 0), (std::vec![], 0, 0x80, 9)]);
-    assert!(matches!(recipe.stage(b"none", 8, input, &[0x40], (&|_| (0, 0), &[]), &mut |_, _| Ok(())), Err(Error::Missing)));
+    for scalar in [false, true] {
+        let mut bytes = record();
+        // Widen the first field and move the following byte beyond the pointer.
+        if scalar { for (at, value) in [(8, 24u32), (38, 8), (40, 16)] { bytes[at*4..at*4 + 4].copy_from_slice(&value.to_le_bytes()); } }
+        let recipe = Recipe::parse(&bytes).unwrap();
+        let input = |name: &[u8]| Ok(if name == b"a" { -3 } else { 9 });
+        let mut seen = std::vec![];
+        recipe.stage(b"go", 8, input, &[0x40], (&|name| if scalar && name == b"a" { (8, 0x100) } else { (0, 0) }, &[(7, 0x30)]), &mut |step, bindings| {
+                assert_eq!(bindings.collect::<Vec<_>>(), if matches!(step, Step::Kernel { .. }) { if scalar { std::vec![(0, 8, 0x100, 1), (8, 7, 0x1b0, 9)] } else { std::vec![(8, 7, 0x1b0, 9)] } } else { std::vec![(0, 7, 0x30, 1), (1, 7, 0x30, 1)] });
+                seen.push(match step {
+                    Step::Kernel { role, grid, .. } => (role.to_vec(), grid[0], 0, 0),
+                    Step::Copy { source, destination, bytes } => (std::vec![], 0, source + destination, bytes),
+                });
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(seen, [(b"first".to_vec(), 3, 0, 0), (std::vec![], 0, 0x80, 9)]);
+    assert!(matches!(recipe.stage(b"none", 8, input, &[0x40], (&|_| (0, 0), &[]), &mut |_, _| Ok(())), Err(Error::Missing)));    }
 }
+
 #[test]
 fn physical_rows_follow_the_image_stage_declarations() {
     let mut words = std::vec![0, 0, 0, 0, 0, 7, 7, 5];

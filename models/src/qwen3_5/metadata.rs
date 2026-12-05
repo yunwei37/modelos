@@ -337,10 +337,6 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         if let Some(p) = gdn {
             unsafe {
                 p.write(prompt_tables::Tables {
-                    indices: slice::from_raw_parts_mut(
-                        ptr.add(span(Field::Gdn).offset as usize).cast(),
-                        live,
-                    ),
                     has_initial: slice::from_raw_parts_mut(
                         ptr.add(span(Field::HasInitial).offset as usize),
                         live,

@@ -120,15 +120,12 @@ fn ragged_chunk_tables_follow_each_live_sequence() {
         (shape.tokens, shape.sequences, shape.chunks, shape.maximum),
         (193, 3, 5, 127)
     );
-    let (mut indices, mut initial, mut chunks, mut offsets) =
-        ([0; 3], [0; 3], [0; 10], [0; 4]);
+    let (mut initial, mut chunks, mut offsets) = ([0; 3], [0; 10], [0; 4]);
     plan.write(Tables {
-        indices: &mut indices,
         has_initial: &mut initial,
         chunk_indices: &mut chunks,
         chunk_offsets: &mut offsets,
     });
-    assert_eq!(indices, [2, 15, 3]);
     assert_eq!(initial, [1, 0, 1]);
     assert_eq!(offsets, [0, 2, 3, 5]);
     assert_eq!(chunks, [0, 0, 0, 1, 1, 0, 2, 0, 2, 1]);
@@ -278,14 +275,12 @@ fn exercise(record: bool, whole: bool) {
             .collect();
         let plan = Plan::new(&req, 64);
         let shape = plan.shape();
-        let (mut ids, mut initial, mut chunk_indices, mut offsets) = (
-            vec![0; requests as usize],
+        let (mut initial, mut chunk_indices, mut offsets) = (
             vec![0; requests as usize],
             vec![0; shape.chunks as usize * 2],
             vec![0; requests as usize + 1],
         );
         plan.write(Tables {
-            indices: &mut ids,
             has_initial: &mut initial,
             chunk_indices: &mut chunk_indices,
             chunk_offsets: &mut offsets,
