@@ -7,8 +7,8 @@ includes its positional KV pages, index pool and initialized page maps in that
 Object. A frozen root survives its producing activation and follows the same
 RAM/disk Move; restoration populates the writer's own bank before appending.
 
-Snapshot preparation copies the immutable schema into the Object's prefix and
-pins that Object. RESTORE pins the retained Snapshot Object directly before
+Snapshot preparation pins the Object and retains its Version.
+RESTORE pins the retained Snapshot Object directly before
 moving the Snapshot into its Step ticket. Radix entries keep tier charges;
 ObjectMemory remains the physical identity, without a second backing label.
 SAVE publishes a ready descriptor only on the exact Engine
@@ -31,9 +31,9 @@ The Engine's charged radix/Snapshot ownership now serves real RAM reuse:
 park/reactivation and completes both original Requests exactly. Disk-tier
 serving and actual disk store/readback remain unfinished.
 
-The Store computes the backend frame layout from the model schema and retains
-its offsets and byte charge. `Snapshot::prepare_save` copies the schema and
-retains only the Object and Version; it never calls a GPU frame encoder.
+The Store retains the Region list and computes operand, command, release and
+payload offsets from its capacities. `Snapshot::prepare_save` pins the Object
+and retains its Version; the RAM frame contains no serialized schema.
 Version, backing-tier and lease checks remain in this same preparation path.
 
 Selected append snapshots retain both the saved prefix Version and the

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Memory's retained Snapshot Store. One original radix, charged RAM
-//! frames, caller-owned MMU/CE Steps and the existing model state codec. This
+//! frames, caller-owned MMU/CE Steps and the existing model state projection. This
 //! has no independent owner loop, tokenizer, kernel or allocation namespace.
 use crate::{
     gpu::{
@@ -54,7 +54,6 @@ struct Frame {
     buffer: Option<MemoryRegion<CoherentRam>>,
     regions: Vec<crate::memory::Region>,
     copy: memory::Move,
-    schema: Vec<u8>,
     snapshot: Option<Snapshot>,
     borrowed: Option<Rc<KvPrefix>>,
     planned: bool,
@@ -63,7 +62,6 @@ impl Frame {
     fn charge(&self) -> u64 {
         (size_of::<Self>() + size_of::<Allocation>()) as u64 + self.borrowed.as_ref().map_or(0, |p| p.bytes())
             + (self.key.capacity() * 4
-                + self.schema.capacity()
                 + self.regions.capacity() * size_of::<crate::memory::Region>()) as u64
             + if self.planned || self.buffer.is_some() {
                 self.frame.bytes
@@ -101,7 +99,6 @@ impl Frame {
         self.borrowed = None;
         self.planned = false;
         self.key.clear();
-        self.schema.clear();
         self.regions.clear();
         Ok(())
     }
@@ -359,7 +356,7 @@ impl Store {
         }
         let dense = native.committed_kv(work);
         let full = if let Some(kv) = dense {
-            CheckpointLayout { version: kv.version(), schema_bytes: 0, space: Default::default() }
+            CheckpointLayout { version: kv.version(), space: Default::default() }
         } else if let Some(layout) = native.checkpoint_layout(work, StateCopy::Save)? { layout }
         else { return Ok(PrefixPublish::Skipped); };
         let prompt = native.prompt(work)?;
@@ -372,8 +369,8 @@ impl Store {
         };
         let reuse = self.frames.iter().position(|f| self.scopes[f.scope].scope == scope && f.key.is_empty());
         let room = self.ram_capacity().checked_sub(self.bytes());
-        let metadata = |key: usize, regions: usize, schema: usize| {
-            (key * 4 + regions * size_of::<crate::memory::Region>() + schema) as u64
+        let metadata = |key: usize, regions: usize| {
+            (key * 4 + regions * size_of::<crate::memory::Region>()) as u64
         };
         let mut consumed = false;
         while n != 0 {
@@ -397,7 +394,7 @@ impl Store {
             }
             let frame = if dense.is_some() {
                 crate::memory::state::abi::FrameLayout {
-                    maps: 0, copies: 0, commands: 0, release: 0, payload: 0, bytes: 0,
+                    copies: 0, commands: 0, release: 0, payload: 0, bytes: 0,
                     copy_capacity: 0, command_capacity: 0,
                 }
             } else { crate::memory::state::transfer::frame_layout(layout.space, None)? };
@@ -420,11 +417,10 @@ impl Store {
                 metadata(
                     (n as usize).saturating_sub(f.key.capacity()),
                     (layout.space.region_capacity as usize).saturating_sub(f.regions.capacity()),
-                    layout.schema_bytes.saturating_sub(f.schema.capacity()),
                 )
             } else {
                 (size_of::<Frame>() + size_of::<Allocation>()) as u64 + size_of::<index::Cache>() as u64
-                    + metadata(n as usize, layout.space.region_capacity as usize, layout.schema_bytes)
+                    + metadata(n as usize, layout.space.region_capacity as usize)
             };
             if room.is_some_and(|room| estimate <= room) {
                 let scope = self.scope(scope)?;
@@ -448,7 +444,6 @@ impl Store {
                             buffer: None,
                             regions: Vec::new(),
                             copy: memory::Move::EMPTY,
-                            schema: Vec::new(),
                             snapshot: None,
                             borrowed: None,
                             planned: false,
@@ -461,10 +456,8 @@ impl Store {
                 let f = &mut self.frames[slot];
                 f.key.try_reserve_exact(prefix.len())?;
                 f.regions.try_reserve_exact(layout.space.region_capacity as usize)?;
-                f.schema.try_reserve_exact(layout.schema_bytes)?;
                 f.key.extend_from_slice(prefix);
                 f.regions.resize(layout.space.region_capacity as usize, crate::memory::Region::default());
-                f.schema.resize(layout.schema_bytes, 0);
                 f.layout = layout;
                 f.borrowed = borrowed;
                 f.frame = frame;
@@ -677,9 +670,9 @@ impl Store {
                 if mapping.id.is_none() {
                     let copy = if op.kind == Kind::Save { StateCopy::SavePrefix(f.layout.version.position as u32) }
                         else { StateCopy::Restore(f.snapshot.as_ref().ok_or(Error::State)?.version()) };
-                    let encoded = native.checkpoint(op.work, copy, f.layout, &mut f.schema, &mut f.regions)
+                    let projected = native.checkpoint(op.work, copy, f.layout, &mut f.regions)
                         .and_then(|()| f.reserve(mapping, space));
-                    match encoded {
+                    match projected {
                         Err(Error::Capacity) => {
                             f.planned = false;
                             op.cancelled = true;
@@ -754,8 +747,7 @@ impl Store {
                 let f = &mut *self.frames[op.slot];
                 let transfer = if op.kind == Kind::Save {
                     let buffer = f.buffer.as_ref().unwrap();
-                    objects::with_memory(|m| Snapshot::prepare_save(m, buffer.object(), f.layout.version, &f.schema,
-                        slice::from_raw_parts_mut(buffer.pointer(), f.layout.schema_bytes)))
+                    objects::with_memory(|m| Snapshot::prepare_save(m, buffer.object(), f.layout.version))
                 } else {
                     objects::with_memory(|m| m.pin(f.snapshot.as_ref().unwrap().object()))
                         .map(|lease| (f.snapshot.take().unwrap(), lease))
@@ -895,12 +887,7 @@ mod tests {
                 reserved: 0,
             };
             let space = crate::memory::SchemaWorkspace {
-                records: 32,
-                regions: 32,
-                bytes: 32 + size_of::<memory::Region>() as u64 * 2,
                 region_capacity: 2,
-                map_capacity: 0,
-                map_bytes: 0,
                 payload_bytes: payload,
             };
             let frame =
@@ -918,14 +905,12 @@ mod tests {
                 registered: false,
                 layout: CheckpointLayout {
                     version,
-                    schema_bytes: 32,
                     space,
                 },
                 frame,
                 buffer: Some(buffer),
-                regions: Vec::new(),
+                regions: alloc::vec![Region::default(); 2],
                 copy: memory::Move::EMPTY,
-                schema: alloc::vec![5; 32],
                 snapshot: None,
                 borrowed: None,
                 planned: false,
@@ -1012,10 +997,10 @@ mod tests {
             }
             assert_eq!(a.ram_bytes(), 3 * frame);
             assert_eq!(a.shed(3 * frame).unwrap(), 0, "already within the target");
-            let (key, schema) = (a.frames[0].key.as_ptr(), a.frames[0].schema.as_ptr());
+            let (key, regions) = (a.frames[0].key.as_ptr(), a.frames[0].regions.as_ptr());
             assert_eq!(a.shed(2 * frame).unwrap(), frame, "one frame is enough");
-            assert!(a.frames[0].key.is_empty() && a.frames[0].schema.is_empty());
-            assert_eq!((a.frames[0].key.as_ptr(), a.frames[0].schema.as_ptr()), (key, schema));
+            assert!(a.frames[0].key.is_empty() && a.frames[0].regions.is_empty());
+            assert_eq!((a.frames[0].key.as_ptr(), a.frames[0].regions.as_ptr()), (key, regions));
             assert_eq!(a.ram_bytes(), 2 * frame);
             assert!(a.frames[0].entry.cache.is_null(), "the least recently saved went first");
             a.frames[1].entry.readers = 1;
@@ -1074,27 +1059,19 @@ mod tests {
                 reserved: 0,
             };
             let space = SchemaWorkspace {
-                records: 32,
-                regions: 32,
-                bytes: 32 + size_of::<memory::Region>() as u64 * 2,
                 region_capacity: 2,
-                map_capacity: 0,
-                map_bytes: 0,
                 payload_bytes: 16,
             };
             let frame = crate::memory::state::transfer::frame_layout(space, None).unwrap();
             let layout = CheckpointLayout {
                 version,
-                schema_bytes: 32,
                 space,
             };
             let bytes = frame.bytes;
             let object = memory
                 .allocate(MemoryKind::Program, Tier::Ram, bytes, 4096)
                 .unwrap();
-            let schema = alloc::vec![5;32];
-            let mut prefix = [0; 32];
-            let (snapshot, lease) = Snapshot::prepare_save(memory, object, version, &schema, &mut prefix)
+            let (snapshot, lease) = Snapshot::prepare_save(memory, object, version)
                 .unwrap();
             memory.unpin(lease);
             let mut f = Box::new(Frame {
@@ -1108,7 +1085,6 @@ mod tests {
                 buffer: None,
                 regions: Vec::new(),
                 copy: memory::Move::EMPTY,
-                schema,
                 snapshot: Some(snapshot),
                 borrowed: None,
                 planned: false,

@@ -755,12 +755,9 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         let (count, payload_bytes) = self.model.state().checkpoint_regions(version.position, &mut [])?;
         Ok(Some(CheckpointLayout {
             version,
-            schema_bytes: 0,
             space: modelos_core::memory::SchemaWorkspace {
-                bytes: u64::from(count) * core::mem::size_of::<Region>() as u64,
                 region_capacity: count,
                 payload_bytes,
-                ..Default::default()
             },
         }))
     }
@@ -769,7 +766,6 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         work: Work,
         copy: StateCopy,
         layout: CheckpointLayout,
-        _schema: &mut [u8],
         regions: &mut [Region],
     ) -> Result<()> {
         let bank = self.state_banks[self.snapshot_bank(work, copy)? as usize].ok_or(Error::State)?;

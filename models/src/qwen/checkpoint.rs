@@ -11,10 +11,6 @@ use modelos_core::{
     model::{CheckpointLayout, StateCopy},
     Error, Result,
 };
-const HEADER: usize = 80;
-const MTP_HEADER: usize = 88;
-const MAGIC: [u8; 8] = *b"QWHB\0\0\0\x01";
-const MTP_MAGIC: [u8; 8] = *b"QWHB\0\0\0\x02";
 pub struct Checkpoint<'a, 'image> {
     range: MappedRange<'a>,
     reservation: &'a KvReservation,
@@ -55,7 +51,6 @@ impl<'a, 'image> Checkpoint<'a, 'image> {
         let mtp = geometry.has_mtp();
         // MTP always keeps its hidden row, plus K/V after the first input.
         let regions = layers * 2 + if mtp { 1 + 2 * u32::from(tokens > 1) } else { 0 };
-        let schema_bytes = ((if mtp { MTP_HEADER } else { HEADER }) + layers as usize * 4 + 7) & !7;
         let [conv, recurrent] = geometry.cell_bytes();
         let [gdn, attention] = geometry.layer_counts();
         let mut payload = (conv + recurrent) * gdn as u64
@@ -66,14 +61,8 @@ impl<'a, 'image> Checkpoint<'a, 'image> {
         }
         Ok(Some(CheckpointLayout {
             version,
-            schema_bytes,
             space: SchemaWorkspace {
-                records: schema_bytes as u64,
-                regions: schema_bytes as u64,
-                bytes: u64::from(regions) * core::mem::size_of::<Region>() as u64 + schema_bytes as u64,
                 region_capacity: regions,
-                map_capacity: 0,
-                map_bytes: 0,
                 payload_bytes: payload,
             },
         }))
@@ -157,71 +146,16 @@ impl<'a, 'image> Checkpoint<'a, 'image> {
             layer,
         })
     }
-    /// Short output buffers leave the schema and Regions untouched.
-    pub fn encode(
-        &self,
-        layout: CheckpointLayout,
-        schema: &mut [u8],
-        regions: &mut [Region],
-    ) -> Result<()> {
+    /// Short output buffers leave the Regions untouched.
+    pub fn project(&self, layout: CheckpointLayout, regions: &mut [Region]) -> Result<()> {
         let count = layout.space.region_capacity as usize;
-        if schema.len() < layout.schema_bytes || regions.len() < count {
+        if regions.len() < count {
             return Err(Error::Capacity);
-        }
-        let mut header = [0; MTP_HEADER];
-        let model = self.schema;
-        let geometry = self.geometry;
-        let f = model.facts();
-        let [kh, vh, kd, vd, width] = model.linear_geometry();
-        let [conv, recurrent] = geometry.cell_bytes();
-        let header_bytes = if geometry.has_mtp() {
-            MTP_HEADER
-        } else {
-            HEADER
-        };
-        header[..8].copy_from_slice(if geometry.has_mtp() {
-            &MTP_MAGIC
-        } else {
-            &MAGIC
-        });
-        if geometry.has_mtp() {
-            header[80..88].copy_from_slice(&geometry.hidden_row_bytes().to_le_bytes());
-        }
-        for (at, n) in [
-            (8, f.key),
-            (32, conv),
-            (40, recurrent),
-            (48, layout.version.position),
-            (56, layout.space.payload_bytes),
-        ] {
-            header[at..at + 8].copy_from_slice(&n.to_le_bytes());
-        }
-        for (at, n) in [
-            (16, f.layers),
-            (20, f.kv_heads),
-            (24, f.head_dim),
-            (28, width),
-            (64, kh),
-            (68, vh),
-            (72, kd),
-            (76, vd),
-        ] {
-            header[at..at + 4].copy_from_slice(&n.to_le_bytes());
         }
         let (mut offset, mut ranks) = (0, [0, 0]);
         for (i, target) in regions[..count].iter_mut().enumerate() {
             *target = self.region(&layout, i, offset, &mut ranks)?;
             offset += target.bytes;
-        }
-        schema[..layout.schema_bytes].fill(0);
-        schema[..header_bytes].copy_from_slice(&header[..header_bytes]);
-        for i in 0..model.facts().layers {
-            let at = header_bytes + i as usize * 4;
-            let kind = match model.layer(i) {
-                Layer::GatedDelta => 0u32,
-                Layer::Attention => 1u32,
-            };
-            schema[at..at + 4].copy_from_slice(&kind.to_le_bytes());
         }
         Ok(())
     }

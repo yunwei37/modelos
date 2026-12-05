@@ -325,12 +325,12 @@ impl<'a> Runtime<'a> for Binding<'a> {
     }
     fn checkpoint(
         &self, w: Work, _copy: os_model::StateCopy, layout: os_model::CheckpointLayout,
-        schema: &mut [u8], regions: &mut [modelos_core::memory::Region],
+        regions: &mut [modelos_core::memory::Region],
     ) -> Result<()> {
         match self.model {
             Source::Hybrid(rounds) => crate::qwen::checkpoint::Checkpoint::hybrid(
                 rounds.model.schema(), rounds.layout, rounds.state, self.inputs.reservation(w),
-            ).encode(layout, schema, regions),
+            ).project(layout, regions),
             Source::Qwen(_) => Err(Error::State),
         }
     }

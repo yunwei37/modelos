@@ -35,11 +35,10 @@ fn freeze(r: &memory::KvReservation) {
     unsafe { r.initialize_after_fence() };
     support::publish_kv(r, 0, &[10, 11, 12], 3);
 }
-fn encode(view: &Checkpoint<'_, '_>, l: CheckpointLayout) -> (Vec<u8>, Vec<Region>) {
-    let mut schema = vec![0; l.schema_bytes];
+fn project(view: &Checkpoint<'_, '_>, l: CheckpointLayout) -> Vec<Region> {
     let mut regions = vec![Region::default(); l.space.region_capacity as usize];
-    assert_eq!(view.encode(l, &mut schema, &mut regions), Ok(()));
-    (schema, regions)
+    assert_eq!(view.project(l, &mut regions), Ok(()));
+    regions
 }
 fn fixture(roundtrip: bool) {
     fixture_tier(roundtrip, false)
@@ -110,26 +109,24 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
     let version = l.version;
     assert_eq!(view.layout(StateCopy::SavePrefix(2)), Ok(None));
     let mtp = geometry.has_mtp();
-    let (schema_bytes, copy_count, payload_bytes) = if mtp {
-        (344, 131, 154056704)
+    let (copy_count, payload_bytes) = if mtp {
+        (131, 154056704)
     } else {
-        (336, 128, 154042368)
+        (128, 154042368)
     };
     assert_eq!(
         (
-            l.schema_bytes,
             l.space.region_capacity,
             l.space.payload_bytes
         ),
-        (schema_bytes, copy_count, payload_bytes)
+        (copy_count, payload_bytes)
     );
-    let (header, regions) = encode(&view, l);
+    let regions = project(&view, l);
     let exact = Checkpoint::hybrid(&schema, geometry, range, &source);
     assert_eq!(exact.layout(StateCopy::SavePrefix(version.position as u32)).unwrap().unwrap(), l);
-    assert_eq!(encode(&exact, l), (header.clone(), regions.clone()));
+    assert_eq!(project(&exact, l), regions);
     let restore = Checkpoint::hybrid(&schema, grown, target_range, &target);
-    let (target_header, target_regions) = encode(&restore, restore.layout(StateCopy::Restore(l.version)).unwrap().unwrap());
-    assert_eq!(header, target_header);
+    let target_regions = project(&restore, restore.layout(StateCopy::Restore(l.version)).unwrap().unwrap());
     assert_eq!(l.space, restore.layout(StateCopy::Restore(version)).unwrap().unwrap().space);
     assert_eq!(target.version().position, 0);
     assert_ne!(regions[0].address, target_regions[0].address);
@@ -156,24 +153,17 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
         [48, 48, 16, 16, mtp_regions, mtp_regions, mtp_regions]
     );
     let exact = Checkpoint::hybrid(&schema, geometry, range, &source);
-    assert_eq!(encode(&exact, l).0, header);
+    assert_eq!(project(&exact, l), regions);
     assert_eq!(Checkpoint::hybrid(&schema, geometry, range, &source).layout(StateCopy::Restore(version)).unwrap().unwrap(), l);
     assert_eq!(Checkpoint::hybrid(&schema, grown, target_range, &target).layout(StateCopy::Restore(version)).unwrap().unwrap(), restore.layout(StateCopy::Restore(version)).unwrap().unwrap());
     let sentinel = Region {
         address: 77,
         ..Default::default()
     };
-    let mut short_header = vec![0xa5; l.schema_bytes];
     let mut unchanged = vec![sentinel; copy_count as usize];
     assert!(view
-        .encode(l, &mut short_header[..schema_bytes - 1], &mut unchanged)
+        .project(l, &mut unchanged[..copy_count as usize - 1])
         .is_err());
-    assert!(short_header.iter().all(|&b| b == 0xa5));
-    assert!(unchanged.iter().all(|r| *r == sentinel));
-    assert!(view
-        .encode(l, &mut short_header, &mut unchanged[..copy_count as usize - 1])
-        .is_err());
-    assert!(short_header.iter().all(|&b| b == 0xa5));
     assert!(unchanged.iter().all(|r| *r == sentinel));
     if roundtrip {
         let frame = modelos_core::memory::state::transfer::frame_layout(l.space, None).unwrap();
@@ -183,9 +173,8 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
             .allocate(memory::Kind::Program, Tier::Ram, 4096, 4096)
             .unwrap();
         let ticket = Ticket { step: 51, op: 0 };
-        let mut prefix = vec![0; l.schema_bytes];
         let save = unsafe {
-            Snapshot::prepare_save(&mut owner.memory, frame_map.object(), version, &header, &mut prefix)
+            Snapshot::prepare_save(&mut owner.memory, frame_map.object(), version)
         }
         .unwrap();
         assert_eq!((regions.len(), regions.iter().map(|r| r.bytes).sum::<u64>()), (copy_count as usize, payload_bytes));
@@ -207,13 +196,11 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
         }
         let (snapshot, lease) = save;
         owner.memory.unpin(lease);
-        saved[..prefix.len()].copy_from_slice(&prefix);
         let (snapshot, frame_map, saved) = if disk {
             snapshot_disk::roundtrip(&mut owner, snapshot, frame_map, saved)
         } else {
             (snapshot, frame_map, saved)
         };
-        prefix.copy_from_slice(&saved[..l.schema_bytes]);
         let pin = owner.memory.pin(snapshot.object()).unwrap();
         let transfer = (snapshot, pin);
         let mut restored = BTreeMap::new();
@@ -245,7 +232,7 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
         owner.retire(frame_map);
         owner.memory.free(logical_owner).unwrap();
     }
-    println!("hybrid_checkpoint schema={schema_bytes} regions={copy_count} payload={payload_bytes} source_row=3 target_row=11 KV32->64; current-state-only, aliases/data/fences EMULATED");
+    println!("hybrid_checkpoint regions={copy_count} payload={payload_bytes} source_row=3 target_row=11 KV32->64; current-state-only, aliases/data/fences EMULATED");
     drop(exact);
     drop(restore);
     drop(view);
@@ -407,22 +394,15 @@ fn mtp_checkpoint_case(split_kv: bool, full: bool) {
         unsafe { target.initialize_after_fence() };
         let view = Checkpoint::hybrid(&schema, geometry, range, &source);
         let l = view.layout(StateCopy::Save).unwrap().unwrap();
-        let (header, regions) = encode(&view, l);
+        let regions = project(&view, l);
         let exact = Checkpoint::hybrid(&schema, geometry, range, &source);
         assert_eq!(exact.layout(StateCopy::SavePrefix(tokens)).unwrap().unwrap(), l);
-        assert_eq!(encode(&exact, l), (header.clone(), regions.clone()));
+        assert_eq!(project(&exact, l), regions);
         // A different next token after the shared prefix remains compatible:
         // MTP's last KV entry and normalized draft hidden are not in this codec.
         let restore = Checkpoint::hybrid(&schema, grown, target_range, &target);
-        let (target_header, target_regions) = encode(&restore, restore.layout(StateCopy::Restore(l.version)).unwrap().unwrap());
-        assert_eq!(header, target_header);
-        assert_eq!(&header[..8], b"QWHB\0\0\0\x02");
-        assert_eq!(l.schema_bytes, 344);
+        let target_regions = project(&restore, restore.layout(StateCopy::Restore(l.version)).unwrap().unwrap());
         assert_eq!(regions.len(), if tokens == 1 { 129 } else { 131 });
-        assert_eq!(
-            u64::from_le_bytes(header[80..88].try_into().unwrap()),
-            10240
-        );
         let (c, r) = geometry.gdn(0, range);
         assert_eq!(regions[0].address, c.address() + 4 * 61440);
         assert_eq!(regions[1].address, r.address() + 4 * 3145728);
@@ -489,9 +469,7 @@ fn mtp_checkpoint_case(split_kv: bool, full: bool) {
             };
             regions.len() - 1
         ];
-        let mut scratch = vec![0xa5; l.schema_bytes];
-        assert!(view.encode(l, &mut scratch, &mut unchanged).is_err());
-        assert!(scratch.iter().all(|&b| b == 0xa5));
+        assert!(view.project(l, &mut unchanged).is_err());
         assert!(unchanged.iter().all(|r| r.address == 77));
         println!("MTP checkpoint prefix={tokens} regions={} payload={} same_codec_across_row/KV_growth=true omitted_last_MTP_KV=true; Snapshot/Region metadata, EMULATED data/no GPU",regions.len(),l.space.payload_bytes);
         drop(restore);
@@ -547,7 +525,7 @@ fn finished_request_checkpoint_projects_the_committed_version() {
     let saved = Checkpoint::hybrid(&schema, geometry, range, &r);
     let l = saved.layout(StateCopy::SavePrefix(5)).unwrap().unwrap();
     assert_eq!(l.version.position, 5);
-    let (_, regions) = encode(&saved, l);
+    let regions = project(&saved, l);
     assert!(regions
         .iter()
         .filter(|r| r.role == 2 || r.role == 3)

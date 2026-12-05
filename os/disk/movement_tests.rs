@@ -348,12 +348,7 @@ impl Cached {
             .unwrap();
         let queue = Queue::with_capacity(32768);
         let space = memory::SchemaWorkspace {
-            records: 32,
-            regions: 32,
-            bytes: 32 + core::mem::size_of::<memory::Region>() as u64,
             region_capacity: 1,
-            map_capacity: 0,
-            map_bytes: 0,
             payload_bytes: 512,
         };
         let frame = crate::memory::state::transfer::frame_layout(space, None).unwrap();
@@ -368,17 +363,13 @@ impl Cached {
             valid: 1,
             reserved: 0,
         };
-        let schema = [19; 32];
-        let mut prefix = [0; 32];
         let save = Snapshot::prepare_save(
             &mut memory,
             object,
             version,
-            &schema,
-            &mut prefix,
         )
         .unwrap();
-        queue.0.borrow_mut().ram[..32].copy_from_slice(&prefix);
+        queue.0.borrow_mut().ram[..32].fill(19);
         let (snapshot, lease) = save;
         memory.unpin(lease);
         let mut cache = Box::new(core::mem::zeroed());

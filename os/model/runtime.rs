@@ -33,9 +33,7 @@ pub enum StateCopy {
 pub struct CheckpointLayout {
     /// Exact consumed-input Version to retain through the transfer.
     pub version: Version,
-    /// Opaque model schema bytes supplied to Memory Snapshot.
-    pub schema_bytes: usize,
-    /// Caller-owned region/map workspace and payload geometry.
+    /// Caller-owned region capacity and payload geometry.
     pub space: SchemaWorkspace,
 }
 
@@ -215,7 +213,6 @@ pub trait Runtime<'a> {
         _work: Work,
         _copy: StateCopy,
         _layout: CheckpointLayout,
-        _schema: &mut [u8],
         _regions: &mut [Region],
     ) -> Result<()> {
         Err(Error::State)

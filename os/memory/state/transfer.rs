@@ -84,20 +84,15 @@ impl<'a> MappedRange<'a> {
 pub fn frame_layout(space: crate::memory::SchemaWorkspace, copy_capacity: Option<u32>) -> Result<FrameLayout> {
     // Region counts and 1 GiB chunks, doubled for RESTORE mirrors, fit in
     // u64; the existing GPFIFO cap bounds command offsets.
-    let regions = space.region_capacity.max(space.map_capacity);
-    let largest = space.payload_bytes.max(space.map_bytes);
-    let copies = copy_capacity.map_or_else(|| (2 * (u64::from(regions) + (largest - 1) / COPY_CHUNK_BYTES))
+    let copies = copy_capacity.map_or_else(|| (2 * (u64::from(space.region_capacity) + (space.payload_bytes - 1) / COPY_CHUNK_BYTES))
         .min(dma::MAX_BATCH_COPIES as u64), u64::from);
     let words = dma::batch_words(copies as usize)? as u64;
-    let maps = space.bytes.next_multiple_of(8);
-    let copy_at = (maps + space.map_bytes).next_multiple_of(8);
-    let commands = copy_at + (copies * core::mem::size_of::<CopyOperands>() as u64).next_multiple_of(8);
+    let commands = (copies * core::mem::size_of::<CopyOperands>() as u64).next_multiple_of(8);
     let release = (commands + words * 4).next_multiple_of(8);
     let payload = (release + 4).next_multiple_of(4096);
     let bytes = (payload + space.payload_bytes).next_multiple_of(4096);
     Ok(FrameLayout {
-        maps,
-        copies: copy_at,
+        copies: 0,
         commands,
         release,
         payload,

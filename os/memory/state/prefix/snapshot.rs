@@ -12,17 +12,14 @@ pub struct Snapshot {
 impl Snapshot {
     /// Prepare a SAVE in the owner's constructed RAM frame.
     /// # Safety
-    /// The schema prefix belongs to object. Keep the source and frame live
-    /// until the copy fences; invalidate the prepared copy on owner changes.
+    /// Keep the source and frame live until the copy fences; invalidate the
+    /// prepared copy on owner changes.
     pub unsafe fn prepare_save<const O: usize, const R: usize>(
         memory: &mut ObjectMemory<O, R>,
         object: ObjectId,
         version: Version,
-        schema: &[u8],
-        prefix: &mut [u8],
     ) -> Result<(Self, Lease), Error> {
         let lease = memory.pin(object)?;
-        prefix[..schema.len()].copy_from_slice(schema);
         Ok((Self { object, version }, lease))
     }
     pub fn object(&self) -> ObjectId { self.object }
@@ -46,9 +43,9 @@ mod tests {
         let object = memory.allocate(Kind::Tensor, Tier::Ram, 512, 1).unwrap();
         (memory, object)
     }
-    fn save(memory: &mut Memory, object: ObjectId, prefix: &mut [u8]) -> (Snapshot, Lease) {
+    fn save(memory: &mut Memory, object: ObjectId) -> (Snapshot, Lease) {
         let version = Version { position: 9, ..Version::default() };
-        unsafe { Snapshot::prepare_save(memory, object, version, &[1, 2, 3], prefix) }.unwrap()
+        unsafe { Snapshot::prepare_save(memory, object, version) }.unwrap()
     }
     struct CopyDevice {
         completion: Option<Completion>,
@@ -66,11 +63,9 @@ mod tests {
     }
 
     #[test]
-    fn prepare_save_pins_the_object_and_copies_the_schema_prefix() {
+    fn prepare_save_pins_the_object_and_retains_its_version() {
         let (mut memory, object) = memory();
-        let mut prefix = [0u8; 8];
-        let (snapshot, lease) = save(&mut memory, object, &mut prefix);
-        assert_eq!(prefix, [1, 2, 3, 0, 0, 0, 0, 0]);
+        let (snapshot, lease) = save(&mut memory, object);
         assert_eq!(snapshot.object(), object);
         assert_eq!(snapshot.version().position, 9);
         assert_eq!(memory.free(object), Err(Error::Busy));
@@ -78,14 +73,12 @@ mod tests {
         memory.free(object).unwrap();
     }
     #[test]
-    fn prepare_save_on_a_moving_object_fails_without_touching_the_prefix() {
+    fn prepare_save_on_a_moving_object_fails() {
         let (mut memory, object) = memory();
         let moving = memory.begin_move(object, Tier::Ram, 1).unwrap();
-        let mut prefix = [9u8; 4];
         assert!(matches!(unsafe {
-            Snapshot::prepare_save(&mut memory, object, Version::default(), &[1, 2], &mut prefix)
+            Snapshot::prepare_save(&mut memory, object, Version::default())
         }, Err(Error::Busy)));
-        assert_eq!(prefix, [9; 4]);
         memory.abort_move(moving).unwrap();
     }
     #[test]
@@ -93,7 +86,7 @@ mod tests {
         for restore in [false, true] {
             for status in [Status::Complete, Status::Failed(crate::Error::Engine), Status::Cancelled] {
                 let (mut memory, object) = memory();
-                let mut resources = save(&mut memory, object, &mut [0u8; 4]);
+                let mut resources = save(&mut memory, object);
                 if restore {
                     memory.unpin(resources.1);
                     resources.1 = memory.pin(resources.0.object()).unwrap();
@@ -122,7 +115,7 @@ mod tests {
     #[test]
     fn a_snapshot_restore_pin_retains_the_original_object() {
         let (mut memory, object) = memory();
-        let (snapshot, lease) = save(&mut memory, object, &mut [0u8; 4]);
+        let (snapshot, lease) = save(&mut memory, object);
         memory.unpin(lease);
         let restored = memory.pin(snapshot.object()).unwrap();
         assert_eq!(memory.free(object), Err(Error::Busy));

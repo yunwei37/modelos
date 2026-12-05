@@ -296,7 +296,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     let layout = slot.checkpoint_layout(works[0], StateCopy::Save).unwrap().unwrap();
     assert_eq!(layout.version, held);
     let mut regions = alloc::vec![modelos_core::memory::Region::default(); layout.space.region_capacity as usize];
-    slot.checkpoint(works[0], StateCopy::Save, layout, &mut [], &mut regions).unwrap();
+    slot.checkpoint(works[0], StateCopy::Save, layout, &mut regions).unwrap();
     assert_eq!(regions.iter().map(|r| r.bytes).sum::<u64>(), layout.space.payload_bytes);
     slot.requests[0].as_ref().unwrap().reservation.begin_write(0);
     assert_eq!(slot.snapshot_bank(works[0], StateCopy::Save), Err(Error::Capacity));
@@ -312,7 +312,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     let layout = slot.checkpoint_layout(next, StateCopy::Restore(saved)).unwrap().unwrap();
     assert_eq!(layout.version, saved);
     regions.resize(layout.space.region_capacity as usize, Default::default());
-    slot.checkpoint(next, StateCopy::Restore(saved), layout, &mut [], &mut regions).unwrap();
+    slot.checkpoint(next, StateCopy::Restore(saved), layout, &mut regions).unwrap();
     slot.release(next).unwrap();
     slot.reserve(next, &[21, 23, 999], 1).unwrap();
     assert_eq!(slot.checkpoint_layout(next, StateCopy::Restore(saved)).unwrap().unwrap().version, saved);

@@ -56,14 +56,12 @@ fn raw(s: &[u64]) -> &[u8] {
 fn frame(schema: &[u64], position: u64) -> modelos_core::memory::state::abi::FrameLayout {
     let (count, payload_bytes) = flash::state::Shape::parse(raw(schema)).unwrap().checkpoint_regions(position, &mut []).unwrap();
     modelos_core::memory::state::transfer::frame_layout(modelos_core::memory::SchemaWorkspace {
-        bytes: u64::from(count) * std::mem::size_of::<modelos_core::memory::Region>() as u64,
         region_capacity: count,
         payload_bytes,
-        ..Default::default()
     }, None)
     .unwrap()
 }
-fn setup() -> (ObjectMemory<8, 8>, ObjectId, Version, Vec<u64>, Vec<u8>, Ticket) {
+fn setup() -> (ObjectMemory<8, 8>, ObjectId, Version, Ticket) {
     let schema = schema();
     let version = Version {
 
@@ -86,13 +84,10 @@ fn setup() -> (ObjectMemory<8, 8>, ObjectId, Version, Vec<u64>, Vec<u8>, Ticket)
     let object = memory
         .allocate(Kind::Program, Tier::Ram, bytes, 4096)
         .unwrap();
-    let prefix = vec![0; schema.len() * 8];
     (
         memory,
         object,
         version,
-        schema,
-        prefix,
         Ticket { step: 7, op: 0 },
     )
 }
@@ -118,13 +113,12 @@ fn completed(m: &mut ObjectMemory<8, 8>, resources: (Snapshot, Lease), ticket: T
     snapshot
 }
 #[test]
-fn model_schema_and_exact_step_completion_preserve_save_and_restore() {
+fn exact_step_completion_preserves_save_and_restore() {
     unsafe {
-        let (mut m, id, v, schema, mut prefix, ticket) = setup();
-        let save = Snapshot::prepare_save(&mut m, id, v, raw(&schema), &mut prefix)
+        let (mut m, id, v, ticket) = setup();
+        let save = Snapshot::prepare_save(&mut m, id, v)
         .unwrap();
         assert_eq!(m.free(id), Err(MemoryError::Busy));
-        assert_eq!(prefix, raw(&schema));
         let snapshot = completed(&mut m, save, ticket, Ok(()));
         let pin = m.pin(snapshot.object()).unwrap();
         let restore = (snapshot, pin);
@@ -137,8 +131,8 @@ fn model_schema_and_exact_step_completion_preserve_save_and_restore() {
 #[test]
 fn device_failure_preserves_the_snapshot_through_disk_placement() {
     unsafe {
-        let (mut m, id, v, schema, mut prefix, ticket) = setup();
-        let save = Snapshot::prepare_save(&mut m, id, v, raw(&schema), &mut prefix)
+        let (mut m, id, v, ticket) = setup();
+        let save = Snapshot::prepare_save(&mut m, id, v)
         .unwrap();
         let snapshot = completed(&mut m, save, ticket, Ok(()));
         let pin = m.pin(snapshot.object()).unwrap();

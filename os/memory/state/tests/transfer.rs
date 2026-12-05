@@ -24,7 +24,7 @@ fn command_only_frame_charges_operands_and_commands_without_another_payload() {
             region_capacity: 3, payload_bytes: 16384, ..Default::default()
         }, capacity).unwrap();
         assert_eq!(layout.bytes - layout.payload, 16384);
-        assert!(layout.payload < 16384, "command storage is charged before the payload");
+        assert_eq!(layout.copies, 0, "operands start the frame without metadata staging");
         assert_eq!(layout.copy_capacity, capacity.unwrap_or(6));
         assert_eq!(layout.command_capacity as usize, dma::batch_words(layout.copy_capacity as usize).unwrap());
     }

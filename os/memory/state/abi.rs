@@ -13,20 +13,12 @@ pub struct Version {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct SchemaWorkspace {
-    /// Start of opaque model records; their end is `regions`.
-    pub records: u64,
-    pub regions: u64,
-    pub bytes: u64,
     pub region_capacity: u32,
-    /// Number of model-declared page-map regions.
-    pub map_capacity: u32,
-    pub map_bytes: u64,
     pub payload_bytes: u64,
 }
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameLayout {
-    pub maps: u64,
     pub copies: u64,
     pub commands: u64,
     pub release: u64,

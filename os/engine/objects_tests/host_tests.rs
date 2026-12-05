@@ -213,14 +213,8 @@ impl Runtime<'static> for Host {
         };
         Ok(Some(CheckpointLayout {
             version,
-            schema_bytes: 32,
             space: SchemaWorkspace {
-                records: 32,
-                regions: 32,
-                bytes: 32 + core::mem::size_of::<crate::memory::Region>() as u64 * 2,
                 region_capacity: 2,
-                map_capacity: 0,
-                map_bytes: 0,
                 payload_bytes: 16,
             },
         }))
