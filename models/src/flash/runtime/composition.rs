@@ -117,7 +117,7 @@ impl<'a> CompositionLayout<'a> {
             let graph = arch::draft_graph(model, options, true, &facts)?;
             let required = graph.layout(64, &mut offsets, &mut [0; MAX_BUFFERS])?;
             stream_bytes = stream_bytes.max(required).max(
-                super::super::mtp::scratch_row(&g).map_err(|_| Error::Capacity)? * 64,
+                super::super::mtp::scratch_row(&g) * 64,
             );
             draft_capacity = super::super::mtp::Batches::plan(&g, rows, 0, 0, stream_bytes)
                 .map_err(|_| Error::Capacity)?.capacity();

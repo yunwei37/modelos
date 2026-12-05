@@ -142,7 +142,7 @@ fn e9_graph_keeps_capacity_and_exact_branch_rows() {
                 graph
                     .buffer_bytes(arch::draft_buffer::QUANTIZED, rows)
                     .unwrap(),
-                mmq::q8_bytes(2949 * g.hc, g.n).unwrap()
+                crate::flash::mmq::q8_bytes(2949 * g.hc, g.n).unwrap()
             );
         }
     }

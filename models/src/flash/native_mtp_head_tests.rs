@@ -59,7 +59,6 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
             let vocabulary_calls = v::Vocabulary { model: &model, registry, operands: &maps,
                 banks: v::BankGroups::new(&[], 1), plans: &[], positions: None, input: None, patch_copies: false };
             let p = flash::Prompt::parse(catalogue::load()).unwrap();
-            assert_eq!(TOP_ROW_BYTES, 144);
             let layouts: &[&[(u16, u16)]] = &[
                 &[(0, 8), (8, 4), (16, 8), (24, 8), (32, 8)],
                 &[(0, 8), (8, 8), (16, 4)],

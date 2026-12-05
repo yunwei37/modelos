@@ -2,15 +2,8 @@
 //! Original native MMVQ argument and storage layouts. Kernel selection reads
 //! the Image's original-library result, never an architecture tuning table.
 use modelos_core::gpu::program::{Launch, Recipe};
-use super::{
-    linear::WeightId,
-    program::Command,
-    Model, PromptNativeMmvq,
-};
-use modelos_core::{
-    gpu::{page_tables::Mapping, Error, Result},
-    memory::state::transfer::MappedRange,
-};
+use super::PromptNativeMmvq;
+use modelos_core::gpu::{Error, Result};
 
 pub const QUANTIZE_KEY: u32 = 106;
 pub const INTERLEAVE_KEY: u32 = 107;
@@ -98,68 +91,6 @@ impl PromptNativeMmvq {
                 (4, u64::from(dot.inputs)), (4, u64::from(dot.outputs))].into_iter()
                 .chain((self.layout == 1).then_some([(8, 0), (8, 0)]).into_iter().flatten())))
         }
-    }
-}
-
-pub(in crate::flash) struct Projection<'a> {
-    pub weight: WeightId,
-    pub rows: u32,
-    pub input: MappedRange<'a>,
-    pub interleaved: Option<MappedRange<'a>>,
-    pub output: MappedRange<'a>,
-}
-impl Model<'_> {
-    pub(in crate::flash) fn native_mmvq_calls(
-        &self,
-        registry: crate::flash::program::Registry<'_>,
-        p: &Projection<'_>,
-        operands: &[&Mapping],
-        sink: &mut dyn FnMut(Command<'_>) -> Result<()>,
-    ) -> Result<()> {
-        let weights = self.prompt().weights();
-        let w = match p.weight {
-            WeightId::Layer { layer, role } => weights.tensor(layer, role),
-            WeightId::Global { role } => weights.global(role),
-        }
-        .map_err(|_| Error::Invalid)?;
-        let selection = self.prompt()
-            .native_mmvq_for(w.kind, w.ne0, p.rows, w.ne1)?
-            .ok_or(Error::Missing)?;
-        let role = self.entry(registry, selection.kernel)?;
-        let block = (0..weights.blocks())
-            .map(|i| weights.block(i))
-            .find(|b| b.kind == w.kind)
-            .ok_or(Error::Missing)?;
-        let weight = modelos_core::image::retained_range(
-            operands,
-            w.native,
-            u64::from(w.ne0 / block.elements) * u64::from(w.ne1) * u64::from(block.bytes),
-        )?;
-        let input = p.input.head(q8_bytes(w.ne0 * p.rows));
-        let output = p.output.head(u64::from(p.rows) * u64::from(w.ne1) * 4);
-
-        let interleave = if selection.layout >= 2 && p.rows > 1 {
-            let r = p.interleaved.ok_or(Error::Missing)?;
-            let i = Interleave::new(input.address(), r.address(), w.ne0, p.rows);
-
-            Some(i)
-        } else {
-            None
-        };
-
-        let parameters = selection.parameters(
-            Dot {
-                weights: weight.address(),
-                input: input.address(),
-                output: output.address(),
-                inputs: w.ne0,
-                outputs: w.ne1,
-            },
-            interleave.as_ref(),
-        )?;
-        sink(
-            Command::Kernel { role: (role, None, &[], &[]), parameters: parameters.bytes(), grid: selection.grid, block: selection.block, shared: 0 },
-        )
     }
 }
 

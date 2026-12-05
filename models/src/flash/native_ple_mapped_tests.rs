@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
 use super::*;
-use crate::flash::{self, native_mmvf};
+use crate::flash::{self, native_mmvf, Model, vocabulary as v};
+use modelos_core::{gpu::{page_tables::Mapping, Error}, memory::state::transfer::MappedRange, model::graph::Resolved};
 use modelos_core::image::{BankBinding, Part};
 const COPY_KEY: u32 = crate::flash::native_qsa::SNAPSHOT_KEY;
 // The retained reader labels this loaded vector-copy head as scalar copy.
@@ -57,30 +58,18 @@ fn weights(model: &Model<'_>, owner: &mut support::Owner, states: &[Mapping]) ->
         .map(|(a, b)| owner.map(a, b - a))
         .collect()
 }
-fn buffers(rows: u32, arena: &Mapping) -> Buffers<'_> {
+fn buffers(rows: u32, arena: &Mapping) -> [MappedRange<'_>; 10] {
     let n = 2560 * 4;
     let d = 4 * n;
     let mut offset = 0;
-    let mut take = |bytes| {
+    [u64::from(rows) * n, u64::from(rows) * d, u64::from(rows) * d,
+        u64::from(rows) * n, d, d, 16, d, d, u64::from(rows) * 9 * d].map(|bytes| {
         let r = MappedRange::new(arena, offset, bytes);
         offset = (offset + bytes).next_multiple_of(256);
         r
-    };
-    Buffers {
-        rows,
-        input: take(u64::from(rows) * n),
-        residual: take(u64::from(rows) * d),
-        key: take(u64::from(rows) * d),
-        value: take(u64::from(rows) * n),
-        key_norm: take(d),
-        normalized: take(d),
-        gate: take(16),
-        gated: take(d),
-        conv: take(d),
-        snapshots: take(u64::from(rows) * 9 * d),
-    }
+    })
 }
-use crate::flash::runtime::tests::{ObservedCall as Observed, observe_call as observe};
+use crate::flash::runtime::tests::ObservedCall as Observed;
 fn scalar_bytes(name: &str, bytes: &[u8]) -> Vec<u8> {
     let mut out = bytes.to_vec();
     let offsets: &[usize] = if name.contains("bf16_f32_mmvf_multi_kernel") {
@@ -130,16 +119,13 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                 .unwrap();
                 for rows in 1..=8 {
                     let p = buffers(rows, &arena);
-                    let mut calls = Vec::new();
-                    model
-                        .native_ple_banked_calls(registry, &p, crate::flash::vocabulary::BankGroups::new(&[crate::flash::vocabulary::BankGroup::new(&bank, 0, rows)], rows), &maps, &mut |c| {
-            let crate::flash::program::Command::Kernel { role: (_, cluster, ..), parameters, grid, block, shared } = c else { panic!("kernel") };
-                            assert!(cluster.is_none());
-                            assert_eq!(shared, 0);
-                            calls.push(observe(&model, c));
-                            Ok(())
-                        })
-                        .unwrap();
+                    let groups = [v::BankGroup::new(&bank, 0, rows)];
+                    let calls = v::tests::observe(&v::Vocabulary { model: &model, registry, operands: &maps,
+                        banks: v::BankGroups::new(&groups, rows), plans: &[], positions: None, input: None, patch_copies: false },
+                        "native_ple", 0, rows, &p.map(|r| Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }), NORM_KEY);
+                    // QMD shared includes the entry allocation and hardware minimum, with zero dynamic bytes.
+                    assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == model.entry(registry, c.role).unwrap()
+                        .resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                     assert_eq!(calls.len(), 2 + 8 * rows as usize);
                     let history =
                         crate::flash::state::Shape::parse(model.image().part(Part::State).unwrap().unwrap()).unwrap().ple_history()
@@ -159,17 +145,17 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                             assert!(name(v).ends_with(crate::flash::runtime::tests::kernel_name(key)));
                         }
                         let arg = |call: usize, at: usize| u64::from_le_bytes(c[call].bytes[at..at + 8].try_into().unwrap());
-                        assert_eq!(arg(0, 0), p.key.address() + row as u64 * 4 * 2560 * 4);
-                        assert_eq!(arg(1, 0), p.residual.address() + row as u64 * 4 * 2560 * 4);
+                        assert_eq!(arg(0, 0), p[2].address() + row as u64 * 4 * 2560 * 4);
+                        assert_eq!(arg(1, 0), p[1].address() + row as u64 * 4 * 2560 * 4);
                         assert_eq!(arg(1, 16), arg(4, 16));
-                        assert_eq!(arg(4, 0), p.gated.address());
+                        assert_eq!(arg(4, 0), p[7].address());
                         assert_eq!(arg(5, 0), history);
                         assert_eq!(arg(5, 24), arg(5, 48));
                         assert_eq!(arg(6, 0), history);
                         assert_eq!(arg(6, 8), arg(5, 8));
                         assert_eq!(arg(7, 8), history);
                         assert_eq!(arg(7, 16), 9 * 4 * 2560 / 4);
-                        assert_eq!(arg(7, 0), p.snapshots.address() + row as u64 * arg(7, 16) * 16);
+                        assert_eq!(arg(7, 0), p[9].address() + row as u64 * arg(7, 16) * 16);
                     }
                     if let Some(window) = source
                         .as_array()
@@ -257,14 +243,18 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                     .copied()
                     .filter(|m| !core::ptr::eq(*m, &learned[0]))
                     .collect();
-                let mut emitted = 0;
-                assert!(model
-                    .native_ple_banked_calls(registry, &p, crate::flash::vocabulary::BankGroups::new(&[crate::flash::vocabulary::BankGroup::new(&bank, 0, 8)], 8), &missing, &mut |_| {
-                        emitted += 1;
-                        Ok(())
-                    })
-                    .is_err());
-                assert_eq!(emitted, 0);
+                use modelos_core::gpu::{entry::DriverWindows, launch::LocalStorage, program::Sequence};
+                let windows = DriverWindows { shared: 0x5000000000, local: 0x5800000000 };
+                let local = LocalStorage { address: 0x6000000000, bytes: 1 << 30, bytes_per_thread: 1 << 20, tpc_slots: 512 };
+                let (mut bytes, mut push, mut slots) = (std::vec![0; 1 << 20], [0; 1024], [core::mem::MaybeUninit::uninit(); 128]);
+                let mut sequence = Sequence::new(&mut bytes, 0x4000000000, &mut push, &windows, &local,
+                    0x4100000000, 1, false, &mut slots, &[], None, None);
+                let groups = [v::BankGroup::new(&bank, 0, 8)];
+                assert!(v::Vocabulary { model: &model, registry, operands: &missing,
+                    banks: v::BankGroups::new(&groups, 8), plans: &[], positions: None, input: None, patch_copies: false }
+                    .emit(&mut sequence, "native_ple", 0, 8, &p.map(|r| Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }), &mut Vec::new()).is_err());
+                assert!(matches!(sequence.finish_template(), Err(Error::Invalid)));
+
             });
         })
         .unwrap()

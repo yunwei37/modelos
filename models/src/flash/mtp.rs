@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Strata Prefill::draft_kv (E-9) batch geometry. No captured group width
 //! determines which prompt cells enter the drafter's cache.
-use super::{mmq, WeightGeometry};
+use super::WeightGeometry;
 use modelos_core::gpu::{Error, Result};
 #[cfg(test)]
 #[path = "mtp_tests.rs"]
@@ -77,33 +77,17 @@ pub struct Batches {
 }
 
 /// Conservative E-9 row storage, shared with activation's minimum arena.
-pub(super) fn scratch_row(g: &WeightGeometry) -> Result<u64> {
+pub(super) fn scratch_row(g: &WeightGeometry) -> u64 {
     let n = u64::from(g.n);
     let hc = u64::from(g.hc);
-    let wide = n.checked_mul(hc).ok_or(Error::Bounds)?;
-    let kv = u64::from(g.kv_heads)
-        .checked_mul(u64::from(g.head_dim))
-        .ok_or(Error::Bounds)?;
+    let wide = n * hc;
+    let kv = u64::from(g.kv_heads) * u64::from(g.head_dim);
     let lr = u64::from(g.lr);
-    // The original Q8_0 branch's conservative per-row scratch estimate,
-    // including quantizer padding, identity rows, token and bounds.
-    let sum = |terms: &[(u64, u64)]| {
-        terms.iter().try_fold(0u64, |s, &(v, k)| {
-            v.checked_mul(k)
-                .and_then(|v| s.checked_add(v))
-                .ok_or(Error::Bounds)
-        })
-    };
-    let floats = sum(&[(n, 3), (wide, 4), (lr, 1), (hc, 1), (kv, 2), (1, 1)])?;
-    let halves = sum(&[(n, 2), (wide, 2), (lr, 1)])?;
-    let quantized = mmq::q8_bytes(g.hc, g.n)?;
-    floats
-        .checked_mul(4)
-        .and_then(|v| halves.checked_mul(2).and_then(|h| v.checked_add(h)))
-        .and_then(|v| v.checked_add(64))
-        .and_then(|v| v.checked_add(quantized))
-        .and_then(|v| v.checked_add(4 * hc))
-        .ok_or(Error::Bounds)
+    // The original Q8_0 estimate includes quantizer padding, identity rows,
+    // token and bounds, over the already-admitted weight geometry.
+    let quantized = hc * n.div_ceil(512) * 4 * 144 + 128 * 144;
+    (3 * n + 4 * wide + lr + hc + 2 * kv + 1) * 4
+        + (2 * n + 2 * wide + lr) * 2 + 64 + quantized + 4 * hc
 }
 
 impl Batches {
@@ -133,7 +117,7 @@ impl Batches {
                 capacity: 0,
             });
         }
-        let per_row = scratch_row(g)?;
+        let per_row = scratch_row(g);
         let mut capacity = (scratch_bytes / per_row) & !63;
         if capacity < 64 {
             return Err(Error::Unsupported);
@@ -174,7 +158,7 @@ mod tests {
         let data = super::super::runtime::tests::physical_parts().unwrap();
         let model = super::super::Model::parse(&data).unwrap();
         let g = model.prompt().weights().geometry();
-        let batches: std::vec::Vec<_> = Batches::plan(&g, 2949, 0, 0, scratch_row(&g).unwrap() * 256)
+        let batches: std::vec::Vec<_> = Batches::plan(&g, 2949, 0, 0, scratch_row(&g) * 256)
             .unwrap()
             .collect();
         assert_eq!(batches.len(), 12);

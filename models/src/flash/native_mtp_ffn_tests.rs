@@ -98,22 +98,6 @@ impl Trace<'_, '_, '_> {
             Ok(())
         };
         let result = match op {
-            "native_mmvq" => {
-                assert_eq!(o[4].value, 1);
-                self.model.native_mmvq_calls(registry,
-                    &native_mmvq::Projection {
-                        weight: WeightId::Global {
-                            role: o[3].value as u32,
-                        },
-                        rows,
-                        input: r(0),
-                        interleaved: None,
-                        output: r(2),
-                    },
-                    self.maps,
-                    &mut sink,
-                )
-            }
             "native_mmvf" => {
                 assert_eq!(o[3].value, 1);
                 self.model.native_mmvf_calls(registry,
@@ -149,8 +133,10 @@ impl Trace<'_, '_, '_> {
                 self.maps,
                 &mut sink,
             ),
-            "native_quantize" | "native_shared_swiglu" | "native_shared_scale" | "native_router" | "native_combine" => {
+            "native_mmvq" | "native_quantize" | "native_shared_swiglu" | "native_shared_scale" | "native_router" | "native_combine" => {
+                if op == "native_mmvq" { assert_eq!(o[4].value, 1); }
                 let key = match op {
+                    "native_mmvq" => 0,
                     "native_quantize" => native_mmvq::QUANTIZE_KEY,
                     "native_shared_swiglu" => native_moe::SWIGLU_KEY,
                     "native_shared_scale" => native_moe::SCALE_KEY,
@@ -161,6 +147,10 @@ impl Trace<'_, '_, '_> {
                     model: self.model, registry, operands: self.maps,
                     banks: V::BankGroups::new(&[], rows), plans: &[], positions: None, input: None, patch_copies: false,
                 }, op, 0, rows, o, key);
+                if op == "native_mmvq" {
+                    assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == self.model.entry(registry, c.role).unwrap()
+                        .resources().shared_section_bytes.max(1024).next_multiple_of(128)));
+                }
                 self.calls.borrow_mut().extend(calls);
                 Ok(())
             }

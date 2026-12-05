@@ -214,29 +214,29 @@ pub(super) fn exercise(
             if field < ranges { schema.select(groups.row(row).bank.selected()).range(field as u32).1 }
             else { groups.row_value(row, field - ranges) }
         };
-        let mut calls = Vec::new();
-        let role = |name| model.entry(registry, name).unwrap();
-        let mut sink = |call: crate::flash::program::Command<'_>| {
-            let crate::flash::program::Command::Kernel { parameters, .. } = call else { panic!("kernel") };
-                calls.push(parameters.to_vec());
-            Ok(())
+        let observe = |groups, op, layer, ranges: &[MappedRange<'_>], key| {
+            v::tests::observe(&v::Vocabulary { model, registry, operands: &maps, banks: groups,
+                plans: &[], positions: None, input: None, patch_copies: false }, op, layer, 3,
+                &ranges.iter().map(|r| modelos_core::model::graph::Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }).collect::<Vec<_>>(), key)
+                .into_iter().map(|c| {
+                    assert!(c.cluster.is_none());
+                    assert_eq!(c.shared, model.entry(registry, c.role).unwrap().resources().shared_section_bytes.max(1024).next_multiple_of(128));
+                    c.bytes
+                }).collect::<Vec<_>>()
         };
         use ple::decode_ple_buffer as p;
-        model
-            .native_ple_banked_calls(registry, &ple::Buffers {
-                    rows: 3,
-                    input: window.ple_arena.sub(window.ple_offsets()[p::INPUT as usize], window.ple().buffer_bytes(p::INPUT, window.inputs.rows()).unwrap()),
-                    residual: window.inputs.residual().unwrap(),
-                    key: window.ple_arena.sub(window.ple_offsets()[p::KEY as usize], window.ple().buffer_bytes(p::KEY, window.inputs.rows()).unwrap()),
-                    value: window.ple_arena.sub(window.ple_offsets()[p::VALUE as usize], window.ple().buffer_bytes(p::VALUE, window.inputs.rows()).unwrap()),
-                    key_norm: window.ple_arena.sub(window.ple_offsets()[p::KEY_NORM as usize], window.ple().buffer_bytes(p::KEY_NORM, window.inputs.rows()).unwrap()),
-                    normalized: window.ple_arena.sub(window.ple_offsets()[p::NORMALIZED as usize], window.ple().buffer_bytes(p::NORMALIZED, window.inputs.rows()).unwrap()),
-                    gate: window.ple_arena.sub(window.ple_offsets()[p::GATE as usize], window.ple().buffer_bytes(p::GATE, window.inputs.rows()).unwrap()),
-                    gated: window.ple_arena.sub(window.ple_offsets()[p::GATED as usize], window.ple().buffer_bytes(p::GATED, window.inputs.rows()).unwrap()),
-                    conv: window.ple_arena.sub(window.ple_offsets()[p::CONV as usize], window.ple().buffer_bytes(p::CONV, window.inputs.rows()).unwrap()),
-                    snapshots: window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap()),
-                }, groups, &maps, &mut sink)
-            .unwrap();
+        let mut calls = observe(groups, "native_ple", 0, &[
+            window.ple_arena.sub(window.ple_offsets()[p::INPUT as usize], window.ple().buffer_bytes(p::INPUT, window.inputs.rows()).unwrap()),
+            window.inputs.residual().unwrap(),
+            window.ple_arena.sub(window.ple_offsets()[p::KEY as usize], window.ple().buffer_bytes(p::KEY, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[p::VALUE as usize], window.ple().buffer_bytes(p::VALUE, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[p::KEY_NORM as usize], window.ple().buffer_bytes(p::KEY_NORM, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[p::NORMALIZED as usize], window.ple().buffer_bytes(p::NORMALIZED, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[p::GATE as usize], window.ple().buffer_bytes(p::GATE, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[p::GATED as usize], window.ple().buffer_bytes(p::GATED, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[p::CONV as usize], window.ple().buffer_bytes(p::CONV, window.inputs.rows()).unwrap()),
+            window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap())
+        ], ple::NORM_KEY);
         assert_eq!(calls.len(), 26);
         let (canonical, bytes) = model.state().ple_history();
         assert_eq!(bytes, history);
@@ -264,11 +264,6 @@ pub(super) fn exercise(
         }
         for layer in 0..g.layers {
             calls.clear();
-            let mut sink = |call: crate::flash::program::Command<'_>| {
-                let crate::flash::program::Command::Kernel { parameters, .. } = call else { panic!("kernel") };
-                calls.push(parameters.to_vec());
-                Ok(())
-            };
             let range = |role| {
                 let (address, bytes) = window.live(Stage::Commit { banked: true }, layer, role).unwrap().unwrap();
                 modelos_core::image::retained_range(&maps, address, bytes).unwrap()
@@ -281,26 +276,8 @@ pub(super) fn exercise(
                 let records =
                     modelos_core::image::retained_range(&maps, record_device, 3 * stride as u64 * 4)
                         .unwrap();
-                model
-                    .native_gdn_banked_commit_calls(&c::GdnInput {
-                            layer,
-                            records,
-                            qkv,
-                            convolved,
-                            gate,
-                            beta
-                        }, groups, [role(c::CONV_KEY), role(c::STEP_KEY)], &mut |_| Ok(()))
-                    .unwrap();
-                model
-                    .native_gdn_banked_commit_calls(&c::GdnInput {
-                            layer,
-                            records,
-                            qkv,
-                            convolved,
-                            gate,
-                            beta,
-                        }, commit_groups, [role(c::CONV_KEY), role(c::STEP_KEY)], &mut sink)
-                    .unwrap();
+                observe(groups, "native_gdn_commit", layer, &[records, qkv, convolved, gate, beta], c::CONV_KEY);
+                calls = observe(commit_groups, "native_gdn_commit", layer, &[records, qkv, convolved, gate, beta], c::CONV_KEY);
                 assert_eq!(calls.len(), 6);
                 let (a, bytes) = model.state().gdn_layer(layer - layer / g.attention_interval);
                 for group in groups.groups() {
@@ -326,14 +303,7 @@ pub(super) fn exercise(
                 let records =
                     modelos_core::image::retained_range(&maps, record_device, 3 * stride as u64 * 4)
                         .unwrap();
-                model
-                    .native_qsa_banked_commit_calls(&c::IndexInput {
-                            layer,
-                            records,
-                            key: index_key,
-                            snapshot,
-                        }, commit_groups, role(c::index_key(true)), &maps, &mut sink)
-                    .unwrap();
+                calls = observe(commit_groups, "native_qsa_commit", layer, &[records, index_key, snapshot], c::index_key(true));
                 assert_eq!(calls.len(), 3);
                 let state = model.state().qsa_layer(layer / g.attention_interval);
                 let tail = u64::from(state.index_block - 1) * u64::from(state.index_width) * 4;
@@ -364,22 +334,10 @@ pub(super) fn exercise(
                 }
             }
         }
-        calls.clear();
-        model
-            .native_ple_banked_commit_calls(&c::PleInput {
-                    records: modelos_core::image::retained_range(
-                        &maps,
-                        record_device,
-                        3 * stride as u64 * 4,
-                    )
-                    .unwrap(),
-                    snapshots: window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap()),
-                }, commit_groups, role(c::COPY_KEY), &mut |call| {
-            let crate::flash::program::Command::Kernel { role: (_, cluster, ..), parameters, grid, block, shared } = call else { panic!("kernel") };
-                    calls.push(parameters.to_vec());
-                    Ok(())
-                })
-            .unwrap();
+        calls = observe(commit_groups, "native_ple_commit", 0, &[
+            modelos_core::image::retained_range(&maps, record_device, 3 * stride as u64 * 4).unwrap(),
+            window.ple_arena.sub(window.ple_offsets()[p::SNAPSHOTS as usize], window.ple().buffer_bytes(p::SNAPSHOTS, window.inputs.rows()).unwrap()),
+        ], c::COPY_KEY);
         for group in groups.groups() {
                         let i = group.first as usize;
             let p = args::<c::CopyIndexed>(&calls[i]);

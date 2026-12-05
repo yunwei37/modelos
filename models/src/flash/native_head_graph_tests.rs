@@ -3,7 +3,6 @@ extern crate std;
 use super::*;
 use crate::flash::{
     self, arch, Model, program::Command, vocabulary as V,
-    linear::WeightId,
     native_hc, native_mmvq,
 };
 use core::cell::RefCell;
@@ -83,24 +82,9 @@ impl Slice<'_, '_, '_> {
                 );
                 sink(Command::Kernel { role: (role(native_mmvq::INTERLEAVE_KEY), None, &[], &[]), parameters: (i.parameters()).bytes(), grid: [i.elements.div_ceil(256), 1, 1], block: [256, 1, 1], shared: 0 })
             },
-            "native_mmvq" => {
-                assert_eq!(o[4].value, 1, "head uses the typed global matrix");
-                self.model.native_mmvq_calls(registry,
-                    &native_mmvq::Projection {
-                        rows,
-                        weight: WeightId::Global {
-                            role: o[3].value as u32,
-                        },
-                        input: range(0),
-                        interleaved: Some(range(1)),
-                        output: range(2),
-                    },
-                    self.maps,
-                    &mut sink,
-                )
-            }
-            "native_quantize" | "native_greedy" => {
-                let key = if op == "native_quantize" { native_mmvq::QUANTIZE_KEY } else { GREEDY_KEY };
+            "native_mmvq" | "native_quantize" | "native_greedy" => {
+                if op == "native_mmvq" { assert_eq!(o[4].value, 1, "head uses the typed global matrix"); }
+                let key = if op == "native_mmvq" { 0 } else if op == "native_quantize" { native_mmvq::QUANTIZE_KEY } else { GREEDY_KEY };
                 self.calls.borrow_mut().extend(V::tests::observe(&V::Vocabulary {
                     model: self.model, registry, operands: self.maps,
                     banks: V::BankGroups::new(&[], rows), plans: &[], positions: None, input: None, patch_copies: false,

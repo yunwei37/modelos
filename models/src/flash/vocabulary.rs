@@ -504,28 +504,59 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 );
                 sink(Command::Kernel { role: (role(super::native_mmvq::INTERLEAVE_KEY)?, None, &[], &[]), parameters: (i.parameters()).bytes(), grid: [i.elements.div_ceil(256), 1, 1], block: [256, 1, 1], shared: 0 })
             }
-            "native_mmvq" => self.model.native_mmvq_calls(self.registry,
-                &super::native_mmvq::Projection {
-                    weight: match scalar(4) {
-                        0 => WeightId::Layer {
-                            layer,
-                            role: scalar(3),
-                        },
-                        1 => WeightId::Global { role: scalar(3) },
-                        _ => return Err(gpu::Error::Invalid),
+            "native_mmvq" => {
+                use super::native_mmvq::{q8_bytes, Interleave, Dot};
+                use gpu::Error;
+                let weight_id = match scalar(4) {
+                    0 => WeightId::Layer { layer, role: scalar(3) },
+                    1 => WeightId::Global { role: scalar(3) },
+                    _ => return Err(Error::Invalid),
+                };
+                let (input, output) = (range(0)?, range(2)?);
+                let interleaved = if o[1].bytes == 0 { None } else { Some(range(1)?) };
+                let weights = self.model.prompt().weights();
+                let w = match weight_id {
+                    WeightId::Layer { layer, role } => weights.tensor(layer, role),
+                    WeightId::Global { role } => weights.global(role),
+                }
+                .map_err(|_| Error::Invalid)?;
+                let selection = self.model.prompt()
+                    .native_mmvq_for(w.kind, w.ne0, rows, w.ne1)?
+                    .ok_or(Error::Missing)?;
+                let role = self.model.entry(self.registry, selection.kernel)?;
+                let block = (0..weights.blocks())
+                    .map(|i| weights.block(i))
+                    .find(|b| b.kind == w.kind)
+                    .ok_or(Error::Missing)?;
+                let weight = modelos_core::image::retained_range(
+                    self.operands,
+                    w.native,
+                    u64::from(w.ne0 / block.elements) * u64::from(w.ne1) * u64::from(block.bytes),
+                )?;
+                let input = input.head(q8_bytes(w.ne0 * rows));
+                let output = output.head(u64::from(rows) * u64::from(w.ne1) * 4);
+
+                let interleave = if selection.layout >= 2 && rows > 1 {
+                    let r = interleaved.ok_or(Error::Missing)?;
+                    Some(Interleave::new(input.address(), r.address(), w.ne0, rows))
+                } else {
+                    None
+                };
+
+                let parameters = selection.parameters(
+                    Dot {
+                        weights: weight.address(),
+                        input: input.address(),
+                        output: output.address(),
+                        inputs: w.ne0,
+                        outputs: w.ne1,
                     },
-                    rows,
-                    input: range(0)?,
-                    interleaved: if o[1].bytes == 0 {
-                        None
-                    } else {
-                        Some(range(1)?)
-                    },
-                    output: range(2)?,
-                },
-                self.operands,
-                &mut sink,
-            ),
+                    interleave.as_ref(),
+                )?;
+                sink(
+                    Command::Kernel { role: (role, None, &[], &[]), parameters: parameters.bytes(), grid: selection.grid, block: selection.block, shared: 0 },
+                )
+            }
             "native_greedy" => {
                 // The head's actual width may be a draft subset; token mapping is separate.
                 let args = Recipe::arguments::<256>([
@@ -729,44 +760,127 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 Ok(())
             }
             "native_gdn_commit" => {
-                use super::native_commit as c;
-                let input = c::GdnInput {
-                    layer,
-                    records: range(0)?,
-                    qkv: range(1)?,
-                    convolved: range(2)?,
-                    gate: range(3)?,
-                    beta: range(4)?,
-                };
-                let roles = [role(c::CONV_KEY)?, role(c::STEP_KEY)?];
-                self.model
-                    .native_gdn_banked_commit_calls(&input, self.banks, roles, &mut sink)
+                use super::native_commit::*;
+                use gpu::Error;
+                let [records, qkv, convolved, gate, beta] = [0, 1, 2, 3, 4].map(range);
+                let (records, qkv, convolved, gate, beta) = (records?, qkv?, convolved?, gate?, beta?);
+                let roles = [role(CONV_KEY)?, role(STEP_KEY)?];
+                let g = self.model.prompt().weights().geometry();
+                let channels = g.channels().ok_or(Error::Bounds)?;
+                for group in self.banks.commit_rows() {
+                    let records = self.banks.commit_record(&group, records).head((u64::from(group.rows) + 2) * 4);
+                    let w = self.model.prompt().weights();
+                    let (canonical, bytes) = self.model.state().gdn_layer(layer - layer / g.attention_interval);
+                    let state = group.bank.range(canonical, bytes).map_err(|_| Error::Invalid)?;
+                    let offset = w.state().map_err(|_| Error::Invalid)?.gdn_conv_offset;
+                    let recurrent = u64::from(g.hv) * u64::from(g.s) * u64::from(g.s) * 4;
+                    let history_bytes = u64::from(channels) * u64::from(g.conv - 1) * 4;
+                    let history = state.sub(offset, history_bytes);
+                    let recurrence = state.sub(0, recurrent);
+                    let qkv = group.slice(qkv, u64::from(channels) * 4);
+                    let h = group.slice(convolved, u64::from(channels) * 4);
+                    let gate = group.slice(gate, u64::from(g.hv) * 4);
+                    let beta = group.slice(beta, u64::from(g.hv) * 4);
+
+                    // One retained layer per launch: unused layer strides are zero,
+                    // independent of the Request partition and other layer arenas.
+                    let conv = Recipe::arguments::<CONV_BYTES>([
+                        (8, history.address()), (8, 0), (8, qkv.address()), (8, 0),
+                        (4, u64::from(channels)), (8, records.address()),
+                    ]);
+                    let step = Recipe::arguments::<STEP_BYTES>([
+                        (8, recurrence.address()), (8, 0), (8, h.address()), (8, 0),
+                        (4, u64::from(channels)), (8, gate.address()), (8, beta.address()), (8, 0),
+                        (4, u64::from(g.hk)), (4, u64::from(g.hv)), (8, records.address()),
+                    ]);
+                    sink(
+                        Command::Kernel { role: (roles[0], None, &[(group.bank, group.first, 0, &[0])], &[]), parameters: conv.bytes(), grid: [channels.div_ceil(256), 1, 1], block: [256, 1, 1], shared: 0 },
+                    )?;
+                    sink(Command::Kernel { role: (roles[1], None, &[(group.bank, group.first, 0, &[0])], &[]), parameters: step.bytes(), grid: [g.hv, 4, 1], block: [32, 4, 1], shared: 0 })?;
+                }
+                Ok(())
             }
             "native_qsa_commit" => {
-                use super::native_commit as c;
-                let input = c::IndexInput {
-                    layer,
-                    records: range(0)?,
-                    key: range(1)?,
-                    snapshot: range(2)?,
+                use super::native_commit::*;
+                use gpu::Error;
+                let (records, key, snapshot) = (range(0)?, range(1)?, range(2)?);
+                let role = role(index_key(true))?;
+                let w = self.model.prompt().weights();
+                let g = w.geometry();
+                let s = self.model.state().qsa_layer(layer / g.attention_interval);
+                let width = u64::from(g.idx_dim);
+                let tail_bytes = u64::from(s.index_block - 1) * width * 4;
+                let t = w.tensor(layer, 25).map_err(|_| Error::Invalid)?;
+                let gamma = modelos_core::image::retained_range(self.operands, t.data, width * 4)?;
+                let rot = self.model.rotary().map_err(|_| Error::Invalid)?;
+                let table_bytes = u64::from(rot.max_pos) * u64::from(g.rope_dims / 2) * 4;
+                let cos = modelos_core::image::retained_range(self.operands, rot.cos, table_bytes)?;
+                let sin = modelos_core::image::retained_range(self.operands, rot.sin, table_bytes)?;
+                let mut args = IndexAppendLayers {
+                    position_stride: 1,
+                    epsilon: g.eps.to_bits(),
+                    max_cells: s.running.max_cells,
+                    scaling: Scaling {
+                        theta: rot.theta_scale,
+                        frequency: rot.freq_scale,
+                        corr_low: rot.corr_low,
+                        corr_high: rot.corr_high,
+                        extrapolation: rot.ext_factor,
+                        magnitude: rot.attn_factor,
+                    },
+                    table: RopeTable { cos: cos.address(), sin: sin.address(), max_pos: rot.max_pos },
+                    ..Default::default()
                 };
-                let roles = role(c::index_key(true))?;
-                self.model.native_qsa_banked_commit_calls(&input,
-                    self.banks,
-                    roles,
-                    self.operands,
-                    &mut sink,
-                )
+                args.layers.gamma[0] = gamma.address();
+                for group in self.banks.commit_rows() {
+                    let records = self.banks.commit_record(&group, records).head((u64::from(group.rows) + 2) * 4);
+                    let tail = group.bank.range(s.running.tail, tail_bytes).map_err(|_| Error::Invalid)?;
+                    let dead = group.bank.range(s.running.dead, width * 4).map_err(|_| Error::Invalid)?;
+                    let pooled = group.bank.range(s.running.pooled, u64::from(s.running.pooled_rows) * width * 4)
+                        .map_err(|_| Error::Invalid)?;
+                    let block_positions = group.bank.range(s.running.block_position, 4).map_err(|_| Error::Invalid)?;
+                    let key = group.slice(key, width * 4);
+                    let snapshot = snapshot.sub(u64::from(group.first) * tail_bytes, tail_bytes);
+                    args.layers.tail_source[0] = if group.rows != 0 { snapshot.address() } else { 0 };
+                    args.layers.tail[0] = tail.address();
+                    args.layers.dead[0] = dead.address();
+                    args.layers.pooled[0] = pooled.address();
+                    args.layers.block_positions[0] = block_positions.address();
+                    args.input = key.address();
+                    args.positions = records.address() + 8;
+                    args.steps = group.rows;
+                    let parameters = args.parameters();
+                    use super::program::{RowPatch, RowValue};
+                    let patches = [
+                        RowPatch { offset: 28, row: group.first, value: RowValue::ActiveRows, scale: 1 },
+                        RowPatch { offset: 168, row: group.first, value: RowValue::Active, scale: snapshot.address() },
+                    ];
+                    sink(Command::Kernel { role: (role, None, &[(group.bank, group.first, 0, &[296, 424, 552, 680])], &patches), parameters: parameters.bytes(), grid: [1, 1, 1], block: [256, 1, 1], shared: 0 })?;
+                }
+                Ok(())
             }
             "native_ple_commit" => {
-                use super::native_commit as c;
-                let input = c::PleInput {
-                    records: range(0)?,
-                    snapshots: range(1)?,
-                };
-                let roles = role(c::COPY_KEY)?;
-                self.model
-                    .native_ple_banked_commit_calls(&input, self.banks, roles, &mut sink)
+                use super::native_commit::*;
+                use gpu::Error;
+                let (records, snapshots) = (range(0)?, range(1)?);
+                let role = role(COPY_KEY)?;
+                for group in self.banks.commit_rows() {
+                    let records = self.banks.commit_record(&group, records).head((u64::from(group.rows) + 2) * 4);
+                    let (canonical, bytes) = self.model.state().ple_history();
+                    let history = group.bank.range(canonical, bytes).map_err(|_| Error::Invalid)?;
+                    let snapshots = group.slice(snapshots, bytes);
+
+                    let args = CopyIndexed {
+                        output: history.address(),
+                        input: snapshots.address(),
+                        elements: bytes / 4,
+                        index: records.address() + 4,
+                        stride: bytes / 4,
+                    }
+                    .parameters();
+                    sink(Command::Kernel { role: (role, None, &[(group.bank, group.first, 0, &[0])], &[]), parameters: args.bytes(), grid: [(bytes / 4).div_ceil(256).min(64) as u32, 1, 1], block: [256, 1, 1], shared: 0 })?;
+                }
+                Ok(())
             }
             "native_gdn_phase" => {
                 use crate::flash::native_gdn::{self as gdn, Groups, MAX_ROWS, AB_BYTES, CONV_BYTES, STEP_BYTES};
@@ -941,21 +1055,67 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 &mut sink,
             ),
             "native_ple" => {
-                let input = super::native_ple::Buffers {
-                    rows,
-                    input: range(0)?,
-                    residual: range(1)?,
-                    key: range(2)?,
-                    value: range(3)?,
-                    key_norm: range(4)?,
-                    normalized: range(5)?,
-                    gate: range(6)?,
-                    gated: range(7)?,
-                    conv: range(8)?,
-                    snapshots: range(9)?,
+                use gpu::Error;
+                use gpu::program::Step;
+                let input = range(0)?;
+                let residual = range(1)?;
+                let key = range(2)?;
+                let value = range(3)?;
+                let key_norm = range(4)?;
+                let normalized = range(5)?;
+                let gate = range(6)?;
+                let gated = range(7)?;
+                let conv = range(8)?;
+                let snapshots = range(9)?;
+                let w = self.model.prompt().weights();
+                let g = self.model.prompt().weights().geometry();
+                let n = u64::from(g.n);
+                let d = n * u64::from(g.hc);
+
+                let norm = |role| {
+                    let t = w.tensor(1, role).map_err(|_| Error::Invalid)?;
+                    modelos_core::image::retained_range(self.operands, t.data, d * 4)
                 };
-                self.model
-                    .native_ple_banked_calls(self.registry, &input, self.banks, self.operands, &mut sink)
+                let norms = [norm(34)?, norm(35)?, norm(36)?];
+                let conv_weight = modelos_core::image::retained_range(
+                    self.operands,
+                    w.state().map_err(|_| Error::Invalid)?.ple_conv,
+                    d * 4 * 2,
+                )?;
+                let (canonical, history_bytes) = self.model.state().ple_history();
+                let projections = [32, 33].map(|role| {
+                    let t = w.tensor(1, role).map_err(|_| Error::Invalid)?;
+                    modelos_core::image::retained_range(self.operands, t.data,
+                        u64::from(t.ne0) * u64::from(t.ne1.max(1)) * 2)
+                });
+                let projection_weights = [projections[0]?, projections[1]?];
+                for row in 0..u64::from(rows) {
+                    let bank = self.banks.row(row as u32).bank;
+                    let history = bank.range(canonical, history_bytes).map_err(|_| Error::Invalid)?;
+                    self.model.recipe.stage(b"native_ple", 0, |name| Ok(match name {
+                        b"rows" => i64::from(rows), b"row" => row as i64,
+                        _ => return Err(Error::Missing),
+                    }), &[
+                        key.address() + row * d * 4, residual.address() + row * d * 4,
+                        value.address() + row * n * 4, key_norm.address(),
+                        normalized.address(), gate.address(), gated.address(), conv.address(),
+                        snapshots.address() + row * history_bytes,
+                        norms[0].address(), norms[1].address(), norms[2].address(),
+                        conv_weight.address(), history.address(), input.address(),
+                        projection_weights[0].address(), projection_weights[1].address(),
+                        key.address(), value.address(),
+                    ], (&|_| (0, 0), &[]), &mut |step, _| {
+                        let Step::Kernel { role, parameters, grid, block, shared } = step
+                            else { return Err(Error::Invalid) };
+                        let index = u32::from_le_bytes(role[..4].try_into().unwrap());
+                        let state = u32::from_le_bytes(role[4..].try_into().unwrap());
+                        let offset = [state.wrapping_sub(1) as usize];
+                        let bindings = [(bank, row as u32, 0, &offset[..])];
+                        sink(Command::Kernel { role: (self.model.entry(self.registry, index)?, None,
+                            &bindings[..usize::from(state != 0)], &[]), parameters, grid, block, shared })
+                    })?;
+                }
+                Ok(())
             }
             "ple" | "gdn" => {
                 let weights = self.model.prompt().weights();
