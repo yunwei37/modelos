@@ -124,8 +124,8 @@ pub fn table(now: u64, rows: &mut [Row]) {
         rows[at].decision = decision;
         ahead |= p.deadline.is_some() && !rows[at].late && decision != Decision::Defer;
     }
-    // Resident on-time rows and undated rows already have their local order.
-    if rows.iter().all(|row| row.pending.deadline.is_none() || (!row.pending.parked && !row.late)) {
+    // On-time rows already have deadline order within each Instance.
+    if rows.iter().all(|row| !row.late) {
         return;
     }
     // Preserve every Instance's positions in the cross-model order, and each

@@ -463,7 +463,7 @@ mod tests {
     }
     #[test]
     fn program_banks_and_aliases_are_read_back_and_indexed_once() {
-        use crate::image::{program_base, BootSegment, ImageLoads, ModelSource, BANK_ALIGN};
+        use crate::image::{BootSegment, ImageLoads, ModelSource, BANK_ALIGN};
         let bank = ProgramBank { source: 8, bytes: 4096, first: 0, count: 1 };
         let alias = Alias { bank: 0, reserved: 0, va: 0x10_0000 };
         let input = wide(bank_and_alias(bank, alias));
@@ -472,8 +472,6 @@ mod tests {
         let got = directory.bank(0);
         assert_eq!((got.source, got.bytes, got.first, got.count), (8, 4096, 0, 1));
         assert_eq!(directory.alias(0).va, 0x10_0000);
-        assert_eq!(program_base(&directory, 0).unwrap(), BANK_ALIGN);
-        assert!(program_base(&directory, 1).is_err());
         let _pool = crate::platform::objects::HostPool::new(1 << 20);
         let owner = unsafe { crate::memory::MemoryRegion::allocate_ram(crate::memory::Kind::Tensor, 8192, 4096).unwrap() };
         for (va, bytes, conflict) in [(alias.va, bank.bytes, true), (alias.va + bank.bytes - 1, 1, true),
@@ -502,7 +500,6 @@ mod tests {
         for (i, load) in loads.iter().enumerate() {
             let offset = if i == 0 { align } else { 3 * align };
             assert_eq!(load.unwrap().destination_offset, offset);
-            assert_eq!(program_base(&directory, i as u32).unwrap(), offset);
         }
     }
     #[test]

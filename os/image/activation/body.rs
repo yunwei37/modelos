@@ -303,23 +303,19 @@ impl Body {
     pub fn disk_in_flight(&self) -> bool {
         self.disk.devices.iter().any(|device| device.in_flight())
     }
-    /// Declared count, without granting access to any unwritten source bytes.
-    pub fn piece_count(&self, bank: u32) -> usize {
-        (0..self.prepared).filter(|&index| unsafe { (*self.reads.add(index)).arena == bank as usize + 1 }).count()
-    }
-    /// Mapping may prepare the reserved Object while disk writes it. Payload
-    /// access and COPY remain unavailable until this piece's own disk fence.
-    pub(super) fn piece(&self, bank: u32, index: usize) -> Result<(ObjectId, Option<LoadedPart>)> {
-        if let Some(e) = self.failed { return Err(e); }
-        let at = (0..self.prepared).filter(|&index| unsafe { (*self.reads.add(index)).arena == bank as usize + 1 })
-            .nth(index).ok_or(Error::Invalid)?;
-        let read = unsafe { &*self.reads.add(at) };
-        let owner = read.buffer.as_ref().ok_or(Error::State)?;
-        Ok((owner.object(), read.finished.then(|| LoadedPart {
-            source: FileRange { offset: read.source.offset - self.segment.initializer().sector * 512, bytes: read.source.bytes },
-            owner,
-            payload: owner.slice(read.plan.leading as u64, read.plan.logical as u64),
-        })))
+    /// Reserved Objects in bank order. Payload access and COPY remain
+    /// unavailable until each original Read's own disk fence.
+    pub(super) fn pieces(&self, bank: u32) -> impl Iterator<Item = Result<(ObjectId, Option<LoadedPart>)>> + '_ {
+        (0..self.prepared).map(|index| unsafe { &*self.reads.add(index) })
+            .filter(move |read| read.arena == bank as usize + 1).map(|read| {
+                if let Some(e) = self.failed { return Err(e); }
+                let owner = read.buffer.as_ref().ok_or(Error::State)?;
+                Ok((owner.object(), read.finished.then(|| LoadedPart {
+                    source: FileRange { offset: read.source.offset - self.segment.initializer().sector * 512, bytes: read.source.bytes },
+                    owner,
+                    payload: owner.slice(read.plan.leading as u64, read.plan.logical as u64),
+                })))
+            })
     }
     /// Original complete logical Image extent, independent of staging pieces.
     pub fn source(&self, bank: u32) -> FileRange {

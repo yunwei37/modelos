@@ -2020,7 +2020,7 @@ impl<'c> Resources<'c> {
         }
     }
     /// The held growth reserved again in VRAM, by the rule a growth itself
-    /// follows (`KvBacking::reserve_from`), when VRAM holds all of it; `None` keeps the
+    /// follows (`KvBacking::reserve`), when VRAM holds all of it; `None` keeps the
     /// held one (a KV is one tier, `KvBacking::reserve_from`). A growth is reserved while the KV it
     /// replaces still holds its VRAM, so with VRAM full it lands in RAM, and
     /// the park that applies it gives that VRAM back. agentx-27b-modelos on
@@ -2034,25 +2034,10 @@ impl<'c> Resources<'c> {
         granule: u32,
         held: &KvBacking,
     ) -> Option<KvBacking> {
-        let in_vram = |backing: &KvBacking| -> u64 {
-            backing
-                .extents()
-                .iter()
-                .filter(|extent| extent.location.tier == Tier::Vram)
-                .map(|extent| extent.bytes)
-                .sum()
-        };
-        let before = in_vram(held);
-        if before >= held.bytes() {
+        if held.extents().iter().all(|extent| extent.location.tier == Tier::Vram) {
             return None;
         }
-        let fresh = KvBacking::reserve_from(memory, Tier::Vram, bytes, ZERO_BYTES, tokens, granule).ok()?;
-        if in_vram(&fresh) == fresh.bytes() {
-            Some(fresh)
-        } else {
-            let _ = fresh.retire(memory);
-            None
-        }
+        KvBacking::reserve(memory, Tier::Vram, bytes, ZERO_BYTES, tokens, granule).ok()
     }
     /// Immutable resident backing besides KV, each original Object once.
     /// Use the same owner set for the share floor and growth admission: code,

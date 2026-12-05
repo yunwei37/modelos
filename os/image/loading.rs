@@ -61,16 +61,6 @@ pub fn staging<'m>(
     let first = mappings.len().checked_sub(staged_banks(directory).count())?;
     mappings.get(first + at).copied()
 }
-/// Where program bank `bank` starts in the program class arena, by the same
-/// rule as the load iterator. A template's QMDs address code inside these banks at
-/// their alias VAs, so each bank must be page placed to be mapped there.
-pub fn program_base(directory: &Directory<'_>, bank: u32) -> ImageResult<u64> {
-    if bank >= directory.program_banks() {
-        return Err(ImageError::Invalid);
-    }
-    program_layout(*directory).nth(bank as usize).unwrap()
-        .map(|(_, offset, _)| offset)
-}
 fn program_layout(directory: Directory<'_>)
     -> impl Iterator<Item = ImageResult<(u32, u64, super::ProgramBank)>> + Clone + '_ {
     let mut base = Ok(BANK_ALIGN);
@@ -293,7 +283,6 @@ mod tests {
                 match load.bank {
                     LoadBank::Program(bank) => {
                         assert_eq!((index < programs, bank), (true, index));
-                        assert_eq!(load.destination_offset, program_base(directory, bank).unwrap());
                         let LoadSource::Disk { device, range } = load.source else {
                             panic!("a program bank is read from the program segment");
                         };

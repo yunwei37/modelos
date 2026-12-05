@@ -88,7 +88,7 @@ unsafe fn bank_moves(body: &Body, mappings: &[&Mapping]) -> Result<alloc::vec::V
         let copied = programs.get_mut(alias.bank as usize).ok_or(Error::Capacity)?;
         if *copied { continue; }
         *copied = true;
-        copy(mappings.get(directory.program_aliases() as usize).copied(), crate::image::program_base(&directory, alias.bank)?, mappings[a as usize], directory.bank(alias.bank).bytes);
+        copy(mappings.get(directory.program_aliases() as usize).copied(), (*body.reads.add(alias.bank as usize)).destination, mappings[a as usize], directory.bank(alias.bank).bytes);
     }
     let staging = mappings.len() - crate::image::staged_banks(&directory).count();
     for ((control, b), &source) in crate::image::staged_banks(&directory).zip(&mappings[staging..]) {
@@ -234,7 +234,7 @@ impl<'c> Upload<'c> {
                     Ok(asks) => asks,
                     Err(error) => return Err((error, None, Some(taken))),
                 };
-                let pieces = [body.piece_count(0), body.piece_count(1)];
+                let pieces = [body.pieces(0).count(), body.pieces(1).count()];
                 let copies = core::array::from_fn::<_, 2, _>(|i| if asks[i].1.bytes == 0 { 0 } else { pieces[i] });
                 let weights = copies[0];
                 let sources = copies.iter().sum::<usize>();
@@ -348,11 +348,11 @@ impl<'c> Upload<'c> {
             if this.cache.is_none() {
                 for (i, (tier, ask)) in Self::room_asks(body)?.into_iter().enumerate() {
                     let mut found = alloc::vec::Vec::new();
-                    found.try_reserve_exact(body.piece_count(i as u32).max(memory::state::kv::KV_EXTENTS))
+                    found.try_reserve_exact(body.pieces(i as u32).count().max(memory::state::kv::KV_EXTENTS))
                         .map_err(|_| Error::Capacity)?;
                     if ask.bytes == 0 {
-                        for piece in 0..body.piece_count(i as u32) {
-                            found.push(body.piece(i as u32, piece)?.0);
+                        for piece in body.pieces(i as u32) {
+                            found.push(piece?.0);
                         }
                     } else {
                         let (ids, count) = objects::with_memory(|memory| {
@@ -697,12 +697,12 @@ impl Upload<'static> {
             } else {
                 let copies = self.copies;
                 let mut batch = None;
-                while self.source_appended + self.base_maps() < self.mapped {
-                    let index = self.source_appended;
-                    let kind = u32::from(index >= self.weights_count);
-                    let piece = index - if kind == 0 { 0 } else { self.weights_count };
-                    let Some(part) = body.piece(kind, piece)?.1 else { break };
-                    let target = kind as usize;
+                for (index, piece) in body.pieces(0).take(self.weights_count)
+                    .chain(body.pieces(1).take(self.source_count - self.weights_count))
+                    .enumerate().skip(self.source_appended)
+                    .take(self.mapped - self.base_maps() - self.source_appended) {
+                    let Some(part) = piece?.1 else { break };
+                    let target = usize::from(index >= self.weights_count);
                     let start = if target == 0 { 0 } else { self.target_counts[0] };
                     let targets = core::slice::from_raw_parts(self.refs.add(start), self.target_counts[target]);
                     let source = (*self.slots.add(self.base_maps() + index)).mapped.as_ref().unwrap().mapping();
@@ -764,13 +764,11 @@ impl Upload<'static> {
     /// Map all reserved sources and targets in one MMU batch beside disk I/O. The
     /// fixed slot range also retains any partial batch across owner passes.
     unsafe fn map_next(&mut self, body: &Body, space: &mut Space<'_>) -> Result<()> {
-        for index in self.mapped.saturating_sub(self.base_maps())..self.source_count {
+        for (index, piece) in body.pieces(0).take(self.weights_count)
+            .chain(body.pieces(1).take(self.source_count - self.weights_count))
+            .enumerate().skip(self.mapped.saturating_sub(self.base_maps())) {
             let slot = &mut *self.slots.add(self.base_maps() + index);
-            if slot.id.is_none() {
-                let kind = u32::from(index >= self.weights_count);
-                let piece = index - if kind == 0 { 0 } else { self.weights_count };
-                slot.id = Some(body.piece(kind, piece)?.0);
-            }
+            if slot.id.is_none() { slot.id = Some(piece?.0); }
             if slot.reservation.is_none() && slot.pending.is_none() && slot.mapped.is_none() {
                 match space.reserve_object(slot.id.unwrap(), 2 << 20) {
                     Ok(reservation) => slot.reservation = Some(reservation),

@@ -382,7 +382,7 @@ pub mod activation;
 /// Pure source selection and logical staging composition for activation.
 pub mod loading;
 pub use loading::{
-    program_base, staged_banks, staging, ImageLoad, ImageLoads, LoadBank, LoadSource,
+    staged_banks, staging, ImageLoad, ImageLoads, LoadBank, LoadSource,
     BANK_ALIGN, BANK_GAP,
 };
 

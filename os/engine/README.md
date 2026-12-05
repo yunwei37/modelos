@@ -71,6 +71,8 @@ One admitted slot runs serially. Admission, cancellation, policy changes and
 retirement drop
 the unsubmitted lease; accepted work retains its slot through the actual fence.
 
+First binding reuses the registered policy object and installs its initial table;
+reactivation resets the same policy counters before installing the table.
 New Instances use deadline ordering for both initial and queued activation.
 The earliest token deadline selects the batch phase before phase fairness;
 equal deadlines retain rotation, and explicitly selected round-robin keeps phase fairness.

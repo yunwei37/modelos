@@ -586,8 +586,7 @@ impl super::body::Body {
                             let (object, _) = program_arena?;
                             return Ok(Part {
                                 object: program_vram.unwrap_or(object),
-                                offset: image::program_base(&directory, alias.bank)
-                                    .map_err(|_| crate::Error::Invalid)?,
+                                offset: (*self.reads.add(alias.bank as usize)).destination,
                                 bytes: directory.bank(alias.bank).bytes,
                                 va: alias.va,
                             });

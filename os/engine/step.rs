@@ -626,10 +626,7 @@ impl<'a> crate::Instance<'a> {
     pub fn bind_model_activation(&mut self, binding: &'a mut dyn Runtime<'a>) -> core::result::Result<(), (Error, &'a mut dyn Runtime<'a>)> {
         self.engine.bind_model(binding)?;
         self.complete_activation();
-        // A bound model installs its policy's table before its first Step
-        // (design: "Policies produce tables ... the mechanism only reads
-        // it"); a control request replaces it between Steps (`set_policy`).
-        self.restart_placement();
+        self.engine.set_placement(self.engine.table);
         Ok(())
     }
 
