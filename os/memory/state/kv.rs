@@ -390,7 +390,7 @@ impl<const R: usize> KvPool<R> {
     ) -> Result<KvReservation> {
         self.reclaim(memory);
         self.spans.try_reserve(1).map_err(|_| Error::Capacity)?;
-        let KvDemand { request, tokens } = demand;
+        let KvDemand { tokens } = demand;
         let rounded = u64::from(tokens)
             .checked_next_multiple_of(u64::from(self.granule))
             .ok_or(Error::Capacity)?;
@@ -416,7 +416,6 @@ impl<const R: usize> KvPool<R> {
             span,
             prefix: UnsafeCell::new(None),
             handle,
-            request,
             demand: tokens,
             version: UnsafeCell::new(Version::default()),
             writer: Cell::new(None),
@@ -456,11 +455,6 @@ impl<const R: usize> KvPool<R> {
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Writer {
-    step: u64,
-    position: u32,
-}
 struct Span {
     range: AddressLease,
     pins: [Option<Lease>; KV_EXTENTS],
@@ -484,15 +478,13 @@ pub struct KvReservation {
     span: Rc<Span>,
     prefix: UnsafeCell<Option<Rc<KvPrefix>>>,
     handle: Handle,
-    request: u32,
     demand: u32,
     version: UnsafeCell<Version>,
-    writer: Cell<Option<Writer>>,
+    writer: Cell<Option<u32>>,
 }
 /// Admitted context capacity for one Request, excluding the pool's padding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KvDemand {
-    pub request: u32,
     pub tokens: u32,
 }
 
@@ -514,10 +506,6 @@ impl KvReservation {
     /// Exact Request capability for which this private span was reserved.
     pub fn handle(&self) -> Handle {
         self.handle
-    }
-    /// Owning Request ID within this Instance.
-    pub fn request(&self) -> u32 {
-        self.request
     }
     /// Demand excludes alignment padding, which remains reserved privately.
     pub fn capacity(&self) -> u32 {
@@ -567,8 +555,8 @@ impl KvReservation {
         unsafe { *self.version.get() }
     }
     /// Whether a producing Step still owns the append region.
-    pub fn writer(&self) -> Option<u64> {
-        self.writer.get().map(|w| w.step)
+    pub fn writer(&self) -> bool {
+        self.writer.get().is_some()
     }
     /// Publish the initial logical empty state only after actual initialization.
     /// # Safety
@@ -578,18 +566,18 @@ impl KvReservation {
         initialize(self.version.get());
     }
     /// The serialized owner claims its constructed append before posting.
-    pub fn begin_write(&self, step: u64, position: u32) {
-        self.writer.set(Some(Writer { step, position }));
+    pub fn begin_write(&self, position: u32) {
+        self.writer.set(Some(position));
     }
     /// Form a Commit after the owner approves the writer's successful Step.
     /// The caller retains the admitted token view through commit_batch.
     pub fn commit_item(&self, _done: &CompletedStep<'_>, tokens: &[i32], keep: u32) -> Commit {
-        let w = self.writer.get().unwrap();
+        let position = self.writer.get().unwrap();
         Commit {
             version: self.version.get(),
             tokens: tokens.as_ptr(),
             keep,
-            position: u64::from(w.position),
+            position: u64::from(position),
         }
     }
     /// Adopt an already copied known-input prefix into a fresh private span.
@@ -738,7 +726,7 @@ mod extent_tests {
         let shape = sizes(backing.extents());
         let mut pool = KvPool::<4>::from_backing(backing).ok().unwrap();
         let reservation = pool.reserve(
-            &mut memory, Handle { slot: 0 }, KvDemand { request: 1, tokens: 7 + 1 },
+            &mut memory, Handle { slot: 0 }, KvDemand { tokens: 7 + 1 },
         ).unwrap();
         assert_eq!(reservation.object(), pool.object());
         for extent in pool.extents() {
@@ -808,12 +796,12 @@ mod reservation_wait_tests {
         let mut leases = alloc::vec::Vec::new();
         for slot in 0..4 {
             leases.push(Some(
-                pool.reserve(&mut m, handle(slot), KvDemand { request: slot + 1, tokens: 4 + 4 }).unwrap(),
+                pool.reserve(&mut m, handle(slot), KvDemand { tokens: 4 + 4 }).unwrap(),
             ));
         }
         let physical = (m.stats(Tier::Ram), m.occupancy());
         assert_eq!(
-            pool.reserve(&mut m, handle(4), KvDemand { request: 5, tokens: 4 + 4 }).err(),
+            pool.reserve(&mut m, handle(4), KvDemand { tokens: 4 + 4 }).err(),
             Some(Error::NoSpace)
         );
         for slot in [0, 2] {
@@ -824,7 +812,7 @@ mod reservation_wait_tests {
         let version = leases[1].as_ref().unwrap().version();
         for _ in 0..7 {
             assert_eq!(
-                pool.reserve(&mut m, handle(4), KvDemand { request: 5, tokens: 6 + 6 }).err(),
+                pool.reserve(&mut m, handle(4), KvDemand { tokens: 6 + 6 }).err(),
                 Some(Error::NoSpace)
             );
             assert_eq!(pool.ranges.stats(), logical);
@@ -832,7 +820,7 @@ mod reservation_wait_tests {
         }
         assert_eq!(leases[1].as_ref().unwrap().version(), version);
         pool.release(&mut m, leases[1].take().unwrap());
-        let admitted = pool.reserve(&mut m, handle(4), KvDemand { request: 5, tokens: 6 + 6 }).unwrap();
+        let admitted = pool.reserve(&mut m, handle(4), KvDemand { tokens: 6 + 6 }).unwrap();
         assert_eq!(admitted.capacity(), 12);
         pool.release(&mut m, admitted);
         pool.release(&mut m, leases[3].take().unwrap());

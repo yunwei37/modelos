@@ -161,7 +161,7 @@ with patch.object(flash_image,'directory',configured):
         let proof = unsafe { step.retirement().unwrap() };
         let reservation = &slot.requests[0].as_ref().unwrap().reservation;
         unsafe { reservation.initialize_after_fence() };
-        reservation.begin_write(1, 0);
+        reservation.begin_write(0);
         let inputs:Vec<_>=slot.prompt(work(1)).unwrap()[..16384].iter().map(|&t|t as i32).collect();
         let commit=reservation.commit_item(&proof, &inputs, 16384);
         unsafe { modelos_core::memory::state::commit_batch(&commit,1) };

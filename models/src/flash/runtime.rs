@@ -266,7 +266,7 @@ impl<'a> FlashSlot<'a> {
         Ok(bank)
     }
     fn request_version(&self, request: &Request<'_>) -> Version {
-        if request.reservation.writer().is_some() { Version::default() }
+        if request.reservation.writer() { Version::default() }
         else { request.reservation.version() }
     }
 }
@@ -359,7 +359,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         let tokens = prompt.len() as u32 + budget;
         let (pool, memory) = self.workers.reservations.get();
         let reservation = unsafe { &mut *pool }.reserve(unsafe { &mut *memory },
-            work.handle, KvDemand { request: work.request, tokens })?;
+            work.handle, KvDemand { tokens })?;
         let bank = (reservation.slot(0) - 1) as usize / context as usize;
         // SAFETY: the admitted index is below the bank count and has no retained
         // sequence borrow. Its context-sized partition is distinct from other

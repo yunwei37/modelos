@@ -70,7 +70,7 @@ fn sixteen_actual_reservations_stage_cold_then_mixed_known_input_waves() {
             .reserve(
                 &mut owner.memory,
                 w.handle,
-                KvDemand { request: w.request, tokens: (if i < 8 { 2 } else { 3 }) + (if i < 8 { 5 } else { 4 }) },
+                KvDemand { tokens: (if i < 8 { 2 } else { 3 }) + (if i < 8 { 5 } else { 4 }) },
             )
             .unwrap();
         unsafe { r.initialize_after_fence() };
@@ -212,7 +212,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
         .iter()
         .map(|w| {
             let r = pool
-                .reserve(&mut owner.memory, w.handle, KvDemand { request: w.request, tokens: 1 + 1 })
+                .reserve(&mut owner.memory, w.handle, KvDemand { tokens: 1 + 1 })
                 .unwrap();
             unsafe { r.initialize_after_fence() };
             r
@@ -229,7 +229,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
             &mut owner.memory,
             Handle {
                 slot: 7 },
-            KvDemand { request: 99, tokens: 1 + 1 },
+            KvDemand { tokens: 1 + 1 },
         )
         .is_err());
     let mut out = vec![0xa5; layout.bytes() as usize];
@@ -293,7 +293,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
     assert_eq!(assignments.len(), 2);
     for r in &reservations {
         assert_eq!(r.version().position, 0);
-        assert!(r.writer().is_none());
+        assert!(!r.writer());
     }
     drop(bound);
     // Emulate completion of the one known input, then stage REAL decode:
@@ -353,7 +353,7 @@ fn partial_prefill_and_decode_keep_only_live_reservations_and_state_slots() {
             &mut owner.memory,
             Handle {
                 slot: 7 },
-            KvDemand { request: 99, tokens: 1 + 1 },
+            KvDemand { tokens: 1 + 1 },
         )
         .is_err());
     println!("live_requests=2 prefill_physical128/decode_physical16 real_KV_capacity4/full, no dummy pins/Versions; EMULATED data fences");
@@ -429,7 +429,7 @@ fn parallel_prompt_metadata_uses_exact_reservations_ragged_chunks_and_physical_p
                 .reserve(
                     &mut owner.memory,
                     w.handle,
-                    KvDemand { request: w.request, tokens: (if i < leading { w.position } else { end }) + (if i < leading { 2 } else { 1 }) },
+                    KvDemand { tokens: (if i < leading { w.position } else { end }) + (if i < leading { 2 } else { 1 }) },
                 )
                 .unwrap();
             unsafe { r.initialize_after_fence() };
@@ -544,7 +544,7 @@ fn parallel_prompt_metadata_uses_exact_reservations_ragged_chunks_and_physical_p
         assert_eq!(word(bound.inputs.expert_mask, 0), 2048);
         for (r, w) in reservations.iter().zip(&work) {
             assert_eq!(r.version().position, w.position as u64);
-            assert!(r.writer().is_none());
+            assert!(!r.writer());
         }
         println!("live_requests={} logical_tokens={tokens} physical_rows=2048 chunks={chunks} real_context_indices={page} blocks={} metadata_bytes={}; canonical Memory ownership, data/fences EMULATED",work.len(),written.summary.blocks,layout.bytes());
         drop(bound);
@@ -586,7 +586,7 @@ fn one_prompt_token_keeps_extend_tables_while_a_real_decode_uses_decode_tables()
             slot: 2,
         };
         let reservation = pool
-            .reserve(&mut owner.memory, handle, KvDemand { request: 17, tokens: 125 + 2 })
+            .reserve(&mut owner.memory, handle, KvDemand { tokens: 125 + 2 })
             .unwrap();
         unsafe { reservation.initialize_after_fence() };
         let stride = schema.facts().sequence as usize;
@@ -652,7 +652,7 @@ fn one_prompt_token_keeps_extend_tables_while_a_real_decode_uses_decode_tables()
             assert_eq!(published[at], u8::from(position != 0));
         }
         assert_eq!(reservation.version().position, u64::from(position));
-        assert!(reservation.writer().is_none());
+        assert!(!reservation.writer());
         drop(bound);
         drop(assignments);
         pool.release(&mut owner.memory, reservation);
@@ -702,7 +702,7 @@ fn verification_packs_candidate_rows_and_keeps_state_columns_with_the_lease() {
         .iter()
         .map(|w| {
             let r = pool
-                .reserve(&mut owner.memory, w.handle, KvDemand { request: w.request, tokens: 4 + 8 })
+                .reserve(&mut owner.memory, w.handle, KvDemand { tokens: 4 + 8 })
                 .unwrap();
             unsafe { r.initialize_after_fence() };
             support::publish_kv(&r, 0, &[1, 2, 3, 4], 4);
@@ -798,7 +798,7 @@ fn verification_packs_candidate_rows_and_keeps_state_columns_with_the_lease() {
         }
     }
     assert_eq!(reservations[0].version().position, 4);
-    assert!(reservations[0].writer().is_none());
+    assert!(!reservations[0].writer());
     drop(bound);
     round.chunk = |_| Some(2);
     let split = round
@@ -857,11 +857,11 @@ fn shifted_draft_ids_keep_target_positions_and_the_same_parent_writer() {
         slot: 2,
     };
     let reservation = pool
-        .reserve(&mut owner.memory, handle, KvDemand { request: 17, tokens: 3 + 4 })
+        .reserve(&mut owner.memory, handle, KvDemand { tokens: 3 + 4 })
         .unwrap();
     unsafe { reservation.initialize_after_fence() };
     let assignments = [&reservation];
-    reservation.begin_write(77, 0);
+    reservation.begin_write(0);
     let destination = owner.map(0x800000000, layout.bytes());
     let dest = MappedRange::new(&destination, 0, layout.bytes());
     let mut out = vec![0xa5; layout.bytes() as usize];
@@ -913,7 +913,7 @@ fn shifted_draft_ids_keep_target_positions_and_the_same_parent_writer() {
             u64::from(reservation.slot(row as u32))
         );
     }
-    assert_eq!(reservation.writer(), Some(77));
+    assert!(reservation.writer());
     assert_eq!(reservation.version().position, 0);
     drop(bound);
     let next_work = [Work {
@@ -932,7 +932,7 @@ fn shifted_draft_ids_keep_target_positions_and_the_same_parent_writer() {
         .write(&schema.recipe, &layout, &mut out, None, Some(Draft { known: &[], next: 202, rows: 1 }))
         .unwrap();
     assert_eq!((next.summary.rows, next.physical_rows), (1, 1));
-    assert_eq!(reservation.writer(), Some(77));
+    assert!(reservation.writer());
     unsafe { reservation.release_writer_after_fence() };
     drop(assignments);
     pool.release(&mut owner.memory, reservation);
@@ -988,7 +988,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
         slot: 0,
     };
     let reservation = pool
-        .reserve(&mut owner.memory, handle, KvDemand { request: 1, tokens: 262141 + 3 })
+        .reserve(&mut owner.memory, handle, KvDemand { tokens: 262141 + 3 })
         .unwrap();
     unsafe { reservation.initialize_after_fence() };
     let prefix = vec![101; 262141];
@@ -1055,7 +1055,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
         );
     }
     assert_eq!(word(bound.inputs.tables.kv_indptr, 1), 262144);
-    assert_eq!(reservation.writer(), None);
+    assert!(!reservation.writer());
     drop(bound);
     let draft = round.write(&schema.recipe, &layout, &mut out, None, Some(Draft { known: &[std::cell::UnsafeCell::new(102), std::cell::UnsafeCell::new(103)], next: 104, rows: 16 })).unwrap();
     assert_eq!((draft.summary, draft.physical_rows), (written.summary, 16));
@@ -1085,7 +1085,7 @@ fn full_context_last_verifier_keeps_all_attention_indices_and_original_fp8_plane
     assert_eq!((ordinary.summary.rows, ordinary.physical_rows), (1, 1));
     assert!(ordinary.summary.partial_rows > 64);
     assert!(ordinary.summary.partial_rows <= f.attention_maximum);
-    reservation.begin_write(78, 262141);
+    reservation.begin_write(262141);
     unsafe { reservation.release_writer_after_fence() };
     drop(assignments);
     pool.release(&mut owner.memory, reservation);

@@ -73,8 +73,8 @@ fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
     for key in [
         CONV_KEY,
         STEP_KEY,
-        index_key(false),
-        index_key(true),
+        283,
+        284,
         COPY_KEY,
     ] {
         let name = names
@@ -117,7 +117,7 @@ fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
                 assert_eq!(call["grid"], serde_json::json!([48, 4, 36]));
                 assert_eq!(call["block"], serde_json::json!([32, 4, 1]));
                 continue;
-            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(index_key(true))) {
+            } else if name.ends_with(crate::flash::runtime::tests::kernel_name(284)) {
                 let p = unsafe { modelos_core::image::record::<IndexAppendLayers>(&raw, 0) }.unwrap();
                 assert_eq!(Some(p.positions - 8), keep);
                 assert_eq!((p.position_stride, p.steps, p.first), (1, 8, 0));
@@ -149,7 +149,7 @@ fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
                 let offset = param[1].as_u64().unwrap() as usize;
                 let mut size = param[2].as_u64().unwrap() as usize;
                 // RopeTab's last four bytes are C++ structure padding.
-                if name.ends_with(crate::flash::runtime::tests::kernel_name(index_key(true))) && offset == 848 {
+                if name.ends_with(crate::flash::runtime::tests::kernel_name(284)) && offset == 848 {
                     size = 20;
                 }
                 assert_eq!(

@@ -4,7 +4,7 @@ use modelos_core::{Error, Result};
 use core::mem::size_of;
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Header {
+pub struct Header {
     magic: [u8; 8],
     version: u32,
     header: u32,
@@ -19,8 +19,8 @@ struct Header {
     quantize_at: u32,
     names: u32,
     payload: u32,
-    nv_module: u32,
-    nv_asm: u32,
+    pub nv_module: u32,
+    pub nv_asm: u32,
     chunk: u32,
     flags: u32,
     weights: u64,
@@ -81,7 +81,7 @@ pub struct PromptNativeMmvq {
 }
 pub struct Prompt<'a> {
     data: &'a [u8],
-    header: Header,
+    pub header: Header,
     weights: super::weights::Weights<'a>,
     native: NativeHeader,
 }
@@ -147,9 +147,6 @@ impl<'a> Prompt<'a> {
     }
     pub fn flags(&self) -> u32 {
         self.header.flags
-    }
-    pub fn symbol_modules(&self) -> (u32, u32) {
-        (self.header.nv_module, self.header.nv_asm)
     }
     pub fn weights(&self) -> &super::weights::Weights<'a> {
         &self.weights

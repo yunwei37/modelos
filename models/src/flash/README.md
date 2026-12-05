@@ -22,6 +22,7 @@ tile selection, stream-k geometry and split-K fixup use the Image recipe and
 original prompt-table order, without an intermediate selection or Expert adapter. Commit roles select their buffer
 directly from the parsed layer ports, without a second mapped-input enum.
 Prompt, E-9 and native HC reads/output use Image launch recipes and operand bindings.
+HC host tests compare captured parameter bytes at their ABI offsets directly.
 Native QSA normalization, index append/scores, snapshot, KV append, attention
 chunks/merge, FWHT, gate and TopK also take their parameter frames and launch
 geometry from the Image. Retained sources and bank relocations stay with the

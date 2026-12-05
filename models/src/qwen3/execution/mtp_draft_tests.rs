@@ -38,7 +38,7 @@ fn recorded_drafts_replay_accepted_prefixes_and_shift_known_prompt_tokens() {
     let lease = pool.reserve(
         &mut owner.memory,
         modelos_core::Handle { slot: 0 },
-        KvDemand { request: 1, tokens: 128 + 128 },
+        KvDemand { tokens: 128 + 128 },
     ).unwrap();
     unsafe { lease.initialize_after_fence() };
     let assignments = [&lease];

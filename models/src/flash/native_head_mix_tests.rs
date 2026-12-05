@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 extern crate std;
 
-use crate::flash::{self, native_hc, Model};
+use crate::flash::{self, Model};
 use std::vec::Vec;
 
 fn source() -> &'static serde_json::Value {
@@ -48,43 +48,11 @@ fn final_mixer_source_has_global_weights_and_no_injection_or_write() {
     for rows in [1, 2, 4, 5, 6] {
         let raw = source_bytes(rows);
         for i in 0..rows {
-            let p =
-                unsafe { modelos_core::image::record::<native_hc::Row>(&raw, u64::from(i) * native_hc::ROW_BYTES as u64) }
-                    .unwrap();
-            assert!(!p.apply);
-            assert_eq!(
-                (p.norm, p.down, p.up),
-                (globals[0].data, globals[1].data, globals[2].data)
-            );
-            assert_eq!(
-                (
-                    p.inject,
-                    p.injection_out,
-                    p.previous_output,
-                    p.previous_injection
-                ),
-                (0, 0, 0, 0)
-            );
-            assert_eq!(
-                (
-                    p.q8_down,
-                    p.q8_up,
-                    p.q8_inject,
-                    p.q8_mixed,
-                    p.q8_count,
-                    p.down_scale,
-                    p.up_scale
-                ),
-                (0, 0, 0, 0, 0, 0, 0)
-            );
+            let r = &raw[i as usize * 168..(i as usize + 1) * 168];
+            assert_eq!(r[16], 0);
+            assert_eq!(&r[40..64], &globals.map(|w| w.data).into_iter().flat_map(u64::to_le_bytes).collect::<Vec<_>>());
+            assert!([24..40, 64..72, 96..104, 112..168].into_iter().all(|range| r[range].iter().all(|b| *b == 0)));
         }
-        assert_eq!(
-            unsafe { modelos_core::image::record::<u32>(
-                &raw,
-                (native_hc::MAX_ROWS * native_hc::ROW_BYTES + 8) as u64
-            ) }
-            .unwrap(),
-            rows
-        );
+        assert_eq!(u32::from_le_bytes(raw[1352..1356].try_into().unwrap()), rows);
     }
 }

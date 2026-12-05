@@ -799,7 +799,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 use super::native_commit::*;
                 use gpu::Error;
                 let (records, key, snapshot) = (range(0)?, range(1)?, range(2)?);
-                let role = role(index_key(true))?;
+                let role = role(284)?;
                 let w = self.model.prompt().weights();
                 let g = w.geometry();
                 let s = self.model.state().qsa_layer(layer / g.attention_interval);
@@ -937,7 +937,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     }
                     2 => {
                         let keep = if o[3].bytes == 0 { None } else { Some(range(3)?) };
-                        let role = role(gdn::step_key(keep.is_none(), false))?;
+                        let role = role(102 + u32::from(keep.is_none()) * 2)?;
                         let channels = g.channels().ok_or(Error::Bounds)?;
                         let (address, n) = model.state()
                             .gdn_layer(layer - layer / g.attention_interval);

@@ -82,7 +82,7 @@ fn restore_preserves_the_complete_published_state() {
     memory.add_range(Tier::Ram, Range { address: 0x100000, bytes: 4096 }).unwrap();
     let backing = KvBacking::reserve(&mut memory, Tier::Ram, 4096, 4096, 8, 1).unwrap();
     let mut pool = KvPool::<1>::from_backing(backing).unwrap();
-    let destination = pool.reserve(&mut memory, crate::Handle { slot: 0 }, KvDemand { request: 1, tokens: 3 }).unwrap();
+    let destination = pool.reserve(&mut memory, crate::Handle { slot: 0 }, KvDemand { tokens: 3 }).unwrap();
     // Emulated completion for CPU Version publication, without device copies.
     let step = crate::engine::Step::new(1, &[], &[]);
     let done = unsafe { step.retirement() }.unwrap();

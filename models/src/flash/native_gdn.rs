@@ -27,12 +27,6 @@ pub fn ab_key(rows: u32) -> Result<u32> {
     Ok(match rows { 1..=6 => 93 + rows, 7 | 8 => 100, _ => return Err(Error::Invalid) })
 }
 
-/// These template booleans are the original ALL_OUT and Q8-output variants;
-/// `keep` and group state remain device operands, not host accept decisions.
-pub fn step_key(all_output: bool, q8_output: bool) -> u32 {
-    102 + u32::from(all_output) * 2 + u32::from(q8_output)
-}
-
 #[cfg(test)]
 #[path = "native_gdn_tests.rs"]
 mod tests;

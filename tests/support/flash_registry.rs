@@ -19,7 +19,7 @@ pub fn modules(model: &flash::Model<'_>, owner: &mut Owner) -> Modules {
     let mut indices: Vec<_> = (0..prompt.kernels()).filter(|&i| prompt.kernel(i).unwrap().is_some()).collect();
     indices.sort_by_key(|&i| prompt.program_ordinal(i));
     indices.dedup_by_key(|i| prompt.program_ordinal(*i));
-    let (a, b) = prompt.symbol_modules();
+    let (a, b) = (prompt.header.nv_module, prompt.header.nv_asm);
     let mut modules = vec![a, b];
     for &i in &indices {
         modules.push(prompt.kernel(i).unwrap().unwrap().module);

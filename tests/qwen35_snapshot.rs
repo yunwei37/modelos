@@ -77,7 +77,7 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
             Handle {
                 slot: 3,
             },
-            KvDemand { request: 11, tokens: 3 + 2 },
+            KvDemand { tokens: 3 + 2 },
         )
         .unwrap();
     // A preceding unrelated reservation changes the target's first KV cell too.
@@ -87,7 +87,7 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
             Handle {
                 slot: 0,
             },
-            KvDemand { request: 12, tokens: 2 + 1 },
+            KvDemand { tokens: 2 + 1 },
         )
         .unwrap();
     let target = target_pool
@@ -96,7 +96,7 @@ fn fixture_tier(roundtrip: bool, disk: bool) {
             Handle {
                 slot: 11,
             },
-            KvDemand { request: 13, tokens: 5 + 2 },
+            KvDemand { tokens: 5 + 2 },
         )
         .unwrap();
     let mapped = owner.map_object(source_pool.object(), 0x400000000);
@@ -357,7 +357,7 @@ fn mtp_checkpoint_case(split_kv: bool, full: bool) {
                 Handle {
                     slot: 3,
                 },
-                KvDemand { request: 11, tokens: (if full { 49152 } else { 3 }) + 2 },
+                KvDemand { tokens: (if full { 49152 } else { 3 }) + 2 },
             )
             .unwrap();
         let unrelated = target_pool
@@ -366,7 +366,7 @@ fn mtp_checkpoint_case(split_kv: bool, full: bool) {
                 Handle {
                     slot: 0,
                 },
-                KvDemand { request: 12, tokens: 2 + 1 },
+                KvDemand { tokens: 2 + 1 },
             )
             .unwrap();
         let target = target_pool
@@ -375,7 +375,7 @@ fn mtp_checkpoint_case(split_kv: bool, full: bool) {
                 Handle {
                     slot: 11,
                 },
-                KvDemand { request: 13, tokens: (if full { 49153 } else { 5 }) + 2 },
+                KvDemand { tokens: (if full { 49153 } else { 5 }) + 2 },
             )
             .unwrap();
         let map = owner.map_object(source_pool.object(), 0x400000000);
@@ -537,7 +537,7 @@ fn finished_request_checkpoint_projects_the_committed_version() {
             Handle {
                 slot: 0,
             },
-            KvDemand { request: 31, tokens: 3 + 3 },
+            KvDemand { tokens: 3 + 3 },
         )
         .unwrap();
     let map = owner.map_object(pool.object(), 0x400000000);

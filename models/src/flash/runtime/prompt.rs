@@ -230,7 +230,7 @@ impl<'a> FlashSlot<'a> {
                 Err(error)
             })?;
         for group in r.groups.iter() {
-            self.requests[group.work.handle.slot as usize].as_ref().unwrap().reservation.begin_write(serial, group.work.position);
+            self.requests[group.work.handle.slot as usize].as_ref().unwrap().reservation.begin_write(group.work.position);
         }
         self.native = Some(r);
         if solo { self.lookup = None; }

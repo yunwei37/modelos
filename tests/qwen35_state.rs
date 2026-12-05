@@ -407,7 +407,7 @@ fn a_hybrid_kv_in_extents_apart_initializes_and_binds_over_every_extent() {
     let handle = Handle {
         slot: 0,
     };
-    let r = pool.reserve(&mut owner.memory, handle, KvDemand { request: 7, tokens: 3 + 1 }).unwrap();
+    let r = pool.reserve(&mut owner.memory, handle, KvDemand { tokens: 3 + 1 }).unwrap();
     // EMULATED initialization/data fences only; no hardware readiness claim.
     unsafe { r.initialize_after_fence() };
     support::publish_kv(&r, 0, &[10, 11, 12], 3);

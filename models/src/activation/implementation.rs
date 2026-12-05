@@ -549,11 +549,10 @@ impl modelos_core::model::Factory for Models {
         }
         // Retain the prompt's full callable modules: the shared loader also
         // resolves their exported symbols beyond these directory entries.
-        let (printf_module, asm_module) = prompt.symbol_modules();
         for (module, name) in [
-            (printf_module, "vprintf"),
-            (printf_module, "__assertfail"),
-            (asm_module, "__cuda_syscall_asmFuncs"),
+            (prompt.header.nv_module, "vprintf"),
+            (prompt.header.nv_module, "__assertfail"),
+            (prompt.header.nv_asm, "__cuda_syscall_asmFuncs"),
         ] {
             programs.push(model.graph_program(module, true, name.as_bytes())?);
         }

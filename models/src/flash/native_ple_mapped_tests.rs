@@ -170,7 +170,7 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                                 c["name"]
                                     .as_str()
                                     .unwrap()
-                                    .ends_with(crate::flash::runtime::tests::kernel_name(flash::native_hc::POST_KEY))
+                                    .ends_with(crate::flash::runtime::tests::kernel_name(286))
                             })
                             .unwrap()["qmd"]
                             .as_u64()

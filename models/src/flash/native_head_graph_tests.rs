@@ -3,7 +3,7 @@ extern crate std;
 use super::*;
 use crate::flash::{
     self, arch, Model, program::Command, vocabulary as V,
-    native_hc, native_mmvq,
+    native_mmvq,
 };
 use core::cell::RefCell;
 use modelos_core::gpu::page_tables::Mapping;
@@ -173,20 +173,10 @@ fn full_native_head_connects_original_calls_and_preserves_residuals() {
                     let calls = slice.calls.borrow();
                     assert_eq!(calls.len(), if rows == 1 { 5 } else { 6 });
                     for i in 0..rows as usize {
-                        let r = unsafe { modelos_core::image::record::<native_hc::Row>(
-                            &calls[0].bytes,
-                            (i * native_hc::ROW_BYTES) as u64,
-                        ) }
-                        .unwrap();
-                        assert!(!r.apply);
-                        assert_eq!(
-                            (r.inject, r.previous_output, r.previous_injection),
-                            (0, 0, 0)
-                        );
-                        assert_eq!(
-                            r.mixed,
-                            arena.virtual_address() + offsets[B::MIXED as usize] + i as u64 * 2560 * 4
-                        );
+                        let r = &calls[0].bytes[i * 168..(i + 1) * 168];
+                        assert_eq!(r[16], 0);
+                        assert!(r[24..40].iter().chain(&r[64..72]).all(|b| *b == 0));
+                        assert_eq!(&r[104..112], &(arena.virtual_address() + offsets[B::MIXED as usize] + i as u64 * 2560 * 4).to_le_bytes());
                     }
                     let pick = &calls.last().unwrap().bytes;
                     assert_eq!(

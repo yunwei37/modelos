@@ -22,7 +22,7 @@ reserve, release or retirement, and when Image detaches prefixes before park
 or final KV unmapping. Slot
 projection and drained release consume that constructed ownership without a
 second fallible adapter. `KvReservation::begin_write`
-records one append Step without publishing Version. Explicit unsafe fenced
+records the append start position without publishing Version; writer observation is a presence flag. Explicit unsafe fenced
 commit/abort calls publish or drain that same writer and preserve ownership
 on refusal. Mutable GDN state still uses the snapshot path and its actual copy fences.
 

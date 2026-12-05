@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 //! ABI/layout evidence from original window parameter blocks, no GPU launch.
 extern crate std;
-use super::*;
 use crate::flash::{self, Model};
 use modelos_core::gpu::Cubin;
 use std::vec::Vec;
 
 #[test]
 fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
-    assert_eq!(core::mem::size_of::<Row>(), ROW_BYTES);
     let data = flash::runtime::tests::physical_parts().unwrap();
     let model = Model::parse(&data).unwrap();
     let module = std::fs::read(
@@ -29,7 +27,7 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
     fields.sort();
     assert_eq!(
         fields,
-        [(0, MULTI_BYTES), (MULTI_BYTES, 8), (MULTI_BYTES + 8, 8)]
+        [(0, 1360), (1360, 8), (1368, 8)]
     );
     let image = model.image();
     let controls = image.controls();
@@ -37,16 +35,16 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
         for i in 0..controls.maps() {
             let a = controls.alias(i);
             let b = controls.bank(a.bank);
-            if address < a.va || address + PARAMETERS as u64 > a.va + b.bytes {
+            if address < a.va || address + 1376 > a.va + b.bytes {
                 continue;
             }
             let offset = address - a.va;
             for j in b.first..b.first + b.count {
                 let s = controls.span(j);
-                if s.offset <= offset && offset + PARAMETERS as u64 <= s.offset + s.bytes {
+                if s.offset <= offset && offset + 1376 <= s.offset + s.bytes {
                     assert_eq!(s.kind, 1);
                     let at = (s.source + offset - s.offset) as usize;
-                    return &data[at..at + PARAMETERS];
+                    return &data[at..at + 1376];
                 }
             }
         }
@@ -92,40 +90,28 @@ fn fused_rows_and_multi_tail_match_the_original_cubin_and_captured_windows() {
             .expect("original v4 down ABI");
         let cb0 = (u64::from(q[42]) << 6) | (u64::from(q[43] & 0x7ffff) << 38);
         let raw = captured_parameters(cb0 + 0x380);
-        let mut rows = Vec::new();
-        for i in 0..t.rows() as usize {
-            assert!(raw[i * ROW_BYTES + 16] <= 1);
-            rows.push(unsafe { modelos_core::image::record::<Row>(raw, (i * ROW_BYTES) as u64) }.unwrap());
-        }
+        for i in 0..t.rows() as usize { assert!(raw[i * 168 + 16] <= 1); }
         assert_eq!(
-            unsafe { modelos_core::image::record::<u32>(raw, (MAX_ROWS * ROW_BYTES + 8) as u64) }.unwrap(),
+            u32::from_le_bytes(raw[1352..1356].try_into().unwrap()),
             t.rows()
         );
-        let part = unsafe { modelos_core::image::record::<u64>(raw, MULTI_BYTES as u64) }.unwrap();
-        let r = rows[0];
+        let wide = |at| u64::from_le_bytes(raw[at..at + 8].try_into().unwrap());
         model.recipe.stage(b"native_hc", 0, |name| Ok(match name {
-            b"rows" => i64::from(t.rows()), b"previous" => i64::from(r.apply),
-            b"eps" => i64::from(r.eps), b"injected" => i64::from(r.inject != 0),
+            b"rows" => i64::from(t.rows()), b"previous" => i64::from(raw[16] != 0),
+            b"eps" => i64::from(u32::from_le_bytes(raw[72..76].try_into().unwrap())), b"injected" => i64::from(wide(64) != 0),
             _ => unreachable!(),
-        }), &[r.residual, r.low, r.scales, r.injection_out, r.mixed, part,
-             r.previous_output, r.previous_injection, r.norm, r.down, r.up, r.inject],
+        }), &[0, 80, 88, 96, 104, 1360, 24, 32, 40, 48, 56, 64].map(wide),
         (&|_| (0, 0), &[]), &mut |step, _| {
             let modelos_core::gpu::program::Step::Kernel { parameters, .. } = step else { panic!("kernel") };
-            for i in 0..rows.len() {
-                for (offset, bytes) in [(0,16),(16,1),(40,32),(72,4),(80,88)] {
-                    let at = i * ROW_BYTES + offset;
+            let start = if raw[16] != 0 { 24 } else { 40 };
+            for i in 0..t.rows() as usize {
+                for (offset, bytes) in [(0,17),(start,72-start),(72,4),(80,88)] {
+                    let at = i * 168 + offset;
                     assert_eq!(&parameters[at..at+bytes], &raw[at..at+bytes]);
                 }
             }
-            if r.apply {
-                for i in 0..rows.len() {
-                    let at = i * ROW_BYTES + 24;
-                    assert_eq!(&parameters[at..at+16], &raw[at..at+16]);
-                }
-            }
-            let tail = MAX_ROWS * ROW_BYTES;
-            assert_eq!(&parameters[tail..tail+12], &raw[tail..tail+12]);
-            assert_eq!(&parameters[MULTI_BYTES..], &raw[MULTI_BYTES..]);
+            assert_eq!(&parameters[1344..1356], &raw[1344..1356]);
+            assert_eq!(&parameters[1360..], &raw[1360..]);
             Ok(())
         }).unwrap();
         found += 1;

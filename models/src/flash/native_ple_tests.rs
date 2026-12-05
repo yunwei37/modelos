@@ -22,7 +22,7 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
                 c["name"]
                     .as_str()
                     .unwrap()
-                    .ends_with(crate::flash::runtime::tests::kernel_name(crate::flash::native_hc::POST_KEY))
+                    .ends_with(crate::flash::runtime::tests::kernel_name(286))
             })
             .unwrap()["qmd"]
             .as_u64()

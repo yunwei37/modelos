@@ -246,13 +246,13 @@ pub fn publish_kv(
 
     let batch = [Work {
         handle: lease.handle(),
-        request: lease.request(),
+        request: 1,
         position,
         count: u32::try_from(tokens.len()).unwrap(),
         token: 0,
     }];
     let id = next_id(0).unwrap();
-    lease.begin_write(id, position);
+    lease.begin_write(position);
     let (step, _) = complete_step(id, &batch);
     let Some(done) = (unsafe { step.retirement() }) else {
         panic!("the modeled KV writer must complete");

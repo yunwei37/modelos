@@ -232,7 +232,7 @@ mod backing_tests {
                 .reserve(
                     &mut memory,
                     crate::Handle { slot: 0 },
-                    crate::memory::state::KvDemand { request: 1, tokens: 100 + 100 },
+                    crate::memory::state::KvDemand { tokens: 100 + 100 },
                 )
                 .unwrap();
             let mut slots: alloc::vec::Vec<_> = extents
@@ -334,7 +334,7 @@ mod backing_tests {
                 crate::Handle {
                     slot: 0,
                 },
-                crate::memory::state::KvDemand { request: 1, tokens: 4000 + 96 },
+                crate::memory::state::KvDemand { tokens: 4000 + 96 },
             )
             .unwrap();
         let mut request = Some(request);

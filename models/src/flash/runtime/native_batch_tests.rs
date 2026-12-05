@@ -48,7 +48,7 @@ fn publish(slot: &mut FlashSlot<'_>, output: &mut [u32]) -> Result<()> {
     let step = metadata_step();
     let proof = unsafe { step.retirement().unwrap() };
     for group in slot.native.as_ref().unwrap().groups.iter() {
-        slot.requests[group.work.handle.slot as usize].as_ref().unwrap().reservation.begin_write(step.id(), group.work.position);
+        slot.requests[group.work.handle.slot as usize].as_ref().unwrap().reservation.begin_write(group.work.position);
     }
     slot.publish_native_batch(&proof, output)?;
     for group in slot.native.as_ref().unwrap().groups.iter() {
@@ -165,7 +165,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
 
     for work in works {
         let reservation = &slot.requests[work.handle.slot as usize].as_ref().unwrap().reservation;
-        reservation.begin_write(2, work.position);
+        reservation.begin_write(work.position);
         assert_eq!(slot.committed_output(work), Ok(None));
         unsafe { reservation.release_writer_after_fence() };
     }
@@ -298,7 +298,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     let mut regions = alloc::vec![modelos_core::memory::Region::default(); layout.space.region_capacity as usize];
     slot.checkpoint(works[0], StateCopy::Save, layout, &mut [], &mut regions).unwrap();
     assert_eq!(regions.iter().map(|r| r.bytes).sum::<u64>(), layout.space.payload_bytes);
-    slot.requests[0].as_ref().unwrap().reservation.begin_write(2, 0);
+    slot.requests[0].as_ref().unwrap().reservation.begin_write(0);
     assert_eq!(slot.snapshot_bank(works[0], StateCopy::Save), Err(Error::Capacity));
     assert_eq!(slot.checkpoint_layout(works[0], StateCopy::Save), Ok(None));
     unsafe { slot.requests[0].as_ref().unwrap().reservation.release_writer_after_fence() };
@@ -334,7 +334,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
             let request = slot.requests[0].as_mut().unwrap();
             let step = metadata_step();
             let proof = unsafe { step.retirement().unwrap() };
-            request.reservation.begin_write(1, 0);
+            request.reservation.begin_write(0);
             let commit = request.reservation.commit_item(&proof, &[11], 1);
             unsafe { state::commit_batch(&commit, 1); request.reservation.release_writer_after_fence(); };
 
@@ -357,7 +357,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
                 keep: if mode == 3 { 1 } else { 2 }, generated: 0, known: mode == 1, lookup: None, started: 0,
             });
         }
-        slot.requests[0].as_ref().unwrap().reservation.begin_write(2, 0);
+        slot.requests[0].as_ref().unwrap().reservation.begin_write(0);
         slot.native = Some(r);
         let mut answer = [0xdeadbeef];
         let expected = match mode { 0 => 13, 1 => 102, _ => 101 };
@@ -367,7 +367,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
             assert_eq!(publish(&mut slot, &mut answer), Err(Error::Invalid));
             assert_eq!(answer, [0xdeadbeef]);
             assert_eq!(slot.requests[0].as_ref().unwrap().reservation.version().position, 0);
-            assert!(slot.requests[0].as_ref().unwrap().reservation.writer().is_some());
+            assert!(slot.requests[0].as_ref().unwrap().reservation.writer());
             sample(&window, cpu, host_va, &[101, 102]);
         }
         publish(&mut slot, &mut answer).unwrap();
@@ -379,7 +379,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
         if mode >= 2 {
             assert_eq!(&slot.requests[0].as_ref().unwrap().prompt[2..(position + keep + 1) as usize], &[101, 102][..keep as usize]);
         }
-        slot.requests[0].as_ref().unwrap().reservation.begin_write(2, 0);
+        slot.requests[0].as_ref().unwrap().reservation.begin_write(0);
         assert_eq!(slot.committed_output(batch[0]), Ok(None));
         unsafe { slot.requests[0].as_ref().unwrap().reservation.release_writer_after_fence() };
         assert_eq!(slot.committed_output(batch[0]), Ok(Some(expected)));

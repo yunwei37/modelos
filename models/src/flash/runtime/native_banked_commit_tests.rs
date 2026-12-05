@@ -303,7 +303,7 @@ pub(super) fn exercise(
                 let records =
                     modelos_core::image::retained_range(&maps, record_device, 3 * stride as u64 * 4)
                         .unwrap();
-                calls = observe(commit_groups, "native_qsa_commit", layer, &[records, index_key, snapshot], c::index_key(true));
+                calls = observe(commit_groups, "native_qsa_commit", layer, &[records, index_key, snapshot], 284);
                 assert_eq!(calls.len(), 3);
                 let state = model.state().qsa_layer(layer / g.attention_interval);
                 let tail = u64::from(state.index_block - 1) * u64::from(state.index_width) * 4;

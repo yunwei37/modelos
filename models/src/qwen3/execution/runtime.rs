@@ -56,7 +56,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
     }
     fn committed_output(&self, w: Work) -> Result<Option<u32>> {
         let inputs = &self.inputs;
-        Ok(if inputs.reservation(w).writer().is_some() || w.count != 1 {
+        Ok(if inputs.reservation(w).writer() || w.count != 1 {
             None
         } else {
             inputs.speculation(w).cached(w.position, w.token)

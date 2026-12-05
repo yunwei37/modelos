@@ -14,7 +14,11 @@ pub mod native_layer;
 /// Original verifier GDN argument data.
 pub mod native_gdn;
 #[cfg(test)]
-mod native_hc;
+#[path = "native_hc_tests.rs"]
+mod native_hc_tests;
+#[cfg(test)]
+#[path = "native_hc_write_tests.rs"]
+mod native_hc_write_tests;
 /// Original verifier/draft head sampling launch data.
 pub mod native_head;
 /// Original BF16-weight projection argument data.

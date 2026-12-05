@@ -51,7 +51,7 @@ print(json.dumps(dict(calls=out,names=names)))
             assert_eq!(
                 names
                     .iter()
-                    .filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(step_key(all, q8))))
+                    .filter(|n| n.ends_with(crate::flash::runtime::tests::kernel_name(102 + u32::from(all) * 2 + u32::from(q8))))
                     .count(),
                 1
             );
@@ -82,7 +82,7 @@ print(json.dumps(dict(calls=out,names=names)))
                 let (phase, key, fields): (_, _, &[(usize, usize)]) = match c["kind"].as_str().unwrap() {
                     "gdn_ab_multi" => (1, ab_key(rows).unwrap(), &[(56,68)]),
                     "gdn_conv_l2_multi" => (0, CONV_KEY, &[(32,49)]),
-                    "gdn_step_norm_multi" => (2, step_key(rows != 1, false), &[(16,20),(56,60),(72,84),(96,100),(104,112)]),
+                    "gdn_step_norm_multi" => (2, 102 + u32::from(rows != 1) * 2, &[(16,20),(56,60),(72,84),(96,100),(104,112)]),
                     _ => unreachable!(),
                 };
                 let groups = [V::BankGroup::new(&bank, 0, rows)];

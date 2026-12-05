@@ -4,7 +4,6 @@ use super::*;
 use crate::flash::{
     self,
     mtp::tensor as W,
-    native_hc::{Row, MAX_ROWS, MULTI_BYTES, PARAMETERS, ROW_BYTES},
 };
 use std::vec::Vec;
 #[path = "../../../tests/support/flash_catalogue.rs"]
@@ -85,13 +84,13 @@ fn mtp_hc_uses_own_source_tensors_and_preserves_pending_writes() {
                 let mut found = [0; 3];
                 for c in source().as_array().unwrap() {
                     let mut raw: Vec<u8> = serde_json::from_value(c["parameters"].clone()).unwrap();
-                    assert_eq!(raw.len(), PARAMETERS);
-                    let norm = unsafe { modelos_core::image::record::<u64>(&raw, 40) }.unwrap();
+                    assert_eq!(raw.len(), 1376);
+                    let norm = u64::from_le_bytes(raw[40..48].try_into().unwrap());
                     let index = phases
                         .iter()
                         .position(|(_, r)| w.draft_tensor(*r).unwrap().data == norm)
                         .unwrap();
-                    let rows = unsafe { modelos_core::image::record::<u32>(&raw, (MAX_ROWS * ROW_BYTES + 8) as u64) }.unwrap();
+                    let rows = u32::from_le_bytes(raw[1352..1356].try_into().unwrap());
                     let p = buffers(phases[index].0, rows, raw[16] != 0, &arena);
                     let actual = calls(registry, &model, rows, &p, &maps);
                     let at = if c["name"].as_str().unwrap().contains("gr_down_v4_kernel") {
@@ -101,7 +100,7 @@ fn mtp_hc_uses_own_source_tensors_and_preserves_pending_writes() {
                     };
                     let a = &actual[at];
                     for i in 0..rows as usize {
-                        let base = i * ROW_BYTES;
+                        let base = i * 168;
                         for off in [0, 8, 24, 32, 80, 88, 96, 104] {
                             raw[base + off..base + off + 8]
                                 .copy_from_slice(&a.bytes[base + off..base + off + 8]);
@@ -114,14 +113,14 @@ fn mtp_hc_uses_own_source_tensors_and_preserves_pending_writes() {
                             );
                         }
                     }
-                    for off in [MAX_ROWS * ROW_BYTES, MULTI_BYTES, MULTI_BYTES + 8] {
+                    for off in [1344, 1360, 1360 + 8] {
                         raw[off..off + 8].copy_from_slice(&a.bytes[off..off + 8]);
                     }
                     assert_eq!(
-                        &raw[MAX_ROWS * ROW_BYTES..MAX_ROWS * ROW_BYTES + 12],
-                        &a.bytes[MAX_ROWS * ROW_BYTES..MAX_ROWS * ROW_BYTES + 12]
+                        &raw[1344..1344 + 12],
+                        &a.bytes[1344..1344 + 12]
                     );
-                    assert_eq!(&raw[MULTI_BYTES..], &a.bytes[MULTI_BYTES..]);
+                    assert_eq!(&raw[1360..], &a.bytes[1360..]);
                     assert_eq!(c["grid"], serde_json::json!(a.grid));
                     assert_eq!(c["block"], serde_json::json!(a.block));
                     found[index] += 1;
@@ -134,28 +133,23 @@ fn mtp_hc_uses_own_source_tensors_and_preserves_pending_writes() {
                             let p = buffers(phase, rows, previous, &arena);
                             let a = calls(registry, &model, rows, &p, &maps);
                             assert_eq!(a.len(), 2);
-                            assert!(a[0].bytes[rows as usize * ROW_BYTES..MAX_ROWS * ROW_BYTES].iter().all(|b| *b == 0));
+                            assert!(a[0].bytes[rows as usize * 168..1344].iter().all(|b| *b == 0));
                             assert_eq!(u32::from_le_bytes(a[0].bytes[1352..1356].try_into().unwrap()), rows);
                             assert_eq!(a[0].grid, [21, 4, 1]);
                             assert_eq!(a[1].grid, [160, 1, 1]);
                             assert_eq!((a[0].shared, a[1].shared), (rows * 2560 * 4, 0));
                             for i in 0..rows as usize {
-                                let r =
-                                    unsafe { modelos_core::image::record::<Row>(&a[0].bytes, (i * ROW_BYTES) as u64) }.unwrap();
-                                assert_eq!(r.apply, previous);
-                                assert_eq!(r.residual_out, r.residual);
-                                assert_eq!(
-                                    r.residual,
-                                    p[2] + i as u64 * 10240 * 4
-                                );
-                                assert_eq!(r.inject == 0, phase == 2);
-                                assert_eq!(r.injection_out == 0, phase == 2);
+                                let r = &a[0].bytes[i * 168..(i + 1) * 168];
+                                assert_eq!(r[16], u8::from(previous));
+                                assert_eq!(&r[..8], &r[8..16]);
+                                assert_eq!(&r[..8], &(p[2] + i as u64 * 10240 * 4).to_le_bytes());
+                                for at in [64, 96] { assert_eq!(r[at..at + 8] == [0; 8], phase == 2); }
                             }
                             if phase == 2 {
                                 let mut dummy = p;
                                 dummy[5] = p[4];
                                 let a = calls(registry, &model, rows, &dummy, &maps);
-                                assert_eq!(unsafe { modelos_core::image::record::<Row>(&a[0].bytes, 0) }.unwrap().inject, 0);
+                                assert_eq!(&a[0].bytes[64..72], &[0; 8]);
                             }
                             for operands in [&maps[..], &maps[..1], &maps[1..]] {
                                 let accepted = operands.iter().any(|m| core::ptr::eq(*m, &pool));

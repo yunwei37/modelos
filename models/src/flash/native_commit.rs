@@ -32,9 +32,6 @@ pub const INDEX_BYTES: usize = 872;
 pub const COPY_BYTES: usize = 40;
 pub const MAX_INDEX_LAYERS: usize = 16;
 
-pub fn index_key(table: bool) -> u32 {
-    283 + u32::from(table)
-}
 /// Original QsaIndexerLayers, including every supplied snapshot source.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]

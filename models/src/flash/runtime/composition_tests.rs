@@ -95,7 +95,7 @@ fn operand_publication_replaces_pool_aliases_and_keeps_the_base_without_deduplic
                 programs.push(model.graph_program(kernel.module, false, kernel.name.as_bytes()).unwrap());
             }
         }
-        let (printf, asm) = model.prompt().symbol_modules();
+        let (printf, asm) = (model.prompt().header.nv_module, model.prompt().header.nv_asm);
         for (module, name) in [(printf, "vprintf"), (printf, "__assertfail"), (asm, "__cuda_syscall_asmFuncs")] {
             programs.push(model.graph_program(module, true, name.as_bytes()).unwrap());
         }

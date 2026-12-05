@@ -167,7 +167,7 @@ impl<'a> Binding<'a> {
         step.append(modelos_core::step::Node { device: 0, op: modelos_core::step::Op::Gpu, after: 0 });
         let assignments = self.inputs.assigned;
         for (work, assignment) in work.iter().zip(assignments) {
-            assignment.begin_write(step.id(), work.position);
+            assignment.begin_write(work.position);
         }
         if let Some(bound) = bound.as_ref() {
             self.device.as_mut().unwrap().prepare(unsafe { bound.submission(self.mappings) });
