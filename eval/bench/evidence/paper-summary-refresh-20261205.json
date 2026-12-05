@@ -1,0 +1,396 @@
+{
+  "time": "2026-12-05T06:25:20.974160+00:00",
+  "source_commit": "015fa5254bf8d47b2424f8257395c7331a8db201",
+  "scope": "Refresh generated receipt summary and inspect the existing hourly baseline queues on CPU only.",
+  "coverage": {
+    "committed_before": {
+      "recorded": 338,
+      "provenance_and_comparison": 140,
+      "required": 670
+    },
+    "refreshed": {
+      "recorded": 340,
+      "provenance_and_comparison": 140,
+      "required": 670
+    },
+    "cohort_fix_check": {
+      "before_fix": 138,
+      "after_fix": 140,
+      "restored_point": "rq1-rate-0_125-modelos",
+      "restored_metrics": [
+        "slo_attainment:value",
+        "slo_models_at_90pct:value"
+      ]
+    },
+    "rq1_large_recorded_before": 6,
+    "rq1_large_recorded_after": 8,
+    "rq1_large_required": 8
+  },
+  "points": [
+    {
+      "point": "rq1-count-2-modelos",
+      "metric": "slo_attainment",
+      "statistic": "value",
+      "latest": {
+        "value": 1.0,
+        "n": 25,
+        "commit": "fcdb033077974a6f5da79cdb23fffde125b413c5",
+        "job": "/workspaces/modelos/jobs/bench-rq1-count-2-modelos-1796448004050099464",
+        "source": "/workspaces/modelos/jobs/bench-rq1-count-2-modelos-1796448004050099464/window-0.json",
+        "requests": {
+          "offered": 25,
+          "complete": 25
+        },
+        "partial": false
+      },
+      "strongest_baseline": null
+    },
+    {
+      "point": "rq1-count-2-modelos",
+      "metric": "slo_models_at_90pct",
+      "statistic": "value",
+      "latest": {
+        "value": 2,
+        "n": 25,
+        "commit": "fcdb033077974a6f5da79cdb23fffde125b413c5",
+        "job": "/workspaces/modelos/jobs/bench-rq1-count-2-modelos-1796448004050099464",
+        "source": "/workspaces/modelos/jobs/bench-rq1-count-2-modelos-1796448004050099464/window-0.json",
+        "requests": {
+          "offered": 25,
+          "complete": 25
+        },
+        "partial": false
+      },
+      "strongest_baseline": null
+    },
+    {
+      "point": "rq1-rate-0_125-modelos",
+      "metric": "slo_attainment",
+      "statistic": "value",
+      "latest": {
+        "value": 0.6774193548387096,
+        "n": 31,
+        "commit": "39fe3163f7523dca9b9dbadc769db4a446bf4b38",
+        "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635",
+        "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0.json",
+        "requests": {
+          "offered": 31,
+          "complete": 31
+        },
+        "partial": false
+      },
+      "strongest_baseline": {
+        "value": 0.45161290322580644,
+        "n": 31,
+        "commit": "525dac5521ca2fce0a0f779cdec2ae24a8dbd062",
+        "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796380689047470113",
+        "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796380689047470113/window-0.json",
+        "requests": {
+          "offered": 31,
+          "complete": 19
+        },
+        "partial": false
+      }
+    },
+    {
+      "point": "rq1-rate-0_125-modelos",
+      "metric": "slo_models_at_90pct",
+      "statistic": "value",
+      "latest": {
+        "value": 6,
+        "n": 31,
+        "commit": "39fe3163f7523dca9b9dbadc769db4a446bf4b38",
+        "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635",
+        "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0.json",
+        "requests": {
+          "offered": 31,
+          "complete": 31
+        },
+        "partial": false
+      },
+      "strongest_baseline": {
+        "value": 5,
+        "n": 31,
+        "commit": "525dac5521ca2fce0a0f779cdec2ae24a8dbd062",
+        "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796380689047470113",
+        "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-fixed-modelos-1796380689047470113/window-0.json",
+        "requests": {
+          "offered": 31,
+          "complete": 19
+        },
+        "partial": false
+      }
+    },
+    {
+      "point": "rq1-large-count-8-modelos-sample20",
+      "metric": "slo_attainment",
+      "statistic": "value",
+      "latest": {
+        "value": 0.0,
+        "n": 40,
+        "commit": "51d42779a196034caa8d8d1464882d4e524b7b7c",
+        "job": "/workspaces/modelos/jobs/bench-rq1-large-count-8-modelos-sample20-1796450411833107881",
+        "source": "/workspaces/modelos/jobs/bench-rq1-large-count-8-modelos-sample20-1796450411833107881/window-0.json",
+        "requests": {
+          "offered": 40,
+          "complete": 7
+        },
+        "partial": false
+      },
+      "strongest_baseline": null
+    },
+    {
+      "point": "rq1-large-count-8-modelos-sample20",
+      "metric": "slo_models_at_90pct",
+      "statistic": "value",
+      "latest": {
+        "value": 0,
+        "n": 40,
+        "commit": "51d42779a196034caa8d8d1464882d4e524b7b7c",
+        "job": "/workspaces/modelos/jobs/bench-rq1-large-count-8-modelos-sample20-1796450411833107881",
+        "source": "/workspaces/modelos/jobs/bench-rq1-large-count-8-modelos-sample20-1796450411833107881/window-0.json",
+        "requests": {
+          "offered": 40,
+          "complete": 7
+        },
+        "partial": false
+      },
+      "strongest_baseline": null
+    }
+  ],
+  "queues": [
+    {
+      "runner": "modelos-lab",
+      "time": "2026-12-05T06:30:00+00:00",
+      "part": "RQ5-M1",
+      "selected": [
+        {
+          "names": [
+            "rq5-27b-linux-image-sample20"
+          ],
+          "limit_s": 1740,
+          "vendor": true
+        }
+      ],
+      "deferred_baselines": [
+        "m1-27b-sglang-stages-sample20"
+      ]
+    },
+    {
+      "runner": "modelos-g485",
+      "time": "2026-12-05T07:00:00+00:00",
+      "part": "RQ4",
+      "selected": [
+        {
+          "names": [
+            "agentx-27b-sglang-mtp-hicache-sample20"
+          ],
+          "limit_s": 1200,
+          "vendor": true
+        },
+        {
+          "names": [
+            "agentx-flash-modelos-sample20"
+          ],
+          "limit_s": 420,
+          "vendor": false,
+          "selection": "w2-flash-out2x-rate-0.25"
+        }
+      ],
+      "deferred_baselines": [
+        "agentx-flash-llamacpp-sample20",
+        "agentx-27b-llamacpp-sessions20",
+        "agentx-27b-sglang-mtp-sample20",
+        "agentx-27b-vllm-mtp-sample20",
+        "agentx-27b-sglang-mtp-sessions20",
+        "agentx-27b-sglang-mtp-hicache-sessions20",
+        "agentx-27b-vllm-mtp-sessions20",
+        "agentx-flash-llamacpp-sessions20"
+      ]
+    }
+  ],
+  "baseline_preflight": {
+    "configurations_checked": 11,
+    "configuration_failures": 0,
+    "selected_external_baselines": [
+      "rq5-27b-linux-image-sample20",
+      "agentx-27b-sglang-mtp-hicache-sample20"
+    ],
+    "selected_external_baseline_missing_declared_inputs_on_lab": 0,
+    "script_review": "The lab Linux Image scene reaches source_control.freeze and eval.linux_image.freeze, then the existing stock guest worker. Its original Image descriptor, declared payload files, tokenizer and stock guest inputs are present. The g485 HiCache scene reaches the retained HiCache -> AgentX MTP -> NEXTN -> admission -> SGLang launcher chain; shell syntax passes.",
+    "conclusion": "No new script wiring correction demonstrated by CPU configuration resolution and caller inspection.",
+    "limits": [
+      "The g485 queue was resolved on lab; remote g485 filesystem and runtime availability were not measured.",
+      "The selected native Flash point lacks its pack and two parts files on lab; those local absences are not observations of the g485 runner.",
+      "The SGLang launcher expects /workspaces/build/perf/cuda/nvidia/cu13 on its runner; that directory is absent on lab. No target-runner startup claim follows from configuration resolution.",
+      "The retained HiCache scene records one of five requests completed and an effective input limit of 15738 tokens. Frozen requests, memory, context, MTP and precision are unchanged."
+    ]
+  },
+  "validation": {
+    "python_tests_passed": 51,
+    "python_test_failures": 0,
+    "python_sources_unchanged_from_origin_main": true,
+    "shell_syntax": "passed",
+    "python_compilation": "passed",
+    "initial_builds": [
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "os/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 35.97703242301941,
+        "log": "build-1.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 17.73622441291809,
+        "log": "build-2.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "models/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 28.54267144203186,
+        "log": "build-3.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 25.971429347991943,
+        "log": "build-4.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 35.34646940231323,
+        "log": "build-5.log"
+      }
+    ],
+    "integrated_builds": [
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "os/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 10.196224927902222,
+        "log": "integrated-build-1.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 10.651229858398438,
+        "log": "integrated-build-2.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "models/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 21.54670000076294,
+        "log": "integrated-build-3.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 20.625531435012817,
+        "log": "integrated-build-4.log"
+      },
+      {
+        "command": [
+          "cargo",
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "elapsed_s": 15.091787815093994,
+        "log": "integrated-build-5.log"
+      }
+    ],
+    "new_gpu_slots": 0,
+    "guests_started": 0,
+    "test_line_delta": 0,
+    "rust_production_line_delta": 0,
+    "python_production_line_delta": 0,
+    "raw_evidence": "/workspaces/.agent-state/coordinator/pod-agents/t-0619-lab-eval-refresh-paper-summary-20261205b/evidence"
+  }
+}
