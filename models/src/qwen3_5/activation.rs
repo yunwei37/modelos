@@ -8,24 +8,12 @@ use super::{
     image::Schema,
     metadata, state, workspace,
 };
-use crate::qwen3::execution::{InputsLayout, Binding};
-use core::{alloc::Layout, mem::size_of};
+use crate::qwen3::execution::{activation::{Arguments, ExecutionLayout}, InputsLayout};
+use core::mem::size_of;
 use modelos_core::{
     model::{self as port, graph::ShapeClass},
     Error, Result,
 };
-
-fn frame_layout(m: &Model<'_, Schema<'_>>) -> Result<(Layout, usize)> {
-    Layout::array::<Layer>(m.schema().facts().layers as usize)
-        .and_then(|layers| layers.extend(Layout::new::<Option<Binding<'_>>>()))
-        .map_err(|_| Error::Capacity)
-}
-
-/// The layer table and runtime slot in the owner's argument frame.
-pub(crate) struct Arguments<'a> {
-    pub(crate) layers: &'a [Layer],
-    pub(crate) runtime: *mut Option<Binding<'a>>,
-}
 
 impl<'a> Model<'a, Schema<'a>> {
     pub(crate) fn state_layout(&self, tokens: u32) -> Result<port::StateLayout> {
@@ -46,11 +34,9 @@ impl<'a> Model<'a, Schema<'a>> {
         })
     }
     pub(crate) fn execution_layout(&self) -> Result<port::ExecutionLayout> {
-        Ok(port::ExecutionLayout {
-            frame: frame_layout(self)?.0,
-            workspace_bytes: workspace::Layout::maximum(self.schema(), &self.architecture())?
-                .bytes(),
-        })
+        let layout = ExecutionLayout::<Layer>::new(self.schema().facts().layers as usize,
+            workspace::Layout::maximum(self.schema(), &self.architecture())?.bytes())?;
+        Ok(port::ExecutionLayout { frame: layout.frame, workspace_bytes: layout.workspace_bytes })
     }
     /// The decode (or MTP) Program's fixed preparation, staged at Code's
     /// largest constant bank.
@@ -85,26 +71,11 @@ impl<'a> Model<'a, Schema<'a>> {
         &self,
         frame: &'a mut [u8],
         stride: u64,
-    ) -> Result<(Arguments<'a>, u32)> {
+    ) -> Result<(Arguments<'a, Layer>, u32)> {
         let row = state::Layout::for_tokens(self.schema(), 1).kv_row_bytes();
         let tokens = (stride / row - 1) as u32;
-        let (_, runtime) = frame_layout(self)?;
         let count = self.schema().facts().layers as usize;
-        let layers = frame.as_mut_ptr().cast::<Layer>();
-        for (i, layer) in self.layers().enumerate() {
-            layers.add(i).write(layer);
-        }
-        let runtime = frame
-            .as_mut_ptr()
-            .add(runtime)
-            .cast::<Option<Binding<'a>>>();
-        runtime.write(None);
-        Ok((
-            Arguments {
-                layers: core::slice::from_raw_parts(layers, count),
-                runtime,
-            },
-            tokens,
-        ))
+        Ok((ExecutionLayout::<Layer>::new(count, 0)?
+            .arguments(frame, count, self.layers().map(Ok))?, tokens))
     }
 }

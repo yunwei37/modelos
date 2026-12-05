@@ -11,7 +11,7 @@ use crate::{
         launch::LocalStorage,
         page_tables::Mapping,
     },
-    image::{modules::Registry, Header, NativeBinding, NativeDirectory},
+    image::{modules::Registry, Envelope, NativeBinding, NativeDirectory},
     memory::{KvPool, ObjectMemory},
     platform::objects,
     Error, Result,
@@ -148,7 +148,7 @@ pub trait Factory {
 /// readers, and each initialization is performed exactly once.
 pub trait Model<'a> {
     /// Immutable facts from the admitted Image.
-    fn facts(&self) -> Header;
+    fn facts(&self) -> Envelope;
     /// Bind this Image's immutable Tensor aliases after their MMU fences.
     /// # Safety
     /// Same activation assignment; retain the exact mapping reference slice

@@ -1053,28 +1053,20 @@ impl Retained {
         // copies onto the stack.
         let records_short =
             crate::platform::objects::with_memory(|m| m.occupancy().1) < RECORD_RESERVE;
-        let mut idle = [crate::engine::policy::budget::Candidate {
-            heat: 0,
-            slot: 0,
-            last_active_ns: 0,
-            value: None,
-        }; 32];
-        let mut found = 0usize;
-        for index in 0..self.slots.len() {
-            let owner = &mut *self.slots.as_mut_ptr().add(index);
+        let candidate = |index, owner: &Resident| {
             if owner.suspended.is_some() || owner.instance == exclude
                 || owner.operation.is_some()
                 || owner.growing
                 || (owner.down == Some(Down::Retiring))
                 || owner.body.is_none()
             {
-                continue;
+                return None;
             }
             let Ok(instance) = crate::engine::owner::registry::get(owner.instance) else {
-                continue;
+                return None;
             };
             if !instance.engine.prefix.is_idle() {
-                continue;
+                return None;
             }
             // RAM allocation pressure may borrow idle dynamic shares during
             // creation too; explicit shares and live/queued work keep the floor.
@@ -1088,26 +1080,20 @@ impl Retained {
                 _ => crate::engine::owner::registry::vram_share(owner.instance).unwrap_or(0),
             };
             if !crate::engine::policy::budget::may_displace(tier, held, share, records_short, borrow_idle) {
-                continue;
+                return None;
             }
-            if let Some(c) = idle.get_mut(found) {
-                *c = crate::engine::policy::budget::Candidate {
-                    heat: instance.engine.seen.heat.at(now),
-                    slot: index,
-                    last_active_ns: instance.last_active_ns(),
-                    value: crate::engine::policy::budget::value(
-                        instance
-                            .budget_measured(now)
-                            .holding(owner.resources.as_ref().map_or(0, |r| r.kv_vram_bytes())),
-                    ),
-                };
-                found += 1;
-            }
-        }
+            Some((
+                instance.engine.seen.heat.at(now),
+                crate::engine::policy::budget::value(instance.budget_measured(now)
+                    .holding(owner.resources.as_ref().map_or(0, |r| r.kv_vram_bytes()))),
+                instance.last_active_ns(), index,
+            ))
+        };
         if tier == crate::memory::Tier::Ram {
             let need = self.slots.iter().find(|o| o.instance == exclude).map_or(0, |o| o.wake_ram);
-            let cover = idle[..found].iter().filter_map(|c| {
-                let id = self.slots[c.slot].instance;
+            let cover = self.slots.iter().enumerate().filter_map(|(index, owner)| {
+                candidate(index, owner)?;
+                let id = owner.instance;
                 let instance = crate::engine::owner::registry::get(id).ok()?;
                 (matches!(instance.state(), crate::InstanceState::Ready | crate::InstanceState::Retained)
                     && !instance.holds_requests() && instance.pending_state_tokens() == 0)
@@ -1117,29 +1103,6 @@ impl Retained {
             // neighbours resident until a change in demand makes a cover.
             if need > cover { return false; }
         }
-        // Preserve budget order among equally cold KV with one combined key.
-        let idle = &mut idle[..found];
-        crate::engine::policy::budget::park_order(idle);
-        for c in idle.iter() {
-            let owner = &mut *self.slots.as_mut_ptr().add(c.slot);
-            let Ok(instance) = crate::engine::owner::registry::get(owner.instance) else {
-                continue;
-            };
-            if instance.state() == crate::InstanceState::Retained
-                && !instance.step_in_flight() && owner.upload.is_none() && owner.stages_parked()
-            {
-                owner.down = Some(Down::Evicting);
-                return true;
-            }
-            if instance.park_idle().unwrap_or(false) {
-                owner.down = Some(Down::Pressure(tier));
-                return true;
-            }
-        }
-        // Busy VRAM donors drain their accepted Requests before parking.
-        if tier != crate::memory::Tier::Vram {
-            return false;
-        }
         let need = self.vram_need(exclude);
         let within = need != 0 && need <= crate::engine::owner::registry::vram_share(exclude).unwrap_or(0);
         let worth = |id| {
@@ -1147,21 +1110,37 @@ impl Retained {
                 .ok()
                 .and_then(|i| crate::engine::policy::budget::worth(i.budget_measured(now)))
         };
-        for c in idle.iter() {
-            let owner = &mut *self.slots.as_mut_ptr().add(c.slot);
-            let Ok(instance) = crate::engine::owner::registry::get(owner.instance) else {
-                continue;
-            };
-            if instance.state() == crate::InstanceState::Ready
-                && (within
-                    || crate::engine::policy::budget::drain_pays(
-                        worth(exclude),
-                        [worth(owner.instance)],
-                    ))
-                && instance.quiesce().is_ok()
+        // Try every idle donor before asking busy VRAM donors to drain their
+        // accepted Requests. Advance by the same heat/value/recency/slot key.
+        for draining in [false, true] {
+            if draining && tier != crate::memory::Tier::Vram { break; }
+            let mut after = None;
+            while let Some(key) = self.slots.iter().enumerate()
+                .filter_map(|(index, owner)| candidate(index, owner))
+                .filter(|key| after.is_none_or(|previous| *key > previous)).min()
             {
-                owner.down = Some(Down::Draining);
-                return true;
+                after = Some(key);
+                let owner = &mut self.slots[key.3];
+                let Ok(instance) = crate::engine::owner::registry::get(owner.instance) else {
+                    continue;
+                };
+                if draining {
+                    if instance.state() == crate::InstanceState::Ready
+                        && (within || crate::engine::policy::budget::drain_pays(worth(exclude), [worth(owner.instance)]))
+                        && instance.quiesce().is_ok()
+                    {
+                        owner.down = Some(Down::Draining);
+                        return true;
+                    }
+                } else if instance.state() == crate::InstanceState::Retained
+                    && !instance.step_in_flight() && owner.upload.is_none() && owner.stages_parked()
+                {
+                    owner.down = Some(Down::Evicting);
+                    return true;
+                } else if instance.park_idle().unwrap_or(false) {
+                    owner.down = Some(Down::Pressure(tier));
+                    return true;
+                }
             }
         }
         false
@@ -1178,37 +1157,18 @@ impl Retained {
     unsafe fn shed_prefixes(&mut self, exclude: u64) -> bool {
         use crate::engine::{owner::registry, policy::budget};
         let now = crate::platform::envelope::role_now_ns();
-        let mut order = [budget::Candidate {
-            heat: 0,
-            slot: 0,
-            last_active_ns: 0,
-            value: None,
-        }; 32];
-        let mut found = 0usize;
-        for (index, owner) in self.slots.iter().enumerate() {
-            if owner.suspended.is_some() || owner.instance == exclude || found == order.len() {
-                continue;
-            }
-            let Ok(instance) = registry::get(owner.instance) else {
-                continue;
-            };
-            if instance.engine.prefix.ram_bytes() == 0 {
-                continue;
-            }
+        let mut after = None;
+        while let Some(key) = self.slots.iter().enumerate().filter_map(|(index, owner)| {
+            if owner.suspended.is_some() || owner.instance == exclude { return None; }
+            let instance = registry::get(owner.instance).ok()?;
+            if instance.engine.prefix.ram_bytes() == 0 { return None; }
             let held = crate::platform::objects::with_memory(|m| {
                 m.owned(owner.instance, crate::memory::Tier::Ram).1
             });
-            order[found] = budget::Candidate {
-                heat: 0,
-                slot: index,
-                last_active_ns: instance.last_active_ns(),
-                value: budget::value(instance.budget_measured(now).in_ram(held)),
-            };
-            found += 1;
-        }
-        budget::park_order(&mut order[..found]);
-        for candidate in &order[..found] {
-            let id = self.slots[candidate.slot].instance;
+            Some((budget::value(instance.budget_measured(now).in_ram(held)), instance.last_active_ns(), index))
+        }).filter(|key| after.is_none_or(|previous| *key > previous)).min() {
+            after = Some(key);
+            let id = self.slots[key.2].instance;
             let Ok(instance) = registry::get(id) else {
                 continue;
             };

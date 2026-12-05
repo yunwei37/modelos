@@ -286,19 +286,16 @@ impl<'a> Model<'a> {
 
         Ok(model)
     }
-    /// The Image header this model's own bytes and Live port declare.
+    /// The Image envelope its own bytes and Live port declare.
     ///
     /// Every field is read from the Image — its directory's key, vocabulary
     /// and context, its weights' geometry, and its Live port's token and slot
     /// counts — so a caller comparing an admitted `Image` against this is
     /// comparing it against the Image, not against a formula.
-    pub fn facts(&self) -> modelos_core::image::Header {
+    pub fn facts(&self) -> modelos_core::image::Envelope {
         let description = self.image.description();
         let g = self.prompt.weights().geometry();
-        modelos_core::image::Header {
-            magic: *b"MOSFLS01",
-            version: 11,
-            header_bytes: 0,
+        modelos_core::image::Envelope {
             bytes: description.context,
             key: description.key,
             // The graph family: neither of Qwen's two native backends, and
@@ -306,12 +303,8 @@ impl<'a> Model<'a> {
             family: 2,
             layers: g.layers,
             hidden: g.n,
-            intermediate: g.ff,
-            query_heads: g.heads,
             kv_heads: g.kv_heads,
-            head_dim: g.head_dim,
             vocab: description.vocab,
-            epsilon_bits: g.eps.to_bits(),
             // A Request's positions are the Image's context: the QSA K/V pools
             // hold 8,192 cells a layer (4 MiB of two 256-wide int8 heads). The
             // Live `max_tokens` is the window's rows (Strata's kVerifyMaxT),
@@ -325,15 +318,7 @@ impl<'a> Model<'a> {
             batch: self.live.slots.count.max(1),
             // Admission and storage use the same declared pass capacity.
             rows: self.execution_rows(),
-            kv_slots: self.live.slots.count,
-            attention_backend: g.attention_interval,
-            attention_maximum: g.idx_top_k,
-            name: 0,
-            tensor_count: 0,
-            program_count: self.image.program_banks(),
-            tensors: 0,
-            programs: 0,
-            strings: 0,
+            programs: self.image.program_banks(),
         }
     }
     pub fn image(&self) -> &modelos_core::image::Directory<'a> {

@@ -2,15 +2,6 @@
 //! Shared Qwen Image binding; family data contains only tensor semantics.
 use modelos_core::image::{Error, NativeBinding, Result};
 use modelos_core::model::graph::Graph;
-/// Build the common layer prefix in a bounded UTF-8 tensor name.
-pub(crate) fn layer_name(
-    layer: u32,
-) -> core::result::Result<heapless::String<96>, core::fmt::Error> {
-    use core::fmt::Write;
-    let mut name = heapless::String::new();
-    write!(&mut name, "model.layers.{layer}.")?;
-    Ok(name)
-}
 pub struct Model<'a, Family = modelos_core::gpu::program::Recipe<'a>> {
     pub binding: NativeBinding<'a>,
     pub(crate) family: Family,

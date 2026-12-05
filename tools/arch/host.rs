@@ -98,11 +98,11 @@ fn dump(kind: &str, output: &Path, rows: u32) {
         let architecture = model.architecture(0).unwrap();
         let n = architecture.len();
         bytes[..n].copy_from_slice(architecture);
-        let f = model.facts();
+        let g = model.prompt().weights().geometry();
         (
             n,
-            json!({"layers":f.layers,"hidden":f.hidden,"intermediate":f.intermediate,
-            "query_heads":f.query_heads,"kv_heads":f.kv_heads,"head_dim":f.head_dim,"vocab":f.vocab}),
+            json!({"layers":g.layers,"hidden":g.n,"intermediate":g.ff,
+            "query_heads":g.heads,"kv_heads":g.kv_heads,"head_dim":g.head_dim,"vocab":model.facts().vocab}),
         )
     };
     fs::write(output.join(format!("{kind}.bin")), &bytes[..n]).unwrap();

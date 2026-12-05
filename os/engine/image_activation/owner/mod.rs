@@ -760,7 +760,7 @@ impl Owner {
                     .or(self.native_tokenizer)
                     .ok_or(crate::Error::State)?;
                 (
-                    image.model()?.facts().envelope(),
+                    image.model()?.facts(),
                     false,
                     facts.name,
                     image.outer()?.initializer_bytes(),

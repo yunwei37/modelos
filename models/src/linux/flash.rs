@@ -239,7 +239,7 @@ pub(super) unsafe fn run(mut file: File, capacity: u64, requests: &[Request], dr
             }
         }).map_err(|_| Error::Capacity)?);
     }
-    let bounds = Envelope::declared(&facts.envelope(), driver.source_bytes)?;
+    let bounds = Envelope::declared(&facts, driver.source_bytes)?;
     let result = match context.bind_vendor(registry, &mappings, range(&workspace), driver) {
         Ok(binding) => serve(binding, driver, requests, facts.key, bounds),
         Err(error) => Err(error),

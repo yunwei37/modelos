@@ -1972,14 +1972,13 @@ impl<'c> Resources<'c> {
             [Some(exact), None]
         }
     }
-    /// The most KV tokens the model lays out for this Image (its envelope,
-    /// `kv_slots - 1`), and never less than the pool it holds: no growth
+    /// The most KV tokens the model lays out for this Image, and never less
+    /// than the pool it holds: no growth
     /// asks past it, and a request whose own prompt and output take more
     /// can never run (`Instance::admit` refuses it). A model whose state is
     /// fixed lays out only its pool.
     pub(crate) fn state_ceiling(&self) -> u32 {
-        let envelope = self.model.facts().kv_slots.saturating_sub(1);
-        match self.model.state_layout_for_tokens(envelope) {
+        match self.model.state_layout_for_tokens(u32::MAX) {
             Ok(layout) => layout.kv_tokens.max(self.kv_layout.state.kv_tokens),
             Err(_) => self.kv_layout.state.kv_tokens,
         }

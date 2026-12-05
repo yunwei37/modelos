@@ -17,7 +17,7 @@ use modelos_core::{
         channel::Channel,
         page_tables::Mapping,
     },
-    image::{modules::Registry, Header, MappedPart, NativeBinding, NativeDirectory, Program, TensorBinding},
+    image::{modules::Registry, Envelope, MappedPart, NativeBinding, NativeDirectory, Program, TensorBinding},
     memory::{KvPool, ObjectMemory},
     platform::objects,
     model::graph::ShapeClassId,
@@ -30,11 +30,11 @@ use modelos_core::{
 enum Live<'a> {
     Dense {
         model: common::binding::Model<'a>,
-        arguments: Option<qwen::activation::Arguments<'a>>,
+        arguments: Option<qwen::activation::Arguments<'a, qwen3::native::model::Layer>>,
     },
     Hybrid {
         model: common::binding::Model<'a, qwen3_5::image::Schema<'a>>,
-        arguments: Option<(qwen3_5::activation::Arguments<'a>, qwen3_5::metadata::Port<'a>)>,
+        arguments: Option<(qwen::activation::Arguments<'a, qwen3_5::binding::Layer>, qwen3_5::metadata::Port<'a>)>,
     },
 }
 /// The one native model context. What differs between models is the
@@ -188,7 +188,7 @@ impl<'a> FlashContext<'a> {
     }
 }
 impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
-    fn facts(&self) -> Header {
+    fn facts(&self) -> Envelope {
         self.model.facts()
     }
     unsafe fn bind_tensors(&self, binding: modelos_core::image::TensorBinding<'a>) -> Result<()> {
@@ -620,10 +620,10 @@ impl modelos_core::model::Factory for Models {
     }
 }
 impl<'a> modelos_core::model::Model<'a> for Context<'a> {
-    fn facts(&self) -> Header {
+    fn facts(&self) -> Envelope {
         match unsafe { &*self.model.get() } {
-            Live::Dense { model, .. } => model.binding.directory().metadata(),
-            Live::Hybrid { model, .. } => model.schema().facts(),
+            Live::Dense { model, .. } => model.binding.directory().envelope(),
+            Live::Hybrid { model, .. } => model.binding.directory().envelope(),
         }
     }
     /// Dense and speculative state start at one prompt Step; the owner grows

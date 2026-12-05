@@ -67,13 +67,10 @@ impl KvLayout {
                 return Ok(Self { state: backed, tail: Some((tail, backed.kv_tokens)) });
             }
         }
-        {
-            let ceiling = model.facts().kv_slots.saturating_sub(1);
-            match model.state_layout_for_tokens(ceiling) {
-                Ok(envelope) => return Ok(Self::within(backed, envelope)),
-                Err(Error::Capacity) => {}
-                Err(error) => return Err(error),
-            }
+        match model.state_layout_for_tokens(u32::MAX) {
+            Ok(envelope) => return Ok(Self::within(backed, envelope)),
+            Err(Error::Capacity) => {}
+            Err(error) => return Err(error),
         }
         Ok(backed.into())
     }

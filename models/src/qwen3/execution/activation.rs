@@ -2,7 +2,7 @@
 //! Qwen activation recipes over caller-owned, charged storage.
 //! These layouts bind tensor/KV operands and live round arguments. They do not
 //! allocate, map, upload, post, poll or grant readiness to an Instance.
-use crate::qwen::binding::{layer_name, Model};
+use crate::qwen::binding::Model;
 use super::InputsLayout;
 use crate::qwen3::{
     native::{model::Layer, workspace::WorkspaceLayout},
@@ -44,20 +44,39 @@ impl Model<'_> {
 /// Private CPU argument frame and device staging/scratch requirements.
 /// Alignment/offsets describe the model ABI, not a second storage allocator.
 #[derive(Clone, Copy)]
-pub struct ExecutionLayout {
+pub struct ExecutionLayout<L> {
+    layer: core::marker::PhantomData<L>,
     pub frame: Layout,
     pub workspace_bytes: u64,
     runtime: usize,
 }
-impl ExecutionLayout {
+impl<L> ExecutionLayout<L> {
+    pub(crate) fn new(layers: usize, workspace_bytes: u64) -> Result<Self> {
+        let (frame, runtime) = Layout::array::<L>(layers)
+            .and_then(|layers| layers.extend(Layout::new::<Option<super::Binding>>()))
+            .map_err(|_| Error::Capacity)?;
+        Ok(Self { frame, workspace_bytes, runtime, layer: core::marker::PhantomData })
+    }
+    /// Initialize the shared layer table and empty runtime slot in fresh,
+    /// exclusive storage that stays pinned through all accepted readers.
+    pub(crate) unsafe fn arguments<'a>(
+        &self, frame: &'a mut [u8], count: usize,
+        layers: impl IntoIterator<Item = Result<L>>,
+    ) -> Result<Arguments<'a, L>> {
+        let cpu = frame.as_mut_ptr();
+        let table = cpu.cast::<L>();
+        for (i, layer) in layers.into_iter().enumerate() { table.add(i).write(layer?); }
+        let runtime = cpu.add(self.runtime).cast::<Option<super::Binding<'a>>>();
+        runtime.write(None);
+        Ok(Arguments { runtime, layers: core::slice::from_raw_parts(table, count) })
+    }
+}
+impl ExecutionLayout<Layer> {
     /// Read only the actual Image facts and Code's largest constant bank.
     pub fn for_model(model: &Model<'_>) -> Result<Self> {
         let f = model.binding.directory().metadata();
         let workspace_bytes = WorkspaceLayout::for_model(model).bytes;
-        let (frame, runtime) = Layout::array::<Layer>(f.layers as usize)
-            .and_then(|layers| layers.extend(Layout::new::<Option<super::Binding>>()))
-            .map_err(|_| Error::Capacity)?;
-        Ok(Self { frame, workspace_bytes, runtime })
+        Self::new(f.layers as usize, workspace_bytes)
     }
     /// Initialize live model arguments in the owner's one immovable frame.
     /// Every K/V pair is bounded by its actual retained Mapping.
@@ -72,12 +91,11 @@ impl ExecutionLayout {
         frame: &'a mut [u8],
         kv: MappedRange<'a>,
         stride: u64,
-    ) -> Result<Arguments<'a>> {
-        let cpu = frame.as_mut_ptr();
-        let layers = cpu.cast::<Layer>();
+    ) -> Result<Arguments<'a, Layer>> {
         let count = model.binding.directory().metadata().layers as usize;
-        for i in 0..count {
-            let mut name = layer_name(i as u32).map_err(|_| Error::Invalid)?;
+        self.arguments(frame, count, (0..count).map(|i| {
+            let mut name = heapless::String::<96>::new();
+            write!(&mut name, "model.layers.{i}.").map_err(|_| Error::Invalid)?;
             let prefix = name.len();
             let mut tensor = |suffix: &str| -> Result<u64> {
                 name.truncate(prefix);
@@ -87,7 +105,7 @@ impl ExecutionLayout {
                     .map_err(|_| Error::Invalid)
             };
             let k = kv.address() + i as u64 * 2 * stride;
-            layers.add(i).write(Layer {
+            Ok(Layer {
                 input_norm: tensor("input_layernorm.weight")?,
                 post_norm: tensor("post_attention_layernorm.weight")?,
                 q_norm: tensor("self_attn.q_norm.weight")?,
@@ -98,20 +116,12 @@ impl ExecutionLayout {
                 gate_up_weight: tensor("mlp.gate_up_proj.weight")?,
                 k,
                 v: k + stride,
-            });
-        }
-        let runtime = cpu
-            .add(self.runtime)
-            .cast::<Option<super::Binding<'a>>>();
-        runtime.write(None);
-        Ok(Arguments {
-            runtime,
-            layers: core::slice::from_raw_parts(layers, count),
-        })
+            })
+        }))
     }
 }
 /// Views into one owner-retained model argument frame, never owned allocations.
-pub struct Arguments<'a> {
+pub struct Arguments<'a, L> {
     pub(crate) runtime: *mut Option<super::Binding<'a>>,
-    pub layers: &'a [Layer],
+    pub layers: &'a [L],
 }
