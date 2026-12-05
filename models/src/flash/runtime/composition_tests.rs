@@ -91,7 +91,7 @@ fn operand_publication_replaces_pool_aliases_and_keeps_the_base_without_deduplic
         let mut programs = Vec::new();
         for index in 0..model.prompt().kernels() {
             if model.prompt().program_ordinal(index) as usize == programs.len() {
-                let kernel = model.prompt().kernel(index).unwrap().unwrap();
+                let kernel = model.prompt().kernel(index).unwrap();
                 programs.push(model.graph_program(kernel.module, false, kernel.name.as_bytes()).unwrap());
             }
         }

@@ -16,20 +16,20 @@ pub struct Modules {
 /// Admit every original entry once, in the published Registry order.
 pub fn modules(model: &flash::Model<'_>, owner: &mut Owner) -> Modules {
     let prompt = model.prompt();
-    let mut indices: Vec<_> = (0..prompt.kernels()).filter(|&i| prompt.kernel(i).unwrap().is_some()).collect();
+    let mut indices: Vec<_> = (0..prompt.kernels()).filter(|&i| prompt.kernel(i).is_some()).collect();
     indices.sort_by_key(|&i| prompt.program_ordinal(i));
     indices.dedup_by_key(|i| prompt.program_ordinal(*i));
     let (a, b) = (prompt.header.nv_module, prompt.header.nv_asm);
     let mut modules = vec![a, b];
     for &i in &indices {
-        modules.push(prompt.kernel(i).unwrap().unwrap().module);
+        modules.push(prompt.kernel(i).unwrap().module);
     }
     modules.sort();
     modules.dedup();
     let mut code = Vec::new();
     let mut va = 0x2000000000;
     for &module in &modules {
-        let cubin = gpu::Cubin::parse(prompt.module(module).unwrap()).unwrap();
+        let cubin = gpu::Cubin::parse(prompt.module(module)).unwrap();
         let m = owner.map(va, cubin.image_bytes().unwrap() as u64);
         va += (m.bytes() + ((2 << 20) - 1)) & !((2 << 20) - 1);
         code.push(m);
@@ -41,14 +41,14 @@ pub fn modules(model: &flash::Model<'_>, owner: &mut Owner) -> Modules {
         (a, "__assertfail"),
         (b, "__cuda_syscall_asmFuncs"),
     ] {
-        let cubin = gpu::Cubin::parse(prompt.module(module).unwrap()).unwrap();
+        let cubin = gpu::Cubin::parse(prompt.module(module)).unwrap();
         targets.push((
             name,
             map(module).virtual_address() + cubin.function_offset(name).unwrap() as u64,
         ));
     }
     for (&module, m) in modules.iter().zip(&code) {
-        let cubin = gpu::Cubin::parse(prompt.module(module).unwrap()).unwrap();
+        let cubin = gpu::Cubin::parse(prompt.module(module)).unwrap();
         let mut uploaded = vec![0; cubin.image_bytes().unwrap()];
         cubin
             .load_with(&mut uploaded, m.virtual_address(), |name| {
@@ -59,8 +59,8 @@ pub fn modules(model: &flash::Model<'_>, owner: &mut Owner) -> Modules {
     let mut templates = Vec::new();
     let mut max_local = 16;
     for &i in &indices {
-        let e = prompt.kernel(i).unwrap().unwrap();
-        let p = { let c = gpu::Cubin::parse(prompt.module(e.module).unwrap()).unwrap(); gpu::entry::requirements(c, c.kernel(e.name).unwrap(), c.image_bytes().unwrap()) }
+        let e = prompt.kernel(i).unwrap();
+        let p = { let c = gpu::Cubin::parse(prompt.module(e.module)).unwrap(); gpu::entry::requirements(c, c.kernel(e.name).unwrap(), c.image_bytes().unwrap()) }
         .unwrap();
         max_local = max_local.max(p.local_bytes.div_ceil(16) * 16);
         templates.push(vec![0; p.constant0_bytes]);
@@ -111,7 +111,7 @@ pub fn register_payload<'a, 'image: 'a>(
         .iter()
         .zip(templates.iter_mut())
         .map(|(&i, t)| {
-            let e = prompt.kernel(i).unwrap().unwrap();
+            let e = prompt.kernel(i).unwrap();
             unsafe {
                 Entry::after_module_upload(&super::support::module_info(model.graph_program(e.module, false, e.name.as_bytes()).unwrap(), payload), map(e.module), t, frame, windows)
             }
@@ -127,9 +127,9 @@ pub fn with_all(model: &flash::Model<'_>, check: impl FnOnce(flash::program::Reg
     let mut data = Vec::new();
     let count: u32 = unsafe { modelos_core::image::record(model.image().part(modelos_core::image::Part::Prompt).unwrap().unwrap(), 24) }.unwrap();
     for i in 0..count {
-        let span = model.prompt().module_source(i).unwrap();
+        let span = model.prompt().module_source(i);
         data.resize(data.len().max((span.offset + span.bytes) as usize), 0);
-        data[span.offset as usize..(span.offset + span.bytes) as usize].copy_from_slice(model.prompt().module(i).unwrap());
+        data[span.offset as usize..(span.offset + span.bytes) as usize].copy_from_slice(model.prompt().module(i));
     }
     let payload = modelos_core::image::ProgramPayload::new(modelos_core::image::FileRange {
         offset: model.image().prompt_offset(), bytes: data.len() as u64,

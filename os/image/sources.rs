@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Borrowed MOSCAT02 source catalogue: logical bytes are NOT disk offsets.
 //! No filesystem, allocation, Move/queue loop or independent object cache.
-use super::record;
+use super::{record, records};
 use super::{Error, Result};
 pub use crate::resources::SourceExtent;
 #[derive(Clone, Copy)]
@@ -33,8 +33,9 @@ pub struct SourceObject {
 }
 #[derive(Clone, Copy)]
 pub struct Sources<'a> {
-    data: &'a [u8],
-    header: Header,
+    extents: &'a [[u8; core::mem::size_of::<SourceExtent>()]],
+    objects: &'a [[u8; core::mem::size_of::<SourceObject>()]],
+    capacity: u64,
 }
 impl<'a> Sources<'a> {
     pub fn parse(data: &'a [u8]) -> Result<Self> {
@@ -46,41 +47,30 @@ impl<'a> Sources<'a> {
         {
             return Err(Error::Invalid);
         }
-        Ok(Self { data, header: h })
+        Ok(Self {
+            extents: records(data, h.extent_at, h.extents)?,
+            objects: records(data, h.object_at, h.objects)?,
+            capacity: h.capacity,
+        })
     }
     pub fn capacity(&self) -> u64 {
-        self.header.capacity
+        self.capacity
     }
     pub fn extent_count(&self) -> u32 {
-        self.header.extents
+        self.extents.len() as u32
     }
     pub fn object_count(&self) -> u32 {
-        self.header.objects
+        self.objects.len() as u32
     }
-    pub fn extent(&self, index: u32) -> Result<SourceExtent> {
-        unsafe { record(
-            self.data,
-            self.header.extent_at + u64::from(index) * 24,
-        ) }
+    pub fn extent(&self, index: u32) -> Option<SourceExtent> {
+        self.extents.get(index as usize).map(|row| unsafe { row.as_ptr().cast::<SourceExtent>().read_unaligned() })
     }
-    pub fn object(&self, index: u32) -> Result<SourceObject> {
-        unsafe { record(
-            self.data,
-            self.header.object_at + u64::from(index) * 80,
-        ) }
+    pub fn object(&self, index: u32) -> Option<SourceObject> {
+        self.objects.get(index as usize).map(|row| unsafe { row.as_ptr().cast::<SourceObject>().read_unaligned() })
     }
-    pub fn find(&self, key: &[u8; 16]) -> Result<Option<SourceObject>> {
-        let (mut lo, mut hi) = (0, self.object_count());
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            let o = self.object(mid)?;
-            match o.key.cmp(key) {
-                core::cmp::Ordering::Less => lo = mid + 1,
-                core::cmp::Ordering::Greater => hi = mid,
-                core::cmp::Ordering::Equal => return Ok(Some(o)),
-            }
-        }
-        Ok(None)
+    pub fn find(&self, key: &[u8; 16]) -> Option<SourceObject> {
+        self.objects.binary_search_by(|row| row[..16].cmp(key)).ok()
+            .and_then(|index| self.object(index as u32))
     }
 
 }
@@ -134,10 +124,10 @@ mod tests {
         assert_eq!((sources.extent_count(), sources.object_count()), (1, 2));
         let mut key = [0u8; 16];
         key[0] = 2;
-        let found = sources.find(&key).unwrap().unwrap();
+        let found = sources.find(&key).unwrap();
         assert_eq!((found.logical, found.bytes, found.kind), (1024, 512, 2));
         key[0] = 3;
-        assert!(sources.find(&key).unwrap().is_none());
+        assert!(sources.find(&key).is_none());
         let out = [sources.extent(0).unwrap()];
         assert_eq!(
             (out[0].logical, out[0].physical, out[0].bytes),
@@ -160,8 +150,8 @@ mod tests {
     fn catalogue_records_are_bounds_checked_when_read() {
         let raw = good();
         let sources = Sources::parse(&raw).unwrap();
-        assert!(sources.object(2).is_err());
-        assert!(sources.extent(100).is_err());
-        assert!((0..40).map(|i| sources.extent(i)).collect::<Result<alloc::vec::Vec<_>>>().is_err());
+        assert!(sources.object(2).is_none());
+        assert!(sources.extent(100).is_none());
+        assert!((0..40).map(|i| sources.extent(i)).collect::<Option<alloc::vec::Vec<_>>>().is_none());
     }
 }

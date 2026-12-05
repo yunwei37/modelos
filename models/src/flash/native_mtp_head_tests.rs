@@ -65,8 +65,8 @@ fn original_mtp_head_tail_arguments_and_registered_layouts() {
             ];
             for (key, layout) in KEYS.into_iter().zip(layouts) {
                 let role = key;
-                let e = p.kernel(role).unwrap().unwrap();
-                let c = modelos_core::gpu::Cubin::parse(p.module(e.module).unwrap()).unwrap();
+                let e = p.kernel(role).unwrap();
+                let c = modelos_core::gpu::Cubin::parse(p.module(e.module)).unwrap();
                 let k = c.kernel(e.name).unwrap();
                 let mut actual: Vec<_> = k
                     .parameters()

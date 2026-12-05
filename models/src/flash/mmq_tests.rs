@@ -19,7 +19,7 @@ fn dense_projection_accepts_stream_rows_and_original_kernel_abis() {
                 // Exercise the generic lowering on an actual registered type. E-9
                 // additionally needs Q8_0 rows in this same table; the current parts
                 // catalogue contains only the main routed Experts' types.
-                let kind = model.prompt().mmq(0).unwrap().kind;
+                let kind = model.prompt().mmq(0).kind;
                 let weights = model.prompt().weights();
                 let block = (0..weights.blocks())
                     .map(|i| weights.block(i))
@@ -67,8 +67,8 @@ fn dense_projection_accepts_stream_rows_and_original_kernel_abis() {
                     model
                         .dense_calls(registry, &p, &mut |call| {
             let crate::flash::program::Command::Kernel { role: (_, cluster, ..), parameters, grid, block, shared } = call else { panic!("kernel") };
-                            let entry = model.prompt().kernel(crate::flash::runtime::tests::call_index(&model, &call)).unwrap().unwrap();
-                            let module = model.prompt().module(entry.module).unwrap();
+                            let entry = model.prompt().kernel(crate::flash::runtime::tests::call_index(&model, &call)).unwrap();
+                            let module = model.prompt().module(entry.module);
                             let kernel = gpu::Cubin::parse(module)
                                 .unwrap()
                                 .kernel(entry.name)

@@ -69,8 +69,7 @@ pub(super) unsafe fn run(mut file: File, capacity: u64, requests: &[Request], dr
         || u64::from(r.count) + u64::from(r.outputs) > directory.description().context) { return Err(Error::Capacity); }
     let original = &context.model;
     let sources = original.sources();
-    let extents = (0..sources.extent_count()).map(|i| sources.extent(i))
-        .collect::<core::result::Result<Vec<_>, _>>()?;
+    let extents = (0..sources.extent_count()).map(|i| sources.extent(i).unwrap()).collect::<Vec<_>>();
     let segment = |kind, offset, bytes| BootSegment { kind, device: 17, physical: 0,
         bytes, sector: offset / 512, crc: 0, source_device: 1 };
     let loads = ImageLoads::new(ModelSource::Graph {

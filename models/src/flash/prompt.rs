@@ -1,7 +1,7 @@
-use modelos_core::image::record as read;
+use modelos_core::image::{record as read, records};
 use modelos_core::{Error, Result};
 // SPDX-License-Identifier: MIT
-use core::mem::size_of;
+use core::{mem::size_of, ptr};
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Header {
@@ -83,7 +83,11 @@ pub struct Prompt<'a> {
     data: &'a [u8],
     pub header: Header,
     weights: super::weights::Weights<'a>,
-    native: NativeHeader,
+    modules: &'a [[u8; size_of::<PromptModule>()]],
+    entries: &'a [[u8; size_of::<Entry>()]],
+    mmq: &'a [[u8; size_of::<PromptMmq>()]],
+    quantize: &'a [[u8; 8]],
+    native: &'a [[u8; size_of::<PromptNativeMmvq>()]],
 }
 impl<'a> Prompt<'a> {
     pub fn parse(data: &'a [u8]) -> Result<Self> {
@@ -101,23 +105,24 @@ impl<'a> Prompt<'a> {
             data,
             header: h,
             weights: super::weights::parse(&data[h.weights as usize..h.payload as usize])?,
-            native,
+            modules: records(data, h.module_at.into(), h.modules)?,
+            entries: records(data, h.entry_at.into(), h.kernels)?,
+            mmq: records(data, h.mmq_at.into(), h.mmq)?,
+            quantize: records(data, h.quantize_at.into(), h.quantize)?,
+            native: records(data, native.offset.into(), native.count)?,
         };
-        // Bound every table row and name inside the part once; readers find them in range.
         for n in 0..h.modules {
-            p.module(n)?;
+            let m = p.module_source(n);
+            let end = m.offset.checked_add(m.bytes).ok_or(Error::Invalid)?;
+            data.get(m.offset as usize..usize::try_from(end).map_err(|_| Error::Invalid)?)
+                .ok_or(Error::Invalid)?;
         }
-        for n in 0..h.kernels {
-            p.kernel(n)?;
-        }
-        for n in 0..h.mmq {
-            p.mmq(n)?;
-        }
-        for n in 0..h.quantize {
-            p.quantize(n)?;
-        }
-        for n in 0..native.count {
-            p.native_mmvq(n)?;
+        for row in p.entries {
+            let e: Entry = unsafe { ptr::read_unaligned(row.as_ptr().cast()) };
+            if e.module == u32::MAX { continue; }
+            let tail = data.get(e.name as usize..h.weights as usize).ok_or(Error::Invalid)?;
+            let n = tail.iter().position(|&b| b == 0).ok_or(Error::Invalid)?;
+            core::str::from_utf8(&tail[..n]).map_err(|_| Error::Invalid)?;
         }
         Ok(p)
     }
@@ -127,20 +132,12 @@ impl<'a> Prompt<'a> {
     pub fn mmq_rows(&self) -> u32 {
         self.header.mmq
     }
-    pub fn native_mmvq(&self, index: u32) -> Result<PromptNativeMmvq> {
-        unsafe { read(
-            self.data,
-            u64::from(self.native.offset) + u64::from(index) * size_of::<PromptNativeMmvq>() as u64,
-        ) }.map_err(Into::into)
+    pub fn native_mmvq(&self, index: u32) -> PromptNativeMmvq {
+        unsafe { ptr::read_unaligned(self.native[index as usize].as_ptr().cast()) }
     }
-    pub fn native_mmvq_for(&self, kind: u32, inputs: u32, columns: u32, outputs: u32) -> Result<Option<PromptNativeMmvq>> {
-        for index in 0..self.native.count {
-            let row = self.native_mmvq(index)?;
-            if (row.kind, row.inputs, row.columns, row.outputs) == (kind, inputs, columns, outputs) {
-                return Ok(Some(row));
-            }
-        }
-        Ok(None)
+    pub fn native_mmvq_for(&self, kind: u32, inputs: u32, columns: u32, outputs: u32) -> Option<PromptNativeMmvq> {
+        (0..self.native.len() as u32).map(|index| self.native_mmvq(index))
+            .find(|row| (row.kind, row.inputs, row.columns, row.outputs) == (kind, inputs, columns, outputs))
     }
     pub fn chunk(&self) -> u32 {
         self.header.chunk
@@ -151,61 +148,36 @@ impl<'a> Prompt<'a> {
     pub fn weights(&self) -> &super::weights::Weights<'a> {
         &self.weights
     }
-    pub fn module_source(&self, index: u32) -> Result<PromptModule> {
-        unsafe { read(
-            self.data,
-            u64::from(self.header.module_at) + u64::from(index) * 16,
-        ) }.map_err(Into::into)
+    pub fn module_source(&self, index: u32) -> PromptModule {
+        unsafe { ptr::read_unaligned(self.modules[index as usize].as_ptr().cast()) }
     }
-    pub fn module(&self, index: u32) -> Result<&'a [u8]> {
-        let m = self.module_source(index)?;
-        let end = m.offset.checked_add(m.bytes).ok_or(Error::Invalid)?;
-        self.data
-            .get(
-                usize::try_from(m.offset).map_err(|_| Error::Invalid)?
-                    ..usize::try_from(end).map_err(|_| Error::Invalid)?,
-            )
-            .ok_or(Error::Invalid)
+    pub fn module(&self, index: u32) -> &'a [u8] {
+        let m = self.module_source(index);
+        &self.data[m.offset as usize..(m.offset + m.bytes) as usize]
     }
     /// The published Registry role bytes; aliases borrow the same role value.
     pub fn program_role(&self, index: u32) -> &'a [u8] {
-        let at = self.header.entry_at as usize + index as usize * size_of::<Entry>() + 8;
-        &self.data[at..at + 4]
+        &self.entries[index as usize][8..12]
     }
     /// Cold catalogue enumeration order for module loading.
     pub fn program_ordinal(&self, index: u32) -> u32 {
-        unsafe { read::<Entry>(self.data, u64::from(self.header.entry_at) + u64::from(index) * size_of::<Entry>() as u64) }.unwrap().ordinal
+        unsafe { ptr::read_unaligned(self.entries[index as usize].as_ptr().cast::<Entry>()) }.ordinal
     }
-    pub fn kernel(&self, index: u32) -> Result<Option<PromptEntry<'a>>> {
-        let e: Entry = unsafe { read(
-            self.data,
-            u64::from(self.header.entry_at) + u64::from(index) * size_of::<Entry>() as u64,
-        ) }?;
-        if e.module == u32::MAX {
-            return Ok(None);
-        }
-        let tail = self
-            .data
-            .get(e.name as usize..self.header.weights as usize)
-            .ok_or(Error::Invalid)?;
-        let n = tail.iter().position(|&b| b == 0).ok_or(Error::Invalid)?;
-        let name = core::str::from_utf8(&tail[..n]).map_err(|_| Error::Invalid)?;
-        Ok(Some(PromptEntry {
-            module: e.module, name,
-        }))
+    pub fn kernel(&self, index: u32) -> Option<PromptEntry<'a>> {
+        let e: Entry = unsafe { ptr::read_unaligned(self.entries[index as usize].as_ptr().cast()) };
+        if e.module == u32::MAX { return None; }
+        let tail = &self.data[e.name as usize..self.header.weights as usize];
+        let n = tail.iter().position(|&b| b == 0).unwrap();
+        Some(PromptEntry {
+            module: e.module, name: unsafe { core::str::from_utf8_unchecked(&tail[..n]) },
+        })
     }
-    pub fn mmq(&self, index: u32) -> Result<PromptMmq> {
-        unsafe { read(
-            self.data,
-            u64::from(self.header.mmq_at) + u64::from(index) * 40,
-        ) }.map_err(Into::into)
+    pub fn mmq(&self, index: u32) -> PromptMmq {
+        unsafe { ptr::read_unaligned(self.mmq[index as usize].as_ptr().cast()) }
     }
-    pub fn quantize(&self, index: u32) -> Result<[Option<u32>; 2]> {
-        let row: [u32; 2] = unsafe { read(
-            self.data,
-            u64::from(self.header.quantize_at) + u64::from(index) * 8,
-        ) }?;
-        Ok(row.map(|k| if k == self.kernels() { None } else { Some(k) }))
+    pub fn quantize(&self, index: u32) -> [Option<u32>; 2] {
+        let row: [u32; 2] = unsafe { ptr::read_unaligned(self.quantize[index as usize].as_ptr().cast()) };
+        row.map(|k| if k == self.kernels() { None } else { Some(k) })
     }
 }
 

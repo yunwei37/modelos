@@ -81,11 +81,11 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
     }
     assert_eq!(counts, [54, 18, 18, 18, 18]);
     let prompt = crate::flash::Prompt::parse(catalogue::load()).unwrap();
-    let kernel = model.prompt().kernel(294).unwrap().unwrap();
+    let kernel = model.prompt().kernel(294).unwrap();
     let expected = model.graph_program(kernel.module, false, kernel.name.as_bytes()).unwrap();
     crate::flash::runtime::tests::with_entries(&model, |registry| {
-        assert_eq!(model.entry(registry, 294).unwrap().source(), expected);
-        assert!(matches!(model.entry(crate::flash::program::Registry { entries: &[] }, 294), Err(modelos_core::gpu::Error::Missing)));
+        assert_eq!(registry.role(model.prompt.program_role(294)).unwrap().source(), expected);
+        assert!(matches!(crate::flash::program::Registry { entries: &[] }.role(model.prompt.program_role(294)), Err(modelos_core::gpu::Error::Missing)));
     });
     for (key, bytes) in [
         (293, 32),
@@ -95,8 +95,8 @@ fn original_native_ple_parameters_and_registered_entries_cover_the_layer_boundar
         (297, 16),
     ] {
         let role = key;
-        let entry = prompt.kernel(role).unwrap().unwrap();
-        let cubin = modelos_core::gpu::Cubin::parse(prompt.module(entry.module).unwrap()).unwrap();
+        let entry = prompt.kernel(role).unwrap();
+        let cubin = modelos_core::gpu::Cubin::parse(prompt.module(entry.module)).unwrap();
         let kernel = cubin.kernel(entry.name).unwrap();
         assert_eq!(
             kernel

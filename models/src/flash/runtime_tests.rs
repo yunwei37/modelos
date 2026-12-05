@@ -374,13 +374,13 @@ mod entry_registry;
 pub(crate) use entry_registry::with_all as with_entries;
 pub(crate) fn call_index(model: &Model<'_>, call: &crate::flash::program::Command<'_>) -> u32 {
     let crate::flash::program::Command::Kernel { role: (entry, ..), .. } = call else { panic!("kernel") };
-    (0..model.prompt().kernels()).find(|&i| model.prompt().kernel(i).unwrap().is_some_and(|k| model.graph_program(k.module, false, k.name.as_bytes()).unwrap() == entry.source())).unwrap()
+    (0..model.prompt().kernels()).find(|&i| model.prompt().kernel(i).is_some_and(|k| model.graph_program(k.module, false, k.name.as_bytes()).unwrap() == entry.source())).unwrap()
 }
 
 #[path = "../../../tests/support/flash_catalogue.rs"]
 pub(crate) mod catalogue;
 pub(crate) fn kernel_name(index: u32) -> &'static str {
-    crate::flash::Prompt::parse(catalogue::load()).unwrap().kernel(index).unwrap().unwrap().name
+    crate::flash::Prompt::parse(catalogue::load()).unwrap().kernel(index).unwrap().name
 }
 
 pub(crate) struct ObservedCall {

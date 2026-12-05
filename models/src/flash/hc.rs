@@ -71,6 +71,6 @@ impl<'image> Model<'image> {
             (Recipe::arguments::<256>(base.into_iter().chain([(8, u64::from(p.rows))])), 4,
                 (u64::from(p.rows) * u64::from(d)).div_ceil(256) as u32)
         };
-        sink(Command::Kernel { role: (self.entry(registry, index)?, None, &[], &[]), parameters: args.bytes(), grid: [grid, 1, 1], block: [256, 1, 1], shared: 0 })
+        sink(Command::Kernel { role: (registry.role(self.prompt.program_role(index))?, None, &[], &[]), parameters: args.bytes(), grid: [grid, 1, 1], block: [256, 1, 1], shared: 0 })
     }
 }

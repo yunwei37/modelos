@@ -526,7 +526,7 @@ impl modelos_core::model::Factory for Models {
         // Keep dispatchable entries in first-occurrence order, then imports.
         for index in 0..prompt.kernels() {
             if prompt.program_ordinal(index) as usize == programs.len() {
-                let kernel = prompt.kernel(index).map_err(|_| Error::Invalid)?.unwrap();
+                let kernel = prompt.kernel(index).unwrap();
                 programs.push(model.graph_program(kernel.module, false, kernel.name.as_bytes())?);
             }
         }

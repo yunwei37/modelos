@@ -270,7 +270,7 @@ impl Filler {
         resident: &[u32], ram_keep: u16, grant: &modelos_core::model::experts::ExpertRequirements,
         granted: &mut [Option<MemoryRegion<modelos_core::memory::CoherentRam>>],
     ) -> core::result::Result<(), WeightReader> {
-        if let Ok(Some(ple)) = model.sources().find(&model.experts().ple_key()) {
+        if let Some(ple) = model.sources().find(&model.experts().ple_key()) {
             self.ple_base.set(ple.logical);
         }
         if self.ple_base.get() != 0 && (*self.ple_raw.get()).is_none() {

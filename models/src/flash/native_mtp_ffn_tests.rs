@@ -129,7 +129,7 @@ impl Trace<'_, '_, '_> {
                     banks: V::BankGroups::new(&[], rows), plans: &[], positions: None, input: None, patch_copies: false,
                 }, op, 0, rows, o, key);
                 if matches!(op, "native_mmvq" | "native_mtp_experts") {
-                    assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == self.model.entry(registry, c.role).unwrap()
+                    assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == registry.role(self.model.prompt.program_role(c.role)).unwrap()
                         .resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                 }
                 self.calls.borrow_mut().extend(calls);
@@ -191,7 +191,7 @@ fn mtp_ffn_graph_connects_original_router_shared_and_resident_s2_calls() {
                     };
                     for &at in ptrs {raw[at..at+8].copy_from_slice(&a.bytes[at..at+8]);}
                     assert_eq!(raw,a.bytes,"{}",c["kind"]);assert_eq!(c["grid"],serde_json::json!(a.grid));assert_eq!(c["block"],serde_json::json!(a.block));
-                    let name=model.prompt().kernel(a.role).unwrap().unwrap().name;
+                    let name=model.prompt().kernel(a.role).unwrap().name;
                     let key=match c["kind"].as_str().unwrap() {"q81"=>native_mmvq::QUANTIZE_KEY,"swiglu"=>native_moe::SWIGLU_KEY,"scale"=>native_moe::SCALE_KEY,
                         "scalar"|"router"=>native_mmvf::key(1).unwrap(),"route"=>native_moe::router_key(1).unwrap(),"resident"=>288,
                         "quant"=>289,"gu"=>290,"swiglu0"=>291,"down0"=>292,

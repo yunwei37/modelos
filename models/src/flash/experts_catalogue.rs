@@ -162,7 +162,7 @@ impl<'a> Experts<'a> {
     pub(super) fn bind_sources(&mut self, sources: &modelos_core::image::Sources<'_>) -> Result<()> {
         for (layer, (f, parts)) in self.layers.iter_mut().enumerate() {
             for (i, key) in self.keys[layer].as_chunks::<16>().0.iter().enumerate() {
-                let object = sources.find(key).map_err(|_| Error::Invalid)?.ok_or(Error::Invalid)?;
+                let object = sources.find(key).ok_or(Error::Invalid)?;
                 let (bytes, destination) = if i < 2 { (f.up, i as u64 * f.up) }
                     else { (f.bytes - f.down, f.down) };
                 parts[i] = CachePart { logical: object.logical, bytes, destination };

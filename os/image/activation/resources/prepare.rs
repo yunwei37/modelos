@@ -69,7 +69,6 @@ impl<'a> TemplateSources<'a> {
         vendor: &mut Option<(&mut Vec<CopySlot>, bool)>, key: crate::model::graph::TemplateKey,
     ) -> Result<Option<&ProgramTemplate<'a>>> {
         if let Some((bindings, _)) = vendor {
-            sequence.finish_stream()?;
             bindings.clear();
             bindings.extend_from_slice(ports);
             Ok(None)

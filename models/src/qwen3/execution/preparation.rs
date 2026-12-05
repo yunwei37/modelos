@@ -98,7 +98,7 @@ impl<'a> Preparation<'a> {
                 Step::Kernel { role, parameters, grid, block, shared } => {
                     let entry = registry.entries.iter().find(|entry| entry.source().role == role).ok_or(gpu::Error::Missing)?;
                     sequence.kernel(entry.resources(), entry.template(), parameters, grid, block, shared, None, entry.vendor)?;
-                    for (offset, port, base, scale) in pointers { sequence.argument(offset, port, base, scale); }
+                    for (offset, port, base, scale) in pointers { sequence.argument(offset, port, base, scale)?; }
                     Ok(())
                 }
                 Step::Copy { source, destination, bytes } => {

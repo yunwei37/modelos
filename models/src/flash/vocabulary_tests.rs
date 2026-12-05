@@ -34,10 +34,10 @@ pub(crate) fn record_graph<'a, 'p, 'image: 'p>(
         if let Some((window, super::super::runtime::Stage::Commit { banked: true })) = places.window {
             banks.commit_stride = Some(window.layout.capacity + 2);
         }
-        sequence.append(|sequence| compose(fragment.graph.as_ref().unwrap(), &places,
+        compose(fragment.graph.as_ref().unwrap(), &places,
             layers.clone(), *segments, fragment.rows, fragment.arena, gpu::Error::from,
             |op, layer, rows, resolved| Vocabulary { model, banks, operands, registry, plans, positions, input: None, patch_copies: true }
-                .emit(sequence, op, layer, rows, resolved, &mut copies)))?;
+                .emit(sequence, op, layer, rows, resolved, &mut copies))?;
         if let Some((window, super::super::runtime::Stage::Head)) = places.window {
             window.record_acceptance(model, registry, sequence)?;
         }
@@ -64,7 +64,7 @@ pub(crate) fn observe(
     (0..program.recording.kernels).map(|_| {
         let bank = end.next_multiple_of(256);
         let (key, entry, qmd) = core::iter::once(key).chain(0..vocabulary.model.prompt().kernels()).find_map(|key| {
-            let entry = vocabulary.model.entry(vocabulary.registry, key).ok()?.resources();
+            let entry = vocabulary.registry.role(vocabulary.model.prompt.program_role(key)).ok()?.resources();
             let qmd = (bank + entry.constant0_bytes).next_multiple_of(256);
             let raw = program.descriptors.get(qmd + 128..qmd + 136)?;
             let lo = u32::from_le_bytes(raw[..4].try_into().unwrap());

@@ -411,7 +411,7 @@ impl<'a> FlashSlot<'a> {
                 }, |sequence| window.captured_outputs(model, registry, operands, sequence))?;
             }
             let mut compiled = Vec::new();
-            sequence.append(|sequence| modelos_core::model::graph::compose_program(
+            modelos_core::model::graph::compose_program(
                 &model.programs[usize::from(round.window.is_some())], modelos_core::gpu::Error::from,
                 |name, layer, index, bind| {
                     use modelos_core::model::graph::Fragment;
@@ -471,15 +471,15 @@ impl<'a> FlashSlot<'a> {
                 |(banks, group), op, layer, rows, operands| {
                     let banks = group.as_ref().map_or(*banks, |group| BankGroups::new(group, 1));
                     if op == "acceptance" {
-                        round.window.unwrap().record_acceptance(model, registry, sequence)
+                        round.window.unwrap().record_acceptance(model, registry, &mut sequence)
                     } else {
                         Vocabulary { model, banks, operands: round.operands, registry, plans, patch_copies: round.window.is_none(),
                             input: round.inputs.live(crate::flash::vocabulary::PLE_INPUT).map_err(|_| modelos_core::gpu::Error::Invalid)?,
                             positions: round.window.is_none().then(|| unsafe { round.inputs.position_rows(positions) }) }
-                            .emit(sequence, op, layer, rows, operands, &mut compiled)
+                            .emit(&mut sequence, op, layer, rows, operands, &mut compiled)
                     }
                 },
-            ))?;
+            )?;
             unsafe { preparation.template.finish_recording(sequence, &compiled[..copies.len()], &mut vendor_image, key) }?
         };
         if vendor_image.is_some() {

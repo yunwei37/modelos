@@ -521,12 +521,12 @@ impl<'a> Binding<'a> {
                             let entry = &self.registry.entries[rounds.model.binding.directory().program_ordinal(program) as usize];
                             sequence.kernel(entry.resources(), entry.template(), parameters, grid, block, shared, None, entry.vendor)?;
                             for (offset, port, base, scale) in pointers.filter(|(offset, _, _, _)| !patches.iter().any(|(at, _)| at == offset)) {
-                                sequence.argument(offset, port, base, scale);
+                                sequence.argument(offset, port, base, scale)?;
                             }
                             None
                         }
                     };
-                    for &(offset, port) in patches { sequence.argument(offset, (1 + port) as u16, arguments[port], 1); }
+                    for &(offset, port) in patches { sequence.argument(offset, (1 + port) as u16, arguments[port], 1)?; }
                     Ok(copied)
                 };
                 let gather = |sequence: &mut gpu::program::Sequence<'_>, shape: [u32; 5], index: MappedRange<'_>, source: MappedRange<'_>, destination: MappedRange<'_>, ports: [usize; 3], patches: &[(usize, usize)]| -> gpu::Result<()> {
@@ -543,7 +543,7 @@ impl<'a> Binding<'a> {
                     let mask = if matches!(wave.round, qwen3_5::forward::Round::Draft { .. }) {
                         (1 << qwen::arch::segment::DRAFT) | (u32::from(sample) << qwen::arch::segment::DECODE_SAMPLE)
                     } else { qwen::arch::mask(layout.is_prompt(), true, sample) };
-                    sequence.append(|sequence| modelos_core::model::graph::compose(&graph, wave,
+                    modelos_core::model::graph::compose(&graph, wave,
                         0..rounds.model.schema().facts().layers, mask, layout.rows(), (wave.scratch.range.address(), layout.offsets()), gpu::Error::from,
                         |op, layer, _, operands| {
                             if let Some((index, length)) = tail.filter(|_| op == "sample" && wave.scratch.layout.is_prompt()) {
@@ -569,7 +569,7 @@ impl<'a> Binding<'a> {
                                 }
                                 Ok(())
                             })
-                        }))?;
+                        })?;
                     Ok(())
                 };
                 let mut target_ports = Some(target_ports);
@@ -610,7 +610,7 @@ impl<'a> Binding<'a> {
                                 GREEDY.record(self.registry, &mut sequence,
                                     readback.sub((ACCEPTANCE * 8) as u64, (GREEDY.cells()*8) as u64),
                                     bank(0), bank(COLUMN_BANK), batch.len())?;
-                                for argument in (0..64).step_by(8) { sequence.argument(argument, (1 + base_ports) as u16, readback.address(), 1); }
+                                for argument in (0..64).step_by(8) { sequence.argument(argument, (1 + base_ports) as u16, readback.address(), 1)?; }
                                 Ok(())
                             }
                             "columns" => gather(&mut sequence, [1,4,3,1,4], index,

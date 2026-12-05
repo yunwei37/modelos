@@ -137,11 +137,11 @@ impl<'a> Model<'a> {
         function_only: bool,
         symbol: &'a [u8],
     ) -> Result<modelos_core::image::Program<'a>> {
-        let source = self.prompt.module_source(module).map_err(|_| Error::Invalid)?;
+        let source = self.prompt.module_source(module);
         Ok(modelos_core::image::Program {
             role: if function_only { symbol } else {
                 (0..self.prompt.kernels()).find_map(|index| {
-                    self.prompt.kernel(index).unwrap().filter(|entry| entry.module == module && entry.name.as_bytes() == symbol)
+                    self.prompt.kernel(index).filter(|entry| entry.module == module && entry.name.as_bytes() == symbol)
                         .map(|_| self.prompt.program_role(index))
                 }).ok_or(Error::Invalid)?
             },

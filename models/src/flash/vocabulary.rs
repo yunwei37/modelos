@@ -328,7 +328,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
         };
         let value = |i: usize| o[i].value;
         let scalar = |i| value(i) as u32;
-        let role = |index| self.model.entry(self.registry, index);
+        let role = |index| self.registry.role(self.model.prompt.program_role(index));
         let exchange = self
             .plans
             .get(layer as usize)
@@ -360,12 +360,12 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let schema = self.model.slot_schema(bank.selected());
                 for &offset in offsets.iter().filter(|_| schema.ranges() != 0) {
                     let (_, base, _) = schema.range(i);
-                    sequence.argument(offset, (1 + first * (schema.ranges() + 7) + i) as u16, base, 1);
+                    sequence.argument(offset, (1 + first * (schema.ranges() + 7) + i) as u16, base, 1)?;
                 }
             }
             for p in patches {
                 sequence.argument(p.offset, (1 + p.row * (ranges + 7) + ranges + p.value as u32) as u16,
-                    self.banks.row_value(p.row, p.value as usize, self.model) * p.scale, p.scale);
+                    self.banks.row_value(p.row, p.value as usize, self.model) * p.scale, p.scale)?;
             }
             Ok(())
         };
@@ -494,9 +494,9 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 }
                 .map_err(|_| Error::Invalid)?;
                 let selection = self.model.prompt()
-                    .native_mmvq_for(w.kind, w.ne0, rows, w.ne1)?
+                    .native_mmvq_for(w.kind, w.ne0, rows, w.ne1)
                     .ok_or(Error::Missing)?;
-                let role = self.model.entry(self.registry, selection.kernel)?;
+                let role = self.registry.role(self.model.prompt.program_role(selection.kernel))?;
                 let block = (0..weights.blocks())
                     .map(|i| weights.block(i))
                     .find(|b| b.kind == w.kind)
@@ -1142,17 +1142,17 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         (8, pool[5].address()), (8, query), (8, table), (8, u64::from(nq)),
                         (8, u64::from(index.pooled_rows)), (8, u64::from(reach)), (8, scores.address()),
                     ]);
-                    sink(Command::Kernel { role: (self.model.entry(self.registry, 40)?, None, &[(bank, 0, 0, &[0])], &[]), parameters: a.bytes(), grid: [reach.div_ceil(128), nq.div_ceil(16), 1], block: [128, 1, 1], shared })?;
+                    sink(Command::Kernel { role: (self.registry.role(self.model.prompt.program_role(40))?, None, &[(bank, 0, 0, &[0])], &[]), parameters: a.bytes(), grid: [reach.div_ceil(128), nq.div_ceil(16), 1], block: [128, 1, 1], shared })?;
                     let a = Recipe::arguments::<256>([
                         (8, pool[4].address()), (8, query), (8, table), (8, u64::from(index.pooled_rows)),
                         (8, scores.address()),
                     ]);
-                    sink(Command::Kernel { role: (self.model.entry(self.registry, 41)?, None, &[(bank, 0, 0, &[0])], &[]), parameters: a.bytes(), grid: [nq, 1, 1], block: [32, 1, 1], shared: 0 })?;
+                    sink(Command::Kernel { role: (self.registry.role(self.model.prompt.program_role(41))?, None, &[(bank, 0, 0, &[0])], &[]), parameters: a.bytes(), grid: [nq, 1, 1], block: [32, 1, 1], shared: 0 })?;
                     let a = Recipe::arguments::<256>([
                         (8, scores.address()), (8, table), (8, u64::from(index.pooled_rows)), (8, u64::from(cap)),
                         (8, ids),
                     ]);
-                    sink(Command::Kernel { role: (self.model.entry(self.registry, 42)?, None, &[], &[]), parameters: a.bytes(), grid: [nq, 1, 1], block: [1024, 1, 1], shared: 0 })?;
+                    sink(Command::Kernel { role: (self.registry.role(self.model.prompt.program_role(42))?, None, &[], &[]), parameters: a.bytes(), grid: [nq, 1, 1], block: [1024, 1, 1], shared: 0 })?;
                 }
                 let a = Recipe::arguments::<256>([
                     (8, q.address()), (8, 0), (8, 0), (8, pool[0].address()), (8, pool[1].address()),
@@ -1160,7 +1160,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     (8, ids.address()), (8, steps.address()), (4, (g.kv_heads) as u64), (4, (kv.page_size) as u64),
                     (4, (g.attn_scale) as u64), (8, attn.address()), (4, (cap) as u64),
                 ]);
-                sink(Command::Kernel { role: (self.model.entry(self.registry, 43)?, None, &[(bank, 0, 0, &[24, 32, 40, 48]), (bank, 0, 1, &[72])], &[]), parameters: a.bytes(), grid: [rows, g.kv_heads, 1], block: [128, 1, 1], shared: 25520 })?;
+                sink(Command::Kernel { role: (self.registry.role(self.model.prompt.program_role(43))?, None, &[(bank, 0, 0, &[24, 32, 40, 48]), (bank, 0, 1, &[72])], &[]), parameters: a.bytes(), grid: [rows, g.kv_heads, 1], block: [128, 1, 1], shared: 25520 })?;
                 let fwht = self.model.recipe.launch_frame::<256>(self.model.recipe.entry(b"qsa_fwht")?,
                     &[i64::from(rows * g.heads)], &[attn.address(), attn.address()])?;
                 sink(Command::Kernel { role: (fwht_role, None, &[], &[]), parameters: fwht.bytes(), grid: fwht.grid, block: fwht.block, shared: fwht.shared })?;
@@ -1168,7 +1168,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     (8, attn.address()), (8, qf.address()), (8, ah.address()), (8, row), (8, u64::from(qz)),
                 ]);
                 sink(
-                    Command::Kernel { role: (self.model.entry(self.registry, 35)?, None, &[], &[]), parameters: a.bytes(), grid: [
+                    Command::Kernel { role: (self.registry.role(self.model.prompt.program_role(35))?, None, &[], &[]), parameters: a.bytes(), grid: [
                             (row * u64::from(qz))
                                 .div_ceil(256)
                                 .try_into()
@@ -1202,7 +1202,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let a = Recipe::arguments::<256>([
                     (8, logits.address()), (8, ids.address()), (8, weights.address()), (8, u64::from(rows)),
                 ]);
-                sink(Command::Kernel { role: (self.model.entry(self.registry, ROUTE_KERNEL)?, None, &[], &[]), parameters: a.bytes(), grid: [rows.div_ceil(8), 1, 1], block: [256, 1, 1], shared: 0 })
+                sink(Command::Kernel { role: (self.registry.role(self.model.prompt.program_role(ROUTE_KERNEL))?, None, &[], &[]), parameters: a.bytes(), grid: [rows.div_ceil(8), 1, 1], block: [256, 1, 1], shared: 0 })
             }
             "route_readback" if self.plans.get(layer as usize).is_some_and(|p| p.device_plan) => Ok(()),
             "route_readback" | "expert_input_readback" => {
@@ -1217,8 +1217,8 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 let f = self.model.experts().format(layer).map_err(|_| gpu::Error::Invalid)?;
                 let layout = ExpertLayout::from_format(&f);
                 let grid_y = (rows * 10).min(super::walk::prompt::GROUP as u32);
-                let gu_role = self.model.entry(self.registry, grouped_gu_key(layout.gu_type)?)?;
-                let down_role = self.model.entry(self.registry, grouped_down_key(layout.down_type)?)?;
+                let gu_role = self.registry.role(self.model.prompt.program_role(grouped_gu_key(layout.gu_type)?))?;
+                let down_role = self.registry.role(self.model.prompt.program_role(grouped_down_key(layout.down_type)?))?;
                 let args = Grouped {
                     pointers: p.groups.pointers.address(),
                     starts: p.groups.starts.address(),
@@ -1276,7 +1276,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 model.projection_calls(registry, &proj(30, g.n, g.ff, f16, up), &mut sink)?;
                 let a = Recipe::arguments::<256>([(8, gate.address()), (8, up.address()), (8, hidden.address()), (8, row)]);
                 sink(
-                    Command::Kernel { role: (model.entry(registry, 20)?, None, &[], &[]), parameters: a.bytes(), grid: [
+                    Command::Kernel { role: (registry.role(model.prompt.program_role(20))?, None, &[], &[]), parameters: a.bytes(), grid: [
                             (row * u64::from(g.ff))
                                 .div_ceil(256)
                                 .try_into()
@@ -1301,7 +1301,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         (8, weight.address()), (8, scalar.address() + u64::from(t0) * 4), (8, 1), (4, (g.n) as u64),
                         (4, ((rows - t0).min(8)) as u64),
                     ]);
-                    sink(Command::Kernel { role: (model.entry(registry, 50 + (best - 32) / 32)?, None, &[], &[]), parameters: a.bytes(), grid: [1, 1, 1], block: [best, 1, 1], shared: 0 })?;
+                    sink(Command::Kernel { role: (registry.role(model.prompt.program_role(50 + (best - 32) / 32))?, None, &[], &[]), parameters: a.bytes(), grid: [1, 1, 1], block: [best, 1, 1], shared: 0 })?;
                 }
                 Ok(())
             }
@@ -1349,7 +1349,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         (8, norm.address()), (4, (g.eps.to_bits()) as u64), (8, scales.address()),
                         (8, normalized.address()), (8, 0), (8, u64::from(d)), (4, (0) as u64),
                     ]);
-                    sink(Command::Kernel { role: (model.entry(registry, 22)?, None, &[], &[]), parameters: a.bytes(), grid: [active_rows, 1, 1], block: [256, 1, 1], shared: 0 })
+                    sink(Command::Kernel { role: (registry.role(model.prompt.program_role(22))?, None, &[], &[]), parameters: a.bytes(), grid: [active_rows, 1, 1], block: [256, 1, 1], shared: 0 })
                 } else {
                     let out = intermediate.ok_or(gpu::Error::Missing)?.head(rows * u64::from(g.n) * 4);
 
@@ -1358,7 +1358,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                         (8, scalar.address()), (8, out.address()), (8, rows), (8, 0),
                     ]);
                     sink(
-                        Command::Kernel { role: (model.entry(registry, 23)?, None, &[], &[]), parameters: a.bytes(), grid: [
+                        Command::Kernel { role: (registry.role(model.prompt.program_role(23))?, None, &[], &[]), parameters: a.bytes(), grid: [
                                 (rows * u64::from(g.n / 4))
                                     .div_ceil(256)
                                     .try_into()
@@ -1541,7 +1541,7 @@ impl Vocabulary<'_, '_, '_> {
                 let entry = self.registry.role(role)?;
                 sequence.kernel(entry.resources(), entry.template(), parameters, grid, block, shared, None, entry.vendor)?;
                 for (offset, port, base, scale) in bindings.filter(|p| p.1 != 0) {
-                    sequence.argument(offset, port, base, scale);
+                    sequence.argument(offset, port, base, scale)?;
                 }
                 Ok(())
             })

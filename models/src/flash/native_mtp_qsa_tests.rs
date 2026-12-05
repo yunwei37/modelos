@@ -145,7 +145,7 @@ fn mtp_attention_keeps_original_dense_source_operands() {
                 let calls = v::tests::observe(&v::Vocabulary { model: &model, registry, operands: &maps,
                     banks: v::BankGroups::new(&groups, 1), plans: &[], positions: None, input: None, patch_copies: false },
                     "native_mtp_attention", 0, 1, &operands, native_qsa::NORM_ROPE_KEY);
-                assert!(calls.iter().all(|call| call.cluster.is_none() && call.shared == model.entry(registry, call.role)
+                assert!(calls.iter().all(|call| call.cluster.is_none() && call.shared == registry.role(model.prompt.program_role(call.role))
                     .unwrap().resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                 assert_eq!(calls.len(), 6);
                 let mut groups = 0;
@@ -192,7 +192,6 @@ fn mtp_attention_keeps_original_dense_source_operands() {
                         assert!(model
                             .prompt()
                             .kernel(a.role)
-                            .unwrap()
                             .unwrap()
                             .name
                             .ends_with(crate::flash::runtime::tests::kernel_name(keys[i])));

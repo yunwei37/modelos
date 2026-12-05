@@ -66,7 +66,7 @@ impl Slice<'_, '_, '_> {
     fn emit(&self, op: &str, _: u32, rows: u32, o: &[Resolved]) -> modelos_core::Result<()> {
         let registry = self.registry;
         let range = |i: usize| modelos_core::image::retained_range(self.maps, o[i].value, o[i].bytes).unwrap();
-        let role = |key| self.model.entry(registry, key).unwrap();
+        let role = |key| registry.role(self.model.prompt.program_role(key)).unwrap();
         let mut sink = |c: Command<'_>| {
             self.calls.borrow_mut().push(observe(self.model, c));
             Ok(())
@@ -200,7 +200,7 @@ fn full_native_head_connects_original_calls_and_preserves_residuals() {
                         assert_eq!(expected.len(), calls.len() - 2);
                         for (expected, actual) in expected.into_iter().zip(&calls[2..]) {
                             assert_eq!(
-                                model.prompt().kernel(actual.role).unwrap().unwrap().name,
+                                model.prompt().kernel(actual.role).unwrap().name,
                                 expected["name"].as_str().unwrap()
                             );
                             let mut raw: Vec<u8> =

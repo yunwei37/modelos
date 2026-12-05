@@ -143,8 +143,8 @@ fn retained_ranges_upload_once_then_patch_and_cancellation_requires_a_new_fence(
     let mut parameters = [0; 16];
     parameters[..8].copy_from_slice(&areas.rows.address().to_le_bytes());
     recorder.kernel(&kernel, &[0; 0x390], &parameters, [1; 3], [256, 1, 1], 0, None, None).unwrap();
-    recorder.argument(0, 1, areas.rows.address(), 1);
-    recorder.argument(8, 2, 0, 1);
+    recorder.argument(0, 1, areas.rows.address(), 1).unwrap();
+    recorder.argument(8, 2, 0, 1).unwrap();
     let recorded = recorder.finish_template().unwrap();
     let original_words = recorded.push_words.to_vec();
     let mut retained_descriptors = [[0; 2048]; 2];
@@ -272,8 +272,8 @@ fn recording_rebinds_at(offsets: (usize, usize)) {
     parameters[..8].copy_from_slice(&original.readback.address().to_le_bytes());
     parameters[8..].copy_from_slice(&(original.rows.address() + 16).to_le_bytes());
     recorder.kernel(&kernel, &[0; 0x390], &parameters, [1, 1, 1], [256, 1, 1], 0, None, None).unwrap();
-    recorder.argument(0, 0, original.readback.address(), 1);
-    recorder.argument(8, 1, original.rows.address(), 1);
+    recorder.argument(0, 0, original.readback.address(), 1).unwrap();
+    recorder.argument(8, 1, original.rows.address(), 1).unwrap();
     let recording = recorder.finish_template().unwrap();
 
     let mut retained = alloc::vec![0; offsets.0 + 8192];

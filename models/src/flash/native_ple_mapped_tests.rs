@@ -97,7 +97,7 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
             let mut model = Model::parse(&data).unwrap();
             model.prompt = flash::Prompt::parse(catalogue::load()).unwrap();
             crate::flash::runtime::tests::with_entries(&model, |registry| {
-                let name = |call: &Observed| model.prompt().kernel(call.role).unwrap().unwrap().name;
+                let name = |call: &Observed| model.prompt().kernel(call.role).unwrap().name;
                 let mut owner = support::Owner::new();
                 let states = state_maps(&model, &mut owner);
                 let state_refs: Vec<_> = states.iter().collect();
@@ -123,7 +123,7 @@ fn mapped_native_ple_preserves_original_projections_history_order_and_all_operan
                         banks: v::BankGroups::new(&groups, rows), plans: &[], positions: None, input: None, patch_copies: false },
                         "native_ple", 0, rows, &p.map(|r| Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }), 293);
                     // QMD shared includes the entry allocation and hardware minimum, with zero dynamic bytes.
-                    assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == model.entry(registry, c.role).unwrap()
+                    assert!(calls.iter().all(|c| c.cluster.is_none() && c.shared == registry.role(model.prompt.program_role(c.role)).unwrap()
                         .resources().shared_section_bytes.max(1024).next_multiple_of(128)));
                     assert_eq!(calls.len(), 2 + 8 * rows as usize);
                     let history =

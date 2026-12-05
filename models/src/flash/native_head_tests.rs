@@ -52,8 +52,8 @@ print(json.dumps(out))
 
     let prompt = crate::flash::Prompt::parse(catalogue::load()).unwrap();
     let role = GREEDY_KEY;
-    let e = prompt.kernel(role).unwrap().unwrap();
-    let cubin = modelos_core::gpu::Cubin::parse(prompt.module(e.module).unwrap()).unwrap();
+    let e = prompt.kernel(role).unwrap();
+    let cubin = modelos_core::gpu::Cubin::parse(prompt.module(e.module)).unwrap();
     let k = cubin.kernel(e.name).unwrap();
     let mut fields: Vec<_> = k
         .parameters()

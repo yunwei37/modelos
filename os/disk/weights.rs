@@ -125,7 +125,7 @@ impl SourceDisk {
             count as usize,
         );
         for (index, extent) in slice.iter_mut().enumerate() {
-            *extent = sources.extent(index as u32)?;
+            *extent = sources.extent(index as u32).unwrap();
         }
         let port = crate::disk::source::Source::open(source_device)?;
         let logical = port.extent.logical;

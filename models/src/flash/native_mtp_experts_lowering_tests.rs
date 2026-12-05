@@ -80,7 +80,7 @@ print(json.dumps(out))
                     assert_eq!(calls.len(), 5);
                     for (c, key) in calls.iter().zip(keys) {
                         assert_eq!(c.role, key);
-                        assert_eq!(c.shared, model.entry(registry, key).unwrap()
+                        assert_eq!(c.shared, registry.role(model.prompt.program_role(key)).unwrap()
                             .resources().shared_section_bytes.max(1024).next_multiple_of(128));
                         assert!(c.cluster.is_none());
                     }

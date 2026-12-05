@@ -107,8 +107,8 @@ fn catalogue_find_and_existing_queue_translate_fragmented_logical_read() {
         (65536, 2, 2)
     );
     let first = sources.object(0).unwrap();
-    assert_eq!(sources.find(&first.key).unwrap(), Some(first));
-    assert_eq!(sources.find(&[3; 16]).unwrap(), None);
+    assert_eq!(sources.find(&first.key), Some(first));
+    assert_eq!(sources.find(&[3; 16]), None);
     let extents: Vec<_> = (0..2).map(|i| sources.extent(i).unwrap()).collect();
     let reads = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let queue = Queue {
@@ -136,12 +136,7 @@ fn invalid_headers_and_out_of_bounds_record_reads_are_refused() {
     for at in [48, 56] {
         let mut bad = raw.clone();
         word(&mut bad, at, raw.len() as u64);
-        let sources = Sources::parse(&bad).unwrap();
-        if at == 48 {
-            assert!(sources.extent(0).is_err());
-        } else {
-            assert!(sources.object(0).is_err());
-        }
+        assert!(Sources::parse(&bad).is_err());
     }
     for len in [0, 127, raw.len() - 1] {
         assert!(Sources::parse(&raw[..len]).is_err());

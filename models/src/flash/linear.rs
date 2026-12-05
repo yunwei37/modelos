@@ -60,7 +60,7 @@ impl<'image> Model<'image> {
                 for (input, accumulate) in [(Some(high), 0), (low, 1)] {
                     if let Some(input) = input {
                         let launch = matrix(input.address(), w.data, accumulate)?;
-                        sink(Command::Kernel { role: (self.entry(registry, index)?, None, &[], &[]), parameters: launch.bytes(), grid: launch.grid, block: launch.block, shared: launch.shared })?;
+                        sink(Command::Kernel { role: (registry.role(self.prompt.program_role(index))?, None, &[], &[]), parameters: launch.bytes(), grid: launch.grid, block: launch.block, shared: launch.shared })?;
                     }
                 }
                 Ok(())
@@ -80,7 +80,7 @@ impl<'image> Model<'image> {
                         else { return Err(gpu::Error::Invalid) };
                     sink(Command::Kernel { role: (registry.role(role)?, None, &[], &[]), parameters, grid, block, shared })
                 })?;
-                sink(Command::Kernel { role: (self.entry(registry, index + 1)?, None, &[], &[]), parameters: gemm.bytes(), grid: gemm.grid, block: gemm.block, shared: gemm.shared })
+                sink(Command::Kernel { role: (registry.role(self.prompt.program_role(index + 1))?, None, &[], &[]), parameters: gemm.bytes(), grid: gemm.grid, block: gemm.block, shared: gemm.shared })
             }
         }
     }

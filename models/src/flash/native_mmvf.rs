@@ -42,7 +42,7 @@ impl super::Model<'_> {
         let input = p.input.head(u64::from(p.rows) * u64::from(w.ne0) * 4);
         let output = p.output.head(u64::from(p.rows) * u64::from(outputs) * 4);
 
-        let role = self.entry(registry, key)?;
+        let role = registry.role(self.prompt.program_role(key))?;
         let args = if p.rows == 1 {
             Recipe::arguments::<256>([
                 (8, input.address()), (8, weight.address()), (8, output.address()),

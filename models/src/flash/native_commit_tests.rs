@@ -79,7 +79,7 @@ fn native_commit_arguments_match_original_layers_snapshots_and_keep_pointers() {
             .unwrap()
             .as_str()
             .unwrap();
-        assert!(prompt.kernel(key).unwrap().is_some(), "{name}");
+        assert!(prompt.kernel(key).is_some(), "{name}");
     }
     for window in s["windows"].as_array().unwrap() {
         let calls = window["calls"].as_array().unwrap();

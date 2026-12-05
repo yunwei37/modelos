@@ -48,8 +48,8 @@ fn parse_roundtrips_the_part_and_refuses_a_damaged_header() {
 fn module_rows_resolve_inside_the_part() {
     with_prompt(|prompt| {
         for n in 0..prompt.header.modules {
-            let m = prompt.module_source(n).unwrap();
-            assert_eq!(prompt.module(n).unwrap().len() as u64, m.bytes);
+            let m = prompt.module_source(n);
+            assert_eq!(prompt.module(n).len() as u64, m.bytes);
         }
     });
 }
@@ -59,16 +59,19 @@ fn kernel_ordinals_retain_their_declared_module_and_name() {
     with_prompt(|prompt| {
         let mut named = 0;
         for index in 0..prompt.kernels() {
-            let Some(entry) = prompt.kernel(index).unwrap() else {
+            let Some(entry) = prompt.kernel(index) else {
                 continue;
             };
             assert!(entry.module < prompt.header.modules);
             named += 1;
-            let module = modelos_core::gpu::Cubin::parse(prompt.module(entry.module).unwrap()).unwrap();
+            let module = modelos_core::gpu::Cubin::parse(prompt.module(entry.module)).unwrap();
             assert!(module.kernel(entry.name).is_ok());
         }
         assert!(named > 0);
-        assert!(prompt.kernel(u32::MAX).is_err());
+        let mut bad = prompt.data.to_vec();
+        let at = prompt.header.entry_at as usize + (0..prompt.kernels()).find(|&i| prompt.kernel(i).is_some()).unwrap() as usize * size_of::<Entry>();
+        bad[at + 4..at + 8].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(Prompt::parse(&bad).is_err());
     });
 }
 
@@ -76,26 +79,23 @@ fn kernel_ordinals_retain_their_declared_module_and_name() {
 fn quantize_rows_map_the_unused_marker_to_none() {
     with_prompt(|prompt| {
         for n in 0..prompt.header.quantize {
-            for kernel in prompt.quantize(n).unwrap().into_iter().flatten() {
+            for kernel in prompt.quantize(n).into_iter().flatten() {
                 assert!(kernel < prompt.kernels());
             }
         }
-        // A row index past the table runs off the part and is refused.
-        assert!(prompt.quantize(u32::MAX).is_err());
+        let mut bad = prompt.data.to_vec();
+        bad[52..56].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(Prompt::parse(&bad).is_err());
     });
 }
 
 #[test]
 fn native_mmvq_lookup_finds_each_row_or_nothing() {
     with_prompt(|prompt| {
-        for n in 0..prompt.native.count {
-            let row = prompt.native_mmvq(n).unwrap();
-            let found = prompt.native_mmvq_for(row.kind, row.inputs, row.columns, row.outputs);
-            // Lookup retains the complete selected entry and launch.
-            if let Ok(found) = found {
-                assert_eq!(found, Some(row));
-            }
+        for n in 0..prompt.native.len() as u32 {
+            let row = prompt.native_mmvq(n);
+            assert_eq!(prompt.native_mmvq_for(row.kind, row.inputs, row.columns, row.outputs), Some(row));
         }
-        assert_eq!(prompt.native_mmvq_for(u32::MAX, u32::MAX, u32::MAX, u32::MAX).unwrap(), None);
+        assert_eq!(prompt.native_mmvq_for(u32::MAX, u32::MAX, u32::MAX, u32::MAX), None);
     });
 }

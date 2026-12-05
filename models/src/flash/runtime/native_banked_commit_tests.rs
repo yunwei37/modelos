@@ -220,7 +220,7 @@ pub(super) fn exercise(
                 &ranges.iter().map(|r| modelos_core::model::graph::Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }).collect::<Vec<_>>(), key)
                 .into_iter().map(|c| {
                     assert!(c.cluster.is_none());
-                    assert_eq!(c.shared, model.entry(registry, c.role).unwrap().resources().shared_section_bytes.max(1024).next_multiple_of(128));
+                    assert_eq!(c.shared, registry.role(model.prompt.program_role(c.role)).unwrap().resources().shared_section_bytes.max(1024).next_multiple_of(128));
                     c.bytes
                 }).collect::<Vec<_>>()
         };

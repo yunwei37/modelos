@@ -2,7 +2,6 @@
 //! Original kernel arguments and bindings for the shared device recorder.
 //! Graph lowering writes into the caller's OS Sequence; sealing, installation,
 //! submission and slot ownership belong to the common Program path.
-use super::Model;
 use modelos_core::gpu::{self, program::Step};
 
 /// The one registry the activation built: `image::modules`'s entries and
@@ -24,10 +23,4 @@ pub(super) struct RowPatch {
     pub row: u32,
     pub value: RowValue,
     pub scale: u64,
-}
-impl Model<'_> {
-    /// Resolve the Image's opaque role in the shared Registry.
-    pub(super) fn entry<'a>(&self, registry: Registry<'a>, index: u32) -> gpu::Result<&'a Entry<'a>> {
-        registry.role(self.prompt.program_role(index))
-    }
 }

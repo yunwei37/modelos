@@ -67,7 +67,7 @@ fn native_cache_factory_binds_profile_sources_and_actual_chunk_addresses() {
                 let f = model.experts().format(layer).unwrap();
                 let keys = model.experts().keys[layer as usize].as_chunks::<16>().0;
                 let expected = core::array::from_fn(|i| {
-                    let object = model.sources().find(&keys[i]).unwrap().unwrap();
+                    let object = model.sources().find(&keys[i]).unwrap();
                     let bytes = if i < 2 { f.up } else { f.bytes - f.down };
                     CachePart { logical: object.logical + u64::from(entry % header.experts) * bytes,
                         bytes, destination: if i < 2 { i as u64 * f.up } else { f.down } }

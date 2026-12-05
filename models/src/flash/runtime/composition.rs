@@ -103,7 +103,7 @@ impl<'a> CompositionLayout<'a> {
         }
         let mut fixup = 0;
         for i in 0..model.prompt().mmq_rows() {
-            let k = model.prompt().mmq(i).map_err(|_| Error::Invalid)?;
+            let k = model.prompt().mmq(i);
             fixup = fixup.max(u64::from(units) * u64::from(k.i) * u64::from(k.j) * 4);
         }
         // The packed Live plan has two (32*cap + 8*staging + 32) byte halves.

@@ -173,7 +173,7 @@ fn extent(at: u64, bytes: u64, file_bytes: u64) -> bool {
     bytes != 0 && at <= file_bytes && bytes <= file_bytes - at
 }
 // Parse each table once; accessors borrow its bounded, unaligned records.
-fn records<const N: usize>(data: &[u8], at: u64, count: u32) -> Result<&[[u8; N]]> {
+pub fn records<const N: usize>(data: &[u8], at: u64, count: u32) -> Result<&[[u8; N]]> {
     let end = at.checked_add(u64::from(count) * N as u64).ok_or(INVALID)?;
     Ok(data.get(usize::try_from(at).map_err(|_| INVALID)?..usize::try_from(end).map_err(|_| INVALID)?)
         .ok_or(INVALID)?.as_chunks().0)

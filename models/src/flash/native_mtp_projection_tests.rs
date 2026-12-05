@@ -28,7 +28,7 @@ print(json.dumps(out))
             outputs: v[4] as u32,
         };
         let prompt = crate::flash::Prompt::parse(crate::flash::runtime::tests::catalogue::load()).unwrap();
-        let s = prompt.native_mmvq_for(8, dot.inputs, 1, dot.outputs).unwrap().unwrap();
+        let s = prompt.native_mmvq_for(8, dot.inputs, 1, dot.outputs).unwrap();
         assert_eq!(s.layout, 0);
         assert!(c["name"].as_str().unwrap().contains(crate::flash::runtime::tests::kernel_name(s.kernel)));
         let raw: Vec<u8> = serde_json::from_value(c["parameters"].clone()).unwrap();
@@ -53,7 +53,7 @@ print(json.dumps(out))
     let prompt = crate::flash::Prompt::parse(crate::flash::runtime::tests::catalogue::load()).unwrap();
     for inputs in [2560, 6144] {
         for columns in 1..=8 {
-            let s = prompt.native_mmvq_for(8, inputs, columns, 2560).unwrap().unwrap();
+            let s = prompt.native_mmvq_for(8, inputs, columns, 2560).unwrap();
             assert_eq!(s.layout, u32::from(columns > 1));
             assert_eq!(s.block, [32, 4, 1]);
         }
