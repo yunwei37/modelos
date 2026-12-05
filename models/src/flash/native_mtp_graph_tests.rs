@@ -351,7 +351,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
             use flash::runtime::{NativeMtpFrame, NativeMtpInput, NativeMtpLayout};
             use std::alloc::{alloc, dealloc};
             let graph = graph::Graph::parse(model.architecture(0).unwrap()).unwrap();
-            let composition = flash::runtime::CompositionLayout::new(&model, &graph, 80, 512).unwrap();
+            let composition = flash::runtime::CompositionLayout::new(&model, &graph, 80, 512, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
             let layout = NativeMtpLayout::new(&model, &composition, 8192).unwrap();
             let allocation = core::alloc::Layout::from_size_align(
                 layout.host.size().next_multiple_of(4096),

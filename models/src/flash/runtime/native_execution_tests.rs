@@ -64,7 +64,7 @@ with patch.object(flash_image,'directory',configured):
         assert_eq!(model.image().description().context,262143);
         assert_eq!(model.live().slots.count,2);
         let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-        let composition=CompositionLayout::new(&model,&graph,170,2048).unwrap();
+        let composition=CompositionLayout::new(&model, &graph, 170, 2048, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
         let cpus = &modelos_core::platform::processor::CPUS;
         let previous = cpus.swap(4, core::sync::atomic::Ordering::AcqRel);
         let layout = NativeExecutionLayout::new(&model,composition);

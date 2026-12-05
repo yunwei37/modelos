@@ -10,6 +10,8 @@ impl<'a> Model<'a> {
             .tensor_inline_named(b"modelos.recipe")?
             .ok_or(INVALID)?;
         let recipe = modelos_core::gpu::program::Recipe::parse(bytes).map_err(|_| INVALID)?;
-        Self::new(binding, recipe)
+        let model = Self::new(binding, recipe)?;
+        if model.architecture().facts() < 10 { return Err(INVALID); }
+        Ok(model)
     }
 }

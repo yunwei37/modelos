@@ -62,6 +62,8 @@ struct Context<'a> {
 pub struct FlashContext<'a> {
     pub model: flash::Model<'a>,
     programs: alloc::vec::Vec<Program<'a>>,
+    state_layout: flash::state::allocation::StateLayout,
+    state_tail: Option<modelos_core::gpu::page_tables::demand::KvTail>,
     composition_layout: UnsafeCell<Option<flash::runtime::NativeExecutionLayout<'a>>>,
     composition_frame: UnsafeCell<Option<flash::runtime::NativeExecutionArguments<'a>>>,
     preparation: UnsafeCell<Option<crate::activation::preparation::Preparation<'a>>>,
@@ -342,7 +344,7 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
     }
     /// Both Program producers charge the Image's declared state storage.
     fn state_layout(&self) -> Result<modelos_core::model::StateLayout> {
-        let layout = flash::state::allocation::StateLayout::for_model(&self.model)?;
+        let layout = self.state_layout;
         let kv_tokens = layout.context.checked_mul(layout.banks).ok_or(Error::Capacity)?;
         Ok(modelos_core::model::StateLayout {
             kv_tokens,
@@ -355,7 +357,7 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
         })
     }
     fn state_tail(&self) -> Result<Option<modelos_core::gpu::page_tables::demand::KvTail>> {
-        Ok(flash::state::allocation::StateLayout::for_model(&self.model)?.demand_tail(&self.model))
+        Ok(self.state_tail)
     }
     fn execution_layout(
         &self,
@@ -365,7 +367,7 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
         let layout = self.composition_layout.get();
         unsafe {
             if (*layout).is_none() {
-                let composition = flash::runtime::CompositionLayout::new(&self.model, &self.model.graph, units, bank)?;
+                let composition = flash::runtime::CompositionLayout::new(&self.model, &self.model.graph, units, bank, self.state_tail.as_ref())?;
                 *layout = Some(flash::runtime::NativeExecutionLayout::new(&self.model, composition)?);
             }
             let native = (&*layout).as_ref().unwrap();
@@ -408,7 +410,7 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
         kv: MappedRange<'a>,
     ) -> Result<()> {
         let (source, cpu) = source.ok_or(Error::Invalid)?;
-        let layout = flash::state::allocation::StateLayout::for_model(&self.model)?;
+        let layout = self.state_layout;
         // The native state spans the KV's one VA range, over every extent.
         let kv = kv
             .head(layout.device.size() as u64);
@@ -555,10 +557,12 @@ impl modelos_core::model::Factory for Models {
         ] {
             programs.push(model.graph_program(module, true, name.as_bytes())?);
         }
+        let state_layout = flash::state::allocation::StateLayout::for_model(&model)?;
+        let state_tail = state_layout.demand_tail(&model);
         let context = storage.as_mut_ptr().cast::<FlashContext<'a>>();
         context.write(FlashContext {
             model,
-            programs,
+            programs, state_layout, state_tail,
             composition_layout: UnsafeCell::new(None),
             composition_frame: UnsafeCell::new(None),
             preparation: UnsafeCell::new(None),

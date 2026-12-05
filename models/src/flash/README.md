@@ -97,6 +97,8 @@ See `docs/reports/cpu-experts.md` for those exact boundaries.
 
 `state` retains Flash GDN, QSA and PLE geometry in `Shape`. Model loading
 parses the same Image state declarations for captured and composed Programs.
+Activation computes one static `StateLayout` and demand tail at binding; state
+charging, metadata initialization and composition reuse those results.
 The composition producer declares unplaced pool/table spans alongside `Shape`;
 activation places those spans and constructs one `StateFrame` with the same reset
 COPY descriptors used for retained Image banks. State reads borrow the current
@@ -156,6 +158,7 @@ source dictionary, including keys without routed rows. Both use the same
 capacity-bounded source batches and work board. Kept PCIe sources use the
 leased COPY device and StreamRing beside the retained Program's compute.
 Adaptive Probe reads these counts to keep routed outgoing slots untouched.
+Decode usage accumulates the same grouped counts without rereading route IDs.
 Probe tail skip visits each missed Expert's grouped original pairs, retaining router
 ranks and weights without renormalization.
 Prompt and window CPU Experts share the same work board and per-AP scratch;

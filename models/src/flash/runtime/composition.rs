@@ -79,7 +79,7 @@ pub struct CompositionLayout<'a> {
     input_device: Span,
 }
 impl<'a> CompositionLayout<'a> {
-    pub fn new(model: &Model<'a>, graph: &Graph<'_>, units: u32, bank: usize) -> Result<Self> {
+    pub fn new(model: &Model<'a>, graph: &Graph<'_>, units: u32, bank: usize, tail: Option<&modelos_core::gpu::page_tables::demand::KvTail>) -> Result<Self> {
         let g = model.prompt().weights().geometry();
         if g.experts as usize > super::super::walk::MAX_MISSES { return Err(Error::Capacity); }
         let rows = model.execution_rows();
@@ -163,8 +163,7 @@ impl<'a> CompositionLayout<'a> {
                     + model.image().controls().maps() as usize
                     + model.prompt().kernels() as usize + 3
                     + modelos_core::model::activation::RESOURCE_MAPPINGS
-                    + crate::flash::state::allocation::StateLayout::for_model(model)?.demand_tail(model)
-                        .map_or(0, |tail| tail.head_pieces(modelos_core::memory::state::kv::KV_EXTENTS) as usize)
+                    + tail.map_or(0, |tail| tail.head_pieces(modelos_core::memory::state::kv::KV_EXTENTS) as usize)
                     + modelos_core::model::activation::ACCEPTANCE_MAPS
                     + 2 // C7 preparation RAM and descriptor VRAM backings
                     + modelos_core::model::MAX_CACHE_CHUNKS

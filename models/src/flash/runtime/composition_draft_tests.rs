@@ -42,7 +42,7 @@ fn charged_e9_rows_skip_exact_cells_and_keep_a_three_row_tail() {
             let weight_refs: std::vec::Vec<_> = weight_maps.iter().collect();
             unsafe { model.prompt().weights().bind(&weight_refs) };
             let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-            let layout = CompositionLayout::new(&model, &graph, 170, 512).unwrap();
+            let layout = CompositionLayout::new(&model, &graph, 170, 512, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
             let allocation =
                 Layout::from_size_align(layout.frame.size().next_multiple_of(4096), 2 << 20)
                     .unwrap();

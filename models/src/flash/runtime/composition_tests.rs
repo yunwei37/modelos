@@ -12,7 +12,7 @@ fn with_layout(check: impl FnOnce(&CompositionLayout) + Send + 'static) {
             let data = crate::flash::runtime::tests::physical_parts().unwrap();
             let model = Model::parse(&data).unwrap();
             let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-            check(&CompositionLayout::new(&model, &graph, 170, 512).unwrap());
+            check(&CompositionLayout::new(&model, &graph, 170, 512, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap());
         })
         .unwrap()
         .join()

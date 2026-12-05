@@ -33,7 +33,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let weight_refs: std::vec::Vec<_> = weight_maps.iter().collect();
         unsafe { model.prompt().weights().bind(&weight_refs) };
         let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-        let composition = CompositionLayout::new(&model, &graph, 170, 512).unwrap();
+        let composition = CompositionLayout::new(&model, &graph, 170, 512, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
         let layout = NativeExecutionLayout::new(&model, composition).unwrap();
         let allocation = Layout::from_size_align(layout.frame.size().next_multiple_of(4096), 4096).unwrap();
         let cpu = unsafe { alloc(allocation) };
@@ -410,7 +410,7 @@ fn empty_and_nonempty_preludes_bind_and_reuse_the_same_copy_dependency() {
         let data = crate::flash::runtime::tests::physical_parts().unwrap();
         let model = Model::parse(&data).unwrap();
         let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-        let composition = CompositionLayout::new(&model, &graph, 170, 2048).unwrap();
+        let composition = CompositionLayout::new(&model, &graph, 170, 2048, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
         let layout = NativeExecutionLayout::new(&model, composition).unwrap();
         let allocation = Layout::from_size_align(layout.frame.size().next_multiple_of(4096), 4096).unwrap();
         let cpu = unsafe { alloc(allocation) };

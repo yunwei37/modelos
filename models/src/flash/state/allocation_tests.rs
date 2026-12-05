@@ -141,7 +141,7 @@ fn configured_state_uses_charged_objects_and_common_bank_transfers() {
                 if draft {
                     assert_eq!(state.shape.draft_pool().pooled, 0);
                 }
-                let demand = layout.demand_tail(&model).unwrap();
+                let demand = activation.state_tail().unwrap().unwrap();
                 if context >= 8192 {
                     assert!(demand.head_bytes() < layout.device.size() as u64);
                     assert!(demand

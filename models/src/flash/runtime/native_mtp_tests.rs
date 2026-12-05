@@ -40,7 +40,7 @@ fn charged_mtp_records_dense_setup_and_chain_ports_use_original_conventions() {
             let weight_refs: std::vec::Vec<_> = weight_maps.iter().collect();
             unsafe { model.prompt().weights().bind(&weight_refs) };
             let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-            let composition = CompositionLayout::new(&model, &graph, 80, 512).unwrap();
+            let composition = CompositionLayout::new(&model, &graph, 80, 512, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
             for (capacity, position) in [(64, 0), (64, 63), (8192, 4096)] {
                 let l = NativeMtpLayout::new(&model, &composition, capacity).unwrap();
                 let allocation =

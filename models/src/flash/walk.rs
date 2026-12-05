@@ -854,7 +854,6 @@ impl<'a> Walk<'a> {
     fn walk_step(&mut self, step: u32, rows: Rows) -> Result<()> {
         self.mark(step, 1, 0);
         let n = rows.count as usize * self.top_k as usize;
-        let id = |i: usize| unsafe { self.ids.add(i).read_volatile() };
         let fills = unsafe { &*self.fills };
         let tail = fills.round_tail.load(Ordering::Relaxed) as usize;
         let policy = unsafe { self.composition.join_bank().layer(step) };
@@ -883,10 +882,8 @@ impl<'a> Walk<'a> {
         if fills.round_decode.load(Ordering::Relaxed) != 0 {
             if let Some(usage) = unsafe { (*self.tier).usage() } {
                 let row = step as usize * self.experts as usize;
-                for i in 0..n {
-                    if let Some(count) = usage.get_mut(row + id(i) as usize) {
-                        *count += 1.0;
-                    }
+                for (usage, &count) in usage[row..].iter_mut().zip(counts) {
+                    *usage += count as f32;
                 }
             }
         }

@@ -247,7 +247,7 @@ mod capacity_tests {
                     assert_eq!(model.execution_rows(), capacity);
                     assert_eq!(model.facts().rows, capacity);
                     let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-                    let layout = CompositionLayout::new(&model, &graph, 80, 512).unwrap();
+                    let layout = CompositionLayout::new(&model, &graph, 80, 512, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
                     assert_eq!(layout.capacity, capacity);
                     assert_eq!(
                         layout.host(HostBuffer::RouteIds).bytes,

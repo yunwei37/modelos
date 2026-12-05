@@ -7,6 +7,8 @@ recipe `Step`; the recorder consumes its launches and copies without a
 private command representation. Original matrix candidates are selected by
 operation and shape; original entries, parameter ABIs and reductions remain.
 `Model::bind_dense` parses and retains the Image's borrowed recipe once.
+The dense graph carries ten facts, including the published attention scale at
+index 9. Recording replaces only rows and outputs; it retains the static facts.
 The Image's `modelos.recipe` record turns M/N/K into each matrix entry's
 parameter frame; no fixed model-shape wrapper remains.
 

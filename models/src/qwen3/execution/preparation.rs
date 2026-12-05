@@ -88,8 +88,11 @@ impl<'a> Preparation<'a> {
         for (i, copy) in copies.iter().take(upload_count).enumerate() {
             sequence.copy(copy.source, copy.destination, copy.bytes, None, Some(i))?;
         }
-        let facts = crate::qwen::arch::dense_facts(&config, config.outputs);
-        let graph = model.architecture().with_facts(&facts);
+        let graph = model.architecture();
+        let mut facts: [_; 10] = core::array::from_fn(|i| graph.fact(i as u32).to_le_bytes());
+        facts[1] = config.rows.to_le_bytes();
+        facts[7..9].fill(config.outputs.to_le_bytes());
+        let graph = graph.with_facts(&facts);
         compose(&graph, &plan, 0..config.layer_count + 1, key.mask, config.rows, (0, &[]), gpu::Error::from, |op, layer, _, o| {
             if op == "select" {
                 for (i, copy) in copies.iter().enumerate().skip(upload_count).take(select_count) {

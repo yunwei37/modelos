@@ -223,7 +223,7 @@ fn with_committed_slot(model: &Model<'_>, test: impl FnOnce(&mut FlashSlot<'_>))
     };
     use std::alloc::{alloc, dealloc, Layout};
     let graph = modelos_core::model::graph::Graph::parse(model.architecture(0).unwrap()).unwrap();
-    let composition = CompositionLayout::new(model, &graph, 170, 2048).unwrap();
+    let composition = CompositionLayout::new(model, &graph, 170, 2048, crate::flash::state::allocation::StateLayout::for_model(model).unwrap().demand_tail(model).as_ref()).unwrap();
     let layout = NativeExecutionLayout::new(model, composition).unwrap();
     let allocation =
         Layout::from_size_align(layout.frame.size().next_multiple_of(4096), 4096).unwrap();

@@ -1,35 +1,11 @@
 // SPDX-License-Identifier: MIT
 //! Dense Qwen architecture data over the owner's existing Tensor ports.
-use crate::qwen3::native::model::ForwardConfig;
 use modelos_core::model::graph::ShapeClassId;
 
 /// One dense graph. Original scalar row/output and decode-prefix ABIs select
 /// supported recordings; extend query lengths are table data within each
 /// 64-row launch tile. Context resources stay fixed within the preparation.
 pub const DENSE_SAMPLE_CLASS: ShapeClassId = ShapeClassId(1);
-/// The graph's facts for one round: the Image's geometry, then the round's
-/// requests and outputs. The structure itself is the Image's `modelos.arch`.
-pub(crate) fn dense_facts(config: &ForwardConfig, outputs: u32) -> [[u8; 4]; 10] {
-    let dim = f64::from(config.head_dim);
-    let mut root = dim;
-    for _ in 0..32 {
-        root = (root + dim / root) * 0.5;
-    }
-    [
-        config.layer_count,
-        config.rows,
-        config.hidden_size,
-        config.intermediate_size,
-        config.query_heads,
-        config.kv_heads,
-        config.head_dim,
-        config.outputs,
-        outputs,
-        ((1.0 / root) as f32).to_bits(),
-    ]
-    .map(u32::to_le_bytes)
-}
-
 pub const HYBRID_DECODE_CLASS: ShapeClassId = ShapeClassId(1);
 pub(crate) const HYBRID_FULL_TARGET_CLASS: ShapeClassId = ShapeClassId(2);
 pub(crate) const HYBRID_PREFILL_CLASS: ShapeClassId = ShapeClassId(3);

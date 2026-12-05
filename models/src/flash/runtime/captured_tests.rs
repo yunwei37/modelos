@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as d:
         }).unwrap();
         let index = window_template(1);
         let graph = Graph::parse(model.architecture(0).unwrap()).unwrap();
-        let composition = CompositionLayout::new(&model, &graph, 170, 2048).unwrap();
+        let composition = CompositionLayout::new(&model, &graph, 170, 2048, crate::flash::state::allocation::StateLayout::for_model(&model).unwrap().demand_tail(&model).as_ref()).unwrap();
         let layout = NativeExecutionLayout::new(&model, composition).unwrap();
 
         let allocation = core::alloc::Layout::from_size_align(

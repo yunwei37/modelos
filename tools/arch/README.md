@@ -18,8 +18,10 @@ named record in that Image's directory, preserving the original bank offsets:
 PYTHONPATH=. python3 tools/arch/publish.py IMAGE_DIR IMAGE_DIR modelos.arch=<out>
 ```
 
-The graph stores stages, operands, ports and supported physical shapes. Each round supplies
-its rows, requests and outputs through `Graph::with_facts`.
+The graph stores stages, operands, ports and supported physical shapes. The dense
+record has ten facts; fact 9 holds the attention scale computed at publication.
+Each round replaces only rows (fact 1) and outputs (facts 7–8) through
+`Graph::with_facts`, retaining the Image geometry and scale.
 
 `flash.py` declares Flash's buffers, ports and stage selectors as data in the
 same MOSARC01 format. `encoder.py` passes these declarations to the host

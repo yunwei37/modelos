@@ -71,6 +71,7 @@ pub fn dense(
         head_dim,
         1,
         1,
+        ((1.0 / f64::from(head_dim).sqrt()) as f32).to_bits(),
     ]);
     for (i, (op, operands)) in DENSE.into_iter().enumerate() {
         let (first, last, every, residues, segment) = match i {
