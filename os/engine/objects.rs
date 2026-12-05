@@ -1493,13 +1493,13 @@ impl<'a> Instance<'a> {
     }
     fn poll_prefix_publications(&mut self) -> Result<bool> {
         let mut flight = self.flight.ok_or(Error::State)?;
-        let ticket = match flight.publish_ticket { Some(ticket) => ticket, None => crate::model::program::next_id(self.engine.serial)? };
         self.engine.prefix.set_capacity(crate::memory::Tier::Ram, self.host_limit()
             .saturating_sub(self.accounting.host.saturating_sub(self.prefix_charged)));
         while flight.publish_cursor < self.engine.posted_rows().len() {
             let row = flight.publish_cursor;
             flight.publish_cursor += 1;
             if !self.prefix_publication_due(&flight, row) { continue; }
+            let ticket = match flight.publish_ticket { Some(ticket) => ticket, None => crate::model::program::next_id(self.engine.serial)? };
             let w = self.engine.posted_rows()[row];
             let scope = self.requests[w.handle.slot as usize].unwrap().admission.sharing_scope;
             let result = self.engine.prefix.start_save(&**self.engine.native.as_ref().ok_or(Error::State)?, w, scope, ticket);

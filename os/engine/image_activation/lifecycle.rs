@@ -1287,20 +1287,17 @@ impl Retained {
     pub(crate) fn suspended_wake(&self, instance: u64) -> Option<&Resident> {
         self.slots.iter().find(|w| w.instance == instance && w.suspended.is_some())
     }
-    /// Move the same selected owner into the vacant common pipeline. Refusing
-    /// an input leaves its Frame/channel in this original retained table.
+    /// Move the owner selected by `parked` and its resident request into the
+    /// vacant common pipeline, without repeating its room admission.
     pub(crate) fn take_wake(
         &mut self,
         instance: u64,
         request: crate::step::PlacementRequest,
     ) -> Result<Resident> {
-        if !request.resident {
-            return Err(Error::State);
-        }
         let index = self
             .slots
             .iter()
-            .position(|owner| owner.instance == instance && owner.wakeable())
+            .position(|owner| owner.instance == instance)
             .ok_or(Error::Invalid)?;
         if let Some(pause) = self.slots[index].suspended.as_ref() {
             unsafe { crate::engine::owner::registry::get(instance)? }.state = if pause.initial {

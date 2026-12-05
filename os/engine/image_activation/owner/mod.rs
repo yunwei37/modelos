@@ -211,17 +211,16 @@ impl Owner {
         self.gpu_settled = gpu_settled;
         self.pending_room = None;
         if let Some(timing) = &mut self.timing { timing.resume(); }
+        let instance = self
+            .native_image
+            .as_ref()
+            .and_then(|r| r.as_ref().ok()?.instance())
+            .unwrap_or(0);
+        let previous = unsafe { crate::platform::objects::with_memory(|memory| memory.act_for(instance)) };
         for stage in STAGES {
-            let instance = self
-                .native_image
-                .as_ref()
-                .and_then(|r| r.as_ref().ok())
-                .and_then(|i| i.instance())
-                .unwrap_or(0);
-            let previous = unsafe { crate::platform::objects::with_memory(|memory| memory.act_for(instance)) };
             stage(self);
-            unsafe { crate::platform::objects::with_memory(|memory| memory.act_for(previous)) };
         }
+        unsafe { crate::platform::objects::with_memory(|memory| memory.act_for(previous)) };
         if let Some(timing) = &mut self.timing { timing.collect(); }
     }
     pub(crate) unsafe fn finish_pass(&mut self) -> bool {
@@ -2094,11 +2093,6 @@ mod cold_tests {
             owner.retained_activations = Some(
                 crate::engine::image_activation::Retained::evicted_fixture(vec![first, second]),
             );
-            let nonresident = crate::step::PlacementRequest {
-                ticket: tickets[0].ticket,
-                resident: false,
-            };
-            assert_eq!(owner.wake(ids[0], nonresident), Err(crate::Error::State));
             assert_eq!(owner.wake(u64::MAX, tickets[0]), Err(crate::Error::Invalid));
             assert_eq!(
                 owner.retained_activations.as_ref().unwrap().slots.len(),
