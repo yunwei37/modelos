@@ -111,16 +111,11 @@ pub(crate) unsafe fn service_creation(images: &mut owner::Owner) -> bool {
         if need > free {
             use crate::engine::policy::budget::{admit_ram, RamAdmission};
             let admission = admit_ram(need, free, || images.retained_activations.as_mut().unwrap().request_room(crate::memory::Tier::Ram, head.instance));
-            if admission == RamAdmission::Refuse
-                && super::owner::registry::get(head.instance)
-                    .is_ok_and(|i| i.placement_request().is_some())
-            {
-                // Retrying memory admission must not synchronously drain UART.
-                if super::owner::registry::get(head.instance).map(|i| i.refuse_wake()).is_err() {
-                    fail_placement(head.instance);
-                }
-            }
-            let free = crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes);
+            // Keep the original placement while RAM is unavailable. Clearing it
+            // makes HTTP admission route and post the same wake again every pass.
+            let free = if admission == RamAdmission::Refuse { free } else {
+                crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes)
+            };
             let retained = images.retained_activations.as_ref().unwrap();
             next = retained.wake_next_within(retained.parked().filter_map(|r| {
                 (r.instance != head.instance && r.wake_ram <= free

@@ -2018,32 +2018,35 @@ mod cold_tests {
         drop(entries);
     }
 
-    /// Exercise the original registry park/refuse/wake handoff with a
-    /// placement serial newer than the evicted Image and its reader.
+    /// A cold wake keeps one ticket through RAM retries, then rebases its reader.
     unsafe fn delayed_wake_cursor(source: u64, tokens: u32, serial: u64) {
         use crate::engine::owner::registry;
         let _pool = crate::platform::objects::HostPool::new(32 << 20);
         let mut entries = Entries(vec![]);
         let mut waking = wake(source, tokens, &mut entries);
         let id = waking.image.instance().unwrap();
-        let first = waking.request;
         let instance = registry::get(id).unwrap();
-        // Same refusal as an evicted body whose RAM cannot be admitted:
-        // the Image stays retained while a later request advances the ticket.
         instance.refuse_wake();
         instance.engine.serial = serial;
         instance.activate().unwrap();
         waking.request = instance.placement_request().unwrap();
         assert!(waking.request.ticket > waking.next);
         let request = waking.request;
+        waking.wake_ram = u64::MAX;
         let mut owner = Owner::new(core::ptr::null_mut(), &FACTORY);
         owner.native_catalogue_done = true;
         owner.retained_activations = Some(
             crate::engine::image_activation::Retained::evicted_fixture(vec![waking]),
         );
-        assert!(crate::engine::image_activation::service_creation(
-            &mut owner
-        ));
+        for _ in 0..1024 {
+            assert!(crate::engine::image_activation::service_creation(&mut owner));
+            let instance = registry::get(id).unwrap();
+            if instance.state() == crate::InstanceState::Retained { instance.activate().unwrap(); }
+            assert_eq!(instance.placement_request(), Some(request));
+            assert!(owner.native_image.is_none());
+        }
+        owner.retained_activations.as_mut().unwrap().slots[0].wake_ram = 0;
+        assert!(crate::engine::image_activation::service_creation(&mut owner));
         assert_eq!(owner.restoring, Some(request));
         assert_eq!(owner.restore_tokens, tokens);
         assert_eq!(owner.restore_channel.as_ref().unwrap().id, source as u32);
@@ -2051,10 +2054,7 @@ mod cold_tests {
         // This is the cursor take_parts hands to Body. Looking at
         // Owner.next_activation_step alone missed the failed cold rebind.
         assert!((*image.state).next >= request.ticket);
-        assert_eq!(
-            registry::get(id).unwrap().state(),
-            crate::InstanceState::Restoring
-        );
+        assert_eq!(registry::get(id).unwrap().state(), crate::InstanceState::Restoring);
         drop(owner);
         drop(entries);
     }
@@ -2110,7 +2110,8 @@ mod cold_tests {
                 .unwrap()
                 .map(|info| info.id);
             let mut entries = Entries(vec![]);
-            let first = wake(901, 32768, &mut entries);
+            let mut first = wake(901, 32768, &mut entries);
+            first.wake_ram = u64::MAX;
             let second = wake(902, 16384, &mut entries);
             let ids = [
                 first.image.instance().unwrap(),
@@ -2134,9 +2135,7 @@ mod cold_tests {
                 "refused Engine inputs leave both original Frames and channels retained"
             );
             assert!(owner.native_image.is_none());
-            assert!(crate::engine::image_activation::service_creation(
-                &mut owner
-            ));
+            assert!(crate::engine::image_activation::service_creation(&mut owner));
             assert_eq!(
                 owner
                     .native_image
@@ -2146,14 +2145,14 @@ mod cold_tests {
                     .ok()
                     .unwrap()
                     .instance(),
-                Some(ids[0])
+                Some(ids[1])
             );
-            assert_eq!(owner.restoring, Some(tickets[0]));
-            assert_eq!(owner.restore_tokens, 32768);
-            assert_eq!(owner.restore_channel.as_ref().unwrap().id, 901);
+            assert_eq!(owner.restoring, Some(tickets[1]));
+            assert_eq!(owner.restore_tokens, 16384);
+            assert_eq!(owner.restore_channel.as_ref().unwrap().id, 902);
             assert_eq!(owner.retained_activations.as_ref().unwrap().slots.len(), 1);
             assert_eq!(
-                owner.wake(ids[1], tickets[1]),
+                owner.wake(ids[0], tickets[0]),
                 Err(crate::Error::State),
                 "an occupied pipeline refuses without taking the second cold owner"
             );
@@ -2176,9 +2175,8 @@ mod cold_tests {
                 owner.restore_channel.take(),
                 owner.restoring.take(),
             );
-            assert!(crate::engine::image_activation::service_creation(
-                &mut owner
-            ));
+            owner.retained_activations.as_mut().unwrap().slots[0].wake_ram = 0;
+            assert!(crate::engine::image_activation::service_creation(&mut owner));
             assert_eq!(
                 owner
                     .native_image
@@ -2188,16 +2186,16 @@ mod cold_tests {
                     .ok()
                     .unwrap()
                     .instance(),
-                Some(ids[1])
+                Some(ids[0])
             );
-            assert_eq!(owner.restoring, Some(tickets[1]));
-            assert_eq!(owner.restore_tokens, 16384);
-            assert_eq!(owner.restore_channel.as_ref().unwrap().id, 902);
+            assert_eq!(owner.restoring, Some(tickets[0]));
+            assert_eq!(owner.restore_tokens, 32768);
+            assert_eq!(owner.restore_channel.as_ref().unwrap().id, 901);
             assert!(owner.next_activation_step >= 2902);
             assert_eq!(owner.progress(), 0);
             assert_eq!(
                 held.0.as_ref().unwrap().as_ref().ok().unwrap().instance(),
-                Some(ids[0])
+                Some(ids[1])
             );
             // Image must report a stage failure even when its operation identifier
             // belongs to an external Engine queue. It must not consult that queue
@@ -2208,7 +2206,7 @@ mod cold_tests {
                 .creation_failure()
                 .expect("stage refusal is an Image result");
             assert_eq!(failure.operation, Some(u64::MAX));
-            assert_eq!(failure.instance, Some(ids[1]));
+            assert_eq!(failure.instance, Some(ids[0]));
             assert_eq!(failure.error, crate::Error::Capacity);
             assert!(
                 owner.creation_failure().is_none(),
@@ -2227,10 +2225,10 @@ mod cold_tests {
                     .ok()
                     .unwrap()
                     .instance(),
-                Some(ids[1])
+                Some(ids[0])
             );
-            assert_eq!(owner.restore_channel.as_ref().unwrap().id, 902);
-            assert_eq!(owner.restore_tokens, 16384);
+            assert_eq!(owner.restore_channel.as_ref().unwrap().id, 901);
+            assert_eq!(owner.restore_tokens, 32768);
             for id in ids {
                 assert_eq!(
                     crate::engine::owner::registry::get(id).unwrap().state(),

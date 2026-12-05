@@ -1,0 +1,913 @@
+{
+  "date_utc": "2026-12-05",
+  "execution_commit": "39fe3163f7523dca9b9dbadc769db4a446bf4b38",
+  "receipt": "results/bench/20261205T000010Z-39fe3163f-modelos-g485.json",
+  "job": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635",
+  "source_base_commit": "2d33e6fb7",
+  "original_summary": {
+    "requests": 31,
+    "complete": 31,
+    "ttft_p50_ms": 673.836745,
+    "ttft_p99_ms": 15327.229376,
+    "tpot_p50_ms": 15.875662424317618,
+    "tpot_p99_ms": 18.905823916666666,
+    "scaled_slo": {
+      "boundary": "each request against its own model's TTFT and time-a-token targets times the run's scale; a failed or short stream never meets them",
+      "requests": 31,
+      "met": 21,
+      "attainment": 0.6774193548387096,
+      "models": 8,
+      "models_at_90pct": 6,
+      "scale": 1.0
+    }
+  },
+  "affected_models": [
+    {
+      "model_id": "rq1-m01",
+      "requests": 12,
+      "complete": 12,
+      "fraction_complete": 1.0,
+      "due_to_first_p50_ms": 1758.999083,
+      "due_to_first_p99_ms": 10504.158491,
+      "due_to_end_p50_ms": 5299.750535,
+      "due_to_end_p99_ms": 22411.436024,
+      "slo_requests": 3,
+      "fraction_slo": 0.25,
+      "meets_interactive_slo": false,
+      "slo_requests_100ms": 3,
+      "fraction_slo_100ms": 0.25,
+      "meets_slo_100ms": false,
+      "slo_target_ttft_ms": 2000.0,
+      "slo_target_tpot_ms": 100.0,
+      "slo_target_requests": 6,
+      "fraction_slo_target": 0.5
+    },
+    {
+      "model_id": "rq1-m05",
+      "requests": 4,
+      "complete": 4,
+      "fraction_complete": 1.0,
+      "due_to_first_p50_ms": 11978.428922,
+      "due_to_first_p99_ms": 15327.229376,
+      "due_to_end_p50_ms": 15908.539559,
+      "due_to_end_p99_ms": 22588.394539,
+      "slo_requests": 0,
+      "fraction_slo": 0.0,
+      "meets_interactive_slo": false,
+      "slo_requests_100ms": 0,
+      "fraction_slo_100ms": 0.0,
+      "meets_slo_100ms": false,
+      "slo_target_ttft_ms": 2000.0,
+      "slo_target_tpot_ms": 100.0,
+      "slo_target_requests": 0,
+      "fraction_slo_target": 0.0
+    }
+  ],
+  "affected_request_phases": [
+    {
+      "case_id": "rq1-m01-00062",
+      "request_index": 5,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539251344526922,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 21173715,
+      "activation_ns": 2374178843,
+      "prefill_ns": 41976195,
+      "decode_ns": 2840110354
+    },
+    {
+      "case_id": "rq1-m05-00021",
+      "request_index": 6,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539251421559458,
+      "instance": 4,
+      "cached_input_tokens": 0,
+      "queue_ns": 9768373364,
+      "activation_ns": 2573461774,
+      "prefill_ns": 17896694,
+      "decode_ns": 5013237104
+    },
+    {
+      "case_id": "rq1-m01-00063",
+      "request_index": 7,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539252927784574,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 12976483,
+      "activation_ns": 789250845,
+      "prefill_ns": 41977229,
+      "decode_ns": 6408223311
+    },
+    {
+      "case_id": "rq1-m05-00022",
+      "request_index": 12,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539259235512756,
+      "instance": 4,
+      "cached_input_tokens": 0,
+      "queue_ns": 2153843304,
+      "activation_ns": 2573461774,
+      "prefill_ns": 17898373,
+      "decode_ns": 3931734701
+    },
+    {
+      "case_id": "rq1-m01-00064",
+      "request_index": 14,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539260243525746,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 4446777,
+      "activation_ns": 0,
+      "prefill_ns": 12678423,
+      "decode_ns": 647366424
+    },
+    {
+      "case_id": "rq1-m01-00065",
+      "request_index": 15,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539261499212734,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 7824011586,
+      "activation_ns": 2424824016,
+      "prefill_ns": 42034374,
+      "decode_ns": 11936858507
+    },
+    {
+      "case_id": "rq1-m01-00066",
+      "request_index": 16,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539261662998317,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 7788230168,
+      "activation_ns": 2424824016,
+      "prefill_ns": 42035178,
+      "decode_ns": 239210901
+    },
+    {
+      "case_id": "rq1-m01-00067",
+      "request_index": 17,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539263464635870,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 6038534099,
+      "activation_ns": 2424824016,
+      "prefill_ns": 42035495,
+      "decode_ns": 3893108410
+    },
+    {
+      "case_id": "rq1-m01-00068",
+      "request_index": 19,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539265266273769,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 4225506082,
+      "activation_ns": 2424824016,
+      "prefill_ns": 42035794,
+      "decode_ns": 2294040782
+    },
+    {
+      "case_id": "rq1-m01-00069",
+      "request_index": 23,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539269142524761,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 350565886,
+      "activation_ns": 2424824016,
+      "prefill_ns": 42036110,
+      "decode_ns": 545061987
+    },
+    {
+      "case_id": "rq1-m01-00070",
+      "request_index": 24,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539270234426786,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 15433659,
+      "activation_ns": 1679800314,
+      "prefill_ns": 42036706,
+      "decode_ns": 1712680208
+    },
+    {
+      "case_id": "rq1-m01-00071",
+      "request_index": 25,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539270234704092,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 15433659,
+      "activation_ns": 1679800314,
+      "prefill_ns": 42036408,
+      "decode_ns": 3173270140
+    },
+    {
+      "case_id": "rq1-m05-00023",
+      "request_index": 26,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539271514582512,
+      "instance": 4,
+      "cached_input_tokens": 0,
+      "queue_ns": 12733154504,
+      "activation_ns": 2478287082,
+      "prefill_ns": 83126919,
+      "decode_ns": 7260416669
+    },
+    {
+      "case_id": "rq1-m01-00072",
+      "request_index": 27,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539273073370987,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 19785287,
+      "activation_ns": 0,
+      "prefill_ns": 21497440,
+      "decode_ns": 1049273594
+    },
+    {
+      "case_id": "rq1-m01-00073",
+      "request_index": 28,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539273783107115,
+      "instance": 2,
+      "cached_input_tokens": 0,
+      "queue_ns": 32371962,
+      "activation_ns": 0,
+      "prefill_ns": 19265677,
+      "decode_ns": 7879391922
+    },
+    {
+      "case_id": "rq1-m05-00024",
+      "request_index": 30,
+      "source": "/workspaces/modelos/jobs/bench-rq1-rate-0_125-modelos-1796430005903591635/window-0-observed.jsonl",
+      "trace_id": 539274863419657,
+      "instance": 4,
+      "cached_input_tokens": 0,
+      "queue_ns": 9415004631,
+      "activation_ns": 2478287082,
+      "prefill_ns": 83127669,
+      "decode_ns": 3929762121
+    }
+  ],
+  "affected_wakes": [
+    {
+      "instance": 2,
+      "park": 0,
+      "initial": 0,
+      "start_ns": 17854377492,
+      "end_ns": 20228556335,
+      "submit_ns": 249071,
+      "copy_ns": 8499384510,
+      "map_ns": 148296894,
+      "fence_ns": 0,
+      "ready_ns": 1154141,
+      "wake_profile": {
+        "wake_submit_ns": 249071,
+        "wake_copy_ns": 8499384510,
+        "wake_map_ns": 148296894,
+        "wake_fence_ns": 0,
+        "wake_ready_ns": 1154141,
+        "wake_ns": 2374178843
+      }
+    },
+    {
+      "instance": 4,
+      "park": 0,
+      "initial": 0,
+      "start_ns": 27883875599,
+      "end_ns": 30457337373,
+      "submit_ns": 352934,
+      "copy_ns": 9601237732,
+      "map_ns": 128819960,
+      "fence_ns": 0,
+      "ready_ns": 1183592,
+      "wake_profile": {
+        "wake_submit_ns": 352934,
+        "wake_copy_ns": 9601237732,
+        "wake_map_ns": 128819960,
+        "wake_fence_ns": 0,
+        "wake_ready_ns": 1183592,
+        "wake_ns": 2573461774
+      }
+    },
+    {
+      "instance": 2,
+      "park": 0,
+      "initial": 0,
+      "start_ns": 35974450251,
+      "end_ns": 38399274267,
+      "submit_ns": 191400,
+      "copy_ns": 8697560577,
+      "map_ns": 126756071,
+      "fence_ns": 0,
+      "ready_ns": 1146051,
+      "wake_profile": {
+        "wake_submit_ns": 191400,
+        "wake_copy_ns": 8697560577,
+        "wake_map_ns": 126756071,
+        "wake_fence_ns": 0,
+        "wake_ready_ns": 1146051,
+        "wake_ns": 2424824016
+      }
+    },
+    {
+      "instance": 4,
+      "park": 0,
+      "initial": 0,
+      "start_ns": 50757408114,
+      "end_ns": 53235695196,
+      "submit_ns": 184629,
+      "copy_ns": 8790705025,
+      "map_ns": 127690816,
+      "fence_ns": 0,
+      "ready_ns": 1165599,
+      "wake_profile": {
+        "wake_submit_ns": 184629,
+        "wake_copy_ns": 8790705025,
+        "wake_map_ns": 127690816,
+        "wake_fence_ns": 0,
+        "wake_ready_ns": 1165599,
+        "wake_ns": 2478287082
+      }
+    }
+  ],
+  "park_sequence": [
+    {
+      "instance": 1,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 7615228678,
+      "end_ns": 7720660291,
+      "submit_ns": 310,
+      "copy_ns": 0,
+      "map_ns": 5704420,
+      "fence_ns": 0,
+      "ready_ns": 13,
+      "park_profile": {
+        "park_submit_ns": 310,
+        "park_copy_ns": 0,
+        "park_map_ns": 5704420,
+        "park_fence_ns": 0,
+        "park_ready_ns": 13,
+        "park_ns": 105431613
+      }
+    },
+    {
+      "instance": 2,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 7724873147,
+      "end_ns": 7872082649,
+      "submit_ns": 330,
+      "copy_ns": 0,
+      "map_ns": 18790983,
+      "fence_ns": 0,
+      "ready_ns": 35,
+      "park_profile": {
+        "park_submit_ns": 330,
+        "park_copy_ns": 0,
+        "park_map_ns": 18790983,
+        "park_fence_ns": 0,
+        "park_ready_ns": 35,
+        "park_ns": 147209502
+      }
+    },
+    {
+      "instance": 3,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 11666013259,
+      "end_ns": 11989147333,
+      "submit_ns": 311,
+      "copy_ns": 0,
+      "map_ns": 145481280,
+      "fence_ns": 0,
+      "ready_ns": 32,
+      "park_profile": {
+        "park_submit_ns": 311,
+        "park_copy_ns": 0,
+        "park_map_ns": 145481280,
+        "park_fence_ns": 0,
+        "park_ready_ns": 32,
+        "park_ns": 323134074
+      }
+    },
+    {
+      "instance": 4,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 17532238787,
+      "end_ns": 17734058903,
+      "submit_ns": 319,
+      "copy_ns": 0,
+      "map_ns": 81341017,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 319,
+        "park_copy_ns": 0,
+        "park_map_ns": 81341017,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 201820116
+      }
+    },
+    {
+      "instance": 6,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 20215866059,
+      "end_ns": 20339822683,
+      "submit_ns": 256,
+      "copy_ns": 0,
+      "map_ns": 10676818,
+      "fence_ns": 0,
+      "ready_ns": 10,
+      "park_profile": {
+        "park_submit_ns": 256,
+        "park_copy_ns": 0,
+        "park_map_ns": 10676818,
+        "park_fence_ns": 0,
+        "park_ready_ns": 10,
+        "park_ns": 123956624
+      }
+    },
+    {
+      "instance": 8,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 26692448662,
+      "end_ns": 26829190889,
+      "submit_ns": 548,
+      "copy_ns": 0,
+      "map_ns": 6355546,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 548,
+        "park_copy_ns": 0,
+        "park_map_ns": 6355546,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 136742227
+      }
+    },
+    {
+      "instance": 5,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 27404474444,
+      "end_ns": 27507553306,
+      "submit_ns": 707,
+      "copy_ns": 0,
+      "map_ns": 4416302,
+      "fence_ns": 0,
+      "ready_ns": 11,
+      "park_profile": {
+        "park_submit_ns": 707,
+        "park_copy_ns": 0,
+        "park_map_ns": 4416302,
+        "park_fence_ns": 0,
+        "park_ready_ns": 11,
+        "park_ns": 103078862
+      }
+    },
+    {
+      "instance": 7,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 27513215009,
+      "end_ns": 27614291261,
+      "submit_ns": 260,
+      "copy_ns": 0,
+      "map_ns": 4545785,
+      "fence_ns": 0,
+      "ready_ns": 13,
+      "park_profile": {
+        "park_submit_ns": 260,
+        "park_copy_ns": 0,
+        "park_map_ns": 4545785,
+        "park_fence_ns": 0,
+        "park_ready_ns": 13,
+        "park_ns": 101076252
+      }
+    },
+    {
+      "instance": 1,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 27618886906,
+      "end_ns": 27719737164,
+      "submit_ns": 277,
+      "copy_ns": 0,
+      "map_ns": 4878108,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 277,
+        "park_copy_ns": 0,
+        "park_map_ns": 4878108,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 100850258
+      }
+    },
+    {
+      "instance": 2,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 27724824557,
+      "end_ns": 27879785891,
+      "submit_ns": 278,
+      "copy_ns": 0,
+      "map_ns": 19355286,
+      "fence_ns": 0,
+      "ready_ns": 135,
+      "park_profile": {
+        "park_submit_ns": 278,
+        "park_copy_ns": 0,
+        "park_map_ns": 19355286,
+        "park_fence_ns": 0,
+        "park_ready_ns": 135,
+        "park_ns": 154961334
+      }
+    },
+    {
+      "instance": 6,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 35496726347,
+      "end_ns": 35604064099,
+      "submit_ns": 537,
+      "copy_ns": 0,
+      "map_ns": 7053662,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 537,
+        "park_copy_ns": 0,
+        "park_map_ns": 7053662,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 107337752
+      }
+    },
+    {
+      "instance": 1,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 35609141595,
+      "end_ns": 35712047150,
+      "submit_ns": 275,
+      "copy_ns": 0,
+      "map_ns": 6355049,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 275,
+        "park_copy_ns": 0,
+        "park_map_ns": 6355049,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 102905555
+      }
+    },
+    {
+      "instance": 8,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 35717698939,
+      "end_ns": 35820498611,
+      "submit_ns": 308,
+      "copy_ns": 0,
+      "map_ns": 4804477,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 308,
+        "park_copy_ns": 0,
+        "park_map_ns": 4804477,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 102799672
+      }
+    },
+    {
+      "instance": 4,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 35824433832,
+      "end_ns": 35968450335,
+      "submit_ns": 292,
+      "copy_ns": 0,
+      "map_ns": 20027836,
+      "fence_ns": 0,
+      "ready_ns": 11,
+      "park_profile": {
+        "park_submit_ns": 292,
+        "park_copy_ns": 0,
+        "park_map_ns": 20027836,
+        "park_fence_ns": 0,
+        "park_ready_ns": 11,
+        "park_ns": 144016503
+      }
+    },
+    {
+      "instance": 5,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 50394326381,
+      "end_ns": 50497817978,
+      "submit_ns": 629,
+      "copy_ns": 0,
+      "map_ns": 6547256,
+      "fence_ns": 0,
+      "ready_ns": 11,
+      "park_profile": {
+        "park_submit_ns": 629,
+        "park_copy_ns": 0,
+        "park_map_ns": 6547256,
+        "park_fence_ns": 0,
+        "park_ready_ns": 11,
+        "park_ns": 103491597
+      }
+    },
+    {
+      "instance": 3,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 50501694316,
+      "end_ns": 50603824123,
+      "submit_ns": 280,
+      "copy_ns": 0,
+      "map_ns": 5523724,
+      "fence_ns": 0,
+      "ready_ns": 11,
+      "park_profile": {
+        "park_submit_ns": 280,
+        "park_copy_ns": 0,
+        "park_map_ns": 5523724,
+        "park_fence_ns": 0,
+        "park_ready_ns": 11,
+        "park_ns": 102129807
+      }
+    },
+    {
+      "instance": 2,
+      "park": 1,
+      "initial": 0,
+      "start_ns": 50607702716,
+      "end_ns": 50751413588,
+      "submit_ns": 396,
+      "copy_ns": 0,
+      "map_ns": 19038280,
+      "fence_ns": 0,
+      "ready_ns": 12,
+      "park_profile": {
+        "park_submit_ns": 396,
+        "park_copy_ns": 0,
+        "park_map_ns": 19038280,
+        "park_fence_ns": 0,
+        "park_ready_ns": 12,
+        "park_ns": 143710872
+      }
+    }
+  ],
+  "named_cost": {
+    "name": "RAM admission clears and reposts the same wake on every refused owner pass",
+    "path": "service_creation -> Instance::refuse_wake; next server::stage admission -> Instance::activate -> loaded.route, next_id, placement order and waiting deadline reset",
+    "conditions": "Instances 2 and 4 each require about 16.4 GB RAM for cold native staging. The original RAM refusals precede their recorded waits. m01 has six target SLO misses and m05 has four; all 31 requests complete.",
+    "latency_boundary": "The m05 queue samples are 9.768, 2.154, 12.733 and 9.415 seconds; its two full wakes take 2.573 and 2.478 seconds. Native prefill is milliseconds. The original record does not separate all RAM contention, disk, host-owner or routing contributions.",
+    "serial_evidence": "The original park log records Instance 2 next_step=0x39e1b and later 0xc3ae4, alongside 12 completed m01 requests. Serial growth is an observation, not an exact count of failed RAM passes.",
+    "change": "Retain the original resident placement while reclaim runs or no donor can be selected. Keep the existing fitting-wake fallback and final disk/GPU/MMU binding fences. No policy, shape, memory share, model branch or extra state is added.",
+    "remaining": "Physical room waits and approximately 2.4-2.6-second cold wakes remain. No device speedup or 90-percent attainment is inferred from host tests."
+  },
+  "host_validation": {
+    "checks": [
+      {
+        "name": "baseline-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "--",
+          "engine::",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 46.383
+      },
+      {
+        "name": "ticket-regression",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--",
+          "a_delayed_cold_wake",
+          "native_cold_wakes_share",
+          "--test-threads=1"
+        ],
+        "exitcode": 101,
+        "seconds": 37.518
+      },
+      {
+        "name": "compile-os-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 142.154
+      },
+      {
+        "name": "compile-models-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": 0,
+        "seconds": 146.681
+      },
+      {
+        "name": "focused-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--",
+          "engine::",
+          "server::stage",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 160.263
+      },
+      {
+        "name": "compile-os-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 68.793
+      },
+      {
+        "name": "compile-models-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "models/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests",
+          "--features",
+          "kernel"
+        ],
+        "exitcode": 0,
+        "seconds": 63.324
+      },
+      {
+        "name": "focused-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "--",
+          "engine::",
+          "server::stage",
+          "--test-threads=1"
+        ],
+        "exitcode": 0,
+        "seconds": 48.861
+      },
+      {
+        "name": "arch",
+        "args": [
+          "build",
+          "--release",
+          "--manifest-path",
+          "tools/arch/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 38.93
+      },
+      {
+        "name": "role",
+        "args": [
+          "build",
+          "--release",
+          "--target=x86_64-unknown-none",
+          "-Zbuild-std=core,alloc,compiler_builtins",
+          "-Zbuild-std-features=compiler-builtins-mem",
+          "--manifest-path",
+          "kernel/role/Cargo.toml"
+        ],
+        "exitcode": 0,
+        "seconds": 51.161
+      }
+    ],
+    "plain_comparison": {
+      "baseline": 204,
+      "candidate": 206,
+      "shared": 204,
+      "new_failures": [],
+      "added_selected_cases": [
+        "server::stage::tests::image_capacity_growth_keeps_partial_inputs_sessions_and_pending_releases",
+        "server::stage::tests::pending_state_demand_counts_each_retained_wire_once_and_excludes_active_requests"
+      ],
+      "changed_results": {}
+    },
+    "kernel_comparison": {
+      "baseline": 204,
+      "candidate": 206,
+      "shared": 204,
+      "new_failures": [],
+      "changed_results": {}
+    },
+    "regression": "Both extended existing tests fail with the original service_creation: the first RAM retry replaces ticket 10001 with 10002, and the blocked head loses its Restoring state while the fitting peer uses the pipeline. Both pass with the fix; the first exercises 1024 consecutive RAM retries before the original channel/reader handoff.",
+    "production_delta": -5,
+    "test_delta": -2,
+    "build_jobs": 4,
+    "initial_interrupted_checks": [
+      {
+        "name": "baseline-kernel",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--features",
+          "kernel",
+          "--",
+          "engine::",
+          "--test-threads=1"
+        ],
+        "exitcode": -9,
+        "seconds": 40.174
+      },
+      {
+        "name": "ticket-regression",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--lib",
+          "--",
+          "a_delayed_cold_wake",
+          "native_cold_wakes_share",
+          "--test-threads=1"
+        ],
+        "exitcode": -9,
+        "seconds": 5.018
+      },
+      {
+        "name": "compile-os-plain",
+        "args": [
+          "test",
+          "--manifest-path",
+          "os/Cargo.toml",
+          "--no-run",
+          "--lib",
+          "--tests"
+        ],
+        "exitcode": -9,
+        "seconds": 5.018
+      }
+    ],
+    "interruption_cause": "The existing node memguard kills cargo/rustc below 120 GB free; it recorded disk-under-120 kills during the initial three attempts. No guard or threshold was changed. After removing the superseded, unopened 8B runtime-v3 Image whose current scene and CI use recipe-r3, 16,570,793,984 build bytes were reclaimed and every check passed. Original model files, both metadata records and all jobs/logs remain.",
+    "evidence": "/workspaces/.agent-state/coordinator/pod-agents/t-0520-vfio-perf-rq1-8model-slo-above-90/evidence",
+    "device": "Only the next already scheduled frozen RQ1 rotation; no new GPU time or guest requested."
+  },
+  "preserved": "Frozen benchmark settings, request corpus, original numbers/logs, design, paper and hardware mechanisms. No GPU, guest or new device window started."
+}

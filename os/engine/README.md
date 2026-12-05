@@ -25,6 +25,9 @@ Native weight floors use the uploader's 2 MiB extent rounding, so a floor-sized
 share can place its weights in VRAM even when no divisible room remains.
 Reclaim and wake read those published Instance shares; waiting for a device
 leaves both share tables and wake holds in place.
+RAM pressure also leaves the original wake placement pending: retrying admission
+reclaims room without repeating routing or advancing its ticket. A fitting
+waiting Image can still use the vacant pipeline ahead of that blocked wake.
 Request lifecycle eligibility and circular slot traversal share the same helpers
 across admission, scheduling, deadlines and completion polling.
 Prompt and decode work share `Runnable`; position determines the phase.
