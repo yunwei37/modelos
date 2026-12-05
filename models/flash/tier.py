@@ -5,12 +5,11 @@ import argparse
 import importlib.util
 from pathlib import Path
 from kernels.capture.image.catalog import key
-from kernels.capture.offload.initial_sources import Initial
 from tools.paths import paths
 
-HEADER=struct.Struct('<8sIIQ6I16s')
+HEADER=struct.Struct('<8sIIQ5I16s4x')
 FORMAT=struct.Struct('<4I8Q2I')
-INITIAL=struct.Struct('<IIIi8Q4I')
+INITIAL=struct.Struct('<IiI')
 
 
 def profile_ranks(arguments, experts):
@@ -33,8 +32,12 @@ def encode(manifest,geometry,objects, *, arguments=(), native=False):
     if native:
         return native_catalogue(geometry,objects,arguments=arguments)
     state=json.loads(Path(manifest['source_state']).read_text())
-    initial=Initial(state)
-    if (initial.cp['label'],initial.cp['seq'])!=(manifest['initial'],manifest['initial_seq']):
+    if state.get('format')!='modelos-strata-state-v1' or state.get('gaps'):
+        raise ValueError('Unsupported or incomplete source checkpoint')
+    checkpoints=[c for c in state['checkpoints'] if c['label'].startswith('strata-model-initial')]
+    if not checkpoints:
+        checkpoints=[c for c in state['checkpoints'] if c['label'].startswith('strata-ready')]
+    if len(checkpoints)!=1 or (checkpoints[0]['label'],checkpoints[0]['seq'])!=(manifest['initial'],manifest['initial_seq']):
         raise ValueError('Expert profile differs from the selected initialization')
     layers,experts=geometry['layers'],geometry['experts']
     ranks=profile_ranks(arguments,experts)
@@ -44,10 +47,10 @@ def encode(manifest,geometry,objects, *, arguments=(), native=False):
     latest={}
     for row in state['tier_maps']:
         latest.setdefault(row['layer'],row)
-        if row['seq']<=initial.cp['seq']:latest[row['layer']]=row
+        if row['seq']<=manifest['initial_seq']:latest[row['layer']]=row
     if set(latest)!=set(range(layers)):
         raise ValueError('Expert profile does not cover the selected model layers')
-    formats=bytearray();pcie=bytearray();entries=bytearray();keys=bytearray()
+    formats=bytearray();entries=bytearray();keys=bytearray()
     for layer in range(layers):
         row=latest[layer];s=row['shape']
         if len(s)!=20 or len(row['experts'])!=experts or (s[0],s[1])!=(geometry['n'],geometry['ff']):
@@ -61,33 +64,17 @@ def encode(manifest,geometry,objects, *, arguments=(), native=False):
                 raise ValueError('Expert catalogue shape differs from the captured CPU format')
             keys+=key(name,objects)
         formats+=FORMAT.pack(*s[:4],*s[6:16])
-        pcie+=struct.pack('<I',s[19])
         for number,expert in enumerate(row['experts']):
-            ram,gpu=expert['ram'],expert['gpu'];blob=s[11]
+            ram,gpu=expert['ram'],expert['gpu']
             flags=int(bool(ram))|int(bool(gpu))*2
-            ra=ga=ro=go=ram_va=0
-            if ram:
-                binding=initial.binding(ram,blob,True)
-                if binding is None:raise ValueError('Expert RAM source is outside the captured mapping')
-                ra,ro=binding
-                views={a['va']+ro-a['offset'] for a in initial.aliases.get(ra,[])
-                       if a['offset']<=ro and ro+blob<=a['offset']+a['bytes']}
-                if len(views)!=1:raise ValueError('Expert RAM source lacks one captured GPU view')
-                ram_va=views.pop()
-            if gpu:
-                binding=initial.binding(gpu,blob,False)
-                if binding is None:raise ValueError('Expert GPU source is outside the captured mapping')
-                ga,go=binding
             if not flags or bool(gpu)!=(expert['slot']>=0):
                 raise ValueError('Expert profile lacks a typed initial backing')
-            entries+=INITIAL.pack(flags,ra,ga,expert['slot'],ro,go,gpu,ram_va,0,blob,0,0,0,0,
-                                  ranks.get((layer,number),0),0)
-    formats_at=HEADER.size;pcie_at=formats_at+len(formats)
-    initial_at=(pcie_at+len(pcie)+7)&~7;keys_at=initial_at+len(entries)
+            entries+=INITIAL.pack(flags,expert['slot'],ranks.get((layer,number),0))
+    formats_at=HEADER.size;initial_at=formats_at+len(formats);keys_at=initial_at+len(entries)
     total=keys_at+len(keys)
-    result=HEADER.pack(b'MOSEXPR1',2,HEADER.size,total,layers,experts,formats_at,pcie_at,initial_at,keys_at,
+    result=HEADER.pack(b'MOSEXPR1',3,HEADER.size,total,layers,experts,formats_at,initial_at,keys_at,
                        key('tensor/per_layer_token_embd.weight',objects))
-    result+=formats+pcie+bytes(initial_at-pcie_at-len(pcie))+entries+keys
+    result+=formats+entries+keys
     return result
 
 
@@ -121,12 +108,9 @@ def native_catalogue(geometry,objects, *, arguments=()):
         layout=layouts[shape]
         formats+=FORMAT.pack(*layout)
         for expert in range(experts):
-            entries+=INITIAL.pack(0,0,0,-1,0,0,0,0,0,layout[9],0,0,0,0,
-                                  ranks.get((layer,expert),0),0)
-    pcie=bytes(layers*4) # Policy supplies the split; no captured calibration.
-    formats_at=HEADER.size;pcie_at=formats_at+len(formats)
-    initial_at=(pcie_at+len(pcie)+7)&~7;keys_at=initial_at+len(entries)
+            entries+=INITIAL.pack(0,-1,ranks.get((layer,expert),0))
+    formats_at=HEADER.size;initial_at=formats_at+len(formats);keys_at=initial_at+len(entries)
     total=keys_at+len(keys)
-    return (HEADER.pack(b'MOSEXPR1',2,HEADER.size,total,layers,experts,formats_at,pcie_at,initial_at,keys_at,
+    return (HEADER.pack(b'MOSEXPR1',3,HEADER.size,total,layers,experts,formats_at,initial_at,keys_at,
                         key('tensor/per_layer_token_embd.weight',objects))+
-            formats+pcie+bytes(initial_at-pcie_at-len(pcie))+entries+keys)
+            formats+entries+keys)

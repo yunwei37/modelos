@@ -2,10 +2,7 @@
 //! Owner-held Flash checkpoint geometry. No allocation, transport or device code.
 //! Descriptors and page maps remain immutable through planning; output is
 //! published only after whole validation. A plan is not a Commit/cache receipt.
-use core::{
-    mem::{align_of, size_of},
-    ptr,
-};
+use core::{mem::size_of, ptr};
 pub use modelos_core::memory::{Region, SchemaWorkspace};
 /// Configured state views in the common activation's existing Objects.
 pub mod allocation;
@@ -63,19 +60,6 @@ pub(crate) fn add(a: u64, b: u64) -> Result<u64> {
 }
 pub(crate) fn mul(a: u64, b: u64) -> Result<u64> {
     a.checked_mul(b).ok_or(Error::Invalid)
-}
-pub(crate) fn storage<T>(p: *const T, n: u64) -> Result<()> {
-    let address = p as usize as u64;
-    let bytes = mul(n, size_of::<T>() as u64)?;
-    if n != 0
-        && (address == 0
-            || address % align_of::<T>() as u64 != 0
-            || address.checked_add(bytes).is_none()
-            || bytes > isize::MAX as u64)
-    {
-        return Err(Error::Invalid);
-    }
-    Ok(())
 }
 fn running_region(s: &Shape, tokens: u64, n: u32) -> Region {
     if n == 0 {
@@ -191,8 +175,7 @@ impl<'a> Shape<'a> {
         let raw = bytes.as_ptr();
         let bytes = bytes.len() as u64;
         unsafe {
-            storage(raw, bytes)?;
-            if raw.is_null() || raw as usize % 8 != 0 || bytes < size_of::<Schema>() as u64 {
+            if raw as usize % 8 != 0 || bytes < size_of::<Schema>() as u64 {
                 return Err(Error::Invalid);
             }
             let h = ptr::read(raw.cast::<Schema>());

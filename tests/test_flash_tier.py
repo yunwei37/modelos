@@ -5,9 +5,7 @@ import subprocess
 import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
 
 from models.flash import tier
 from tools.paths import paths
@@ -45,12 +43,11 @@ class TierProfile(unittest.TestCase):
             self.assertEqual(out['formats'],[list(row) for row in expected])
             self.assertEqual(out['preferred'],[0,2,0,3,0,1])
             h=tier.HEADER.unpack_from(payload)
-            self.assertEqual(h[1],2)
+            self.assertEqual(h[1],3)
             for layer in range(2):
                 for expert in range(3):
-                    row=tier.INITIAL.unpack_from(payload,h[8]+(layer*3+expert)*tier.INITIAL.size)
-                    self.assertEqual(row[:9],(0,0,0,-1,0,0,0,0,0))
-                    self.assertEqual(row[9],expected[layer][9])
+                    row=tier.INITIAL.unpack_from(payload,h[7]+(layer*3+expert)*tier.INITIAL.size)
+                    self.assertEqual(row[:2],(0,-1))
 
     def test_original_profile_order_reaches_preferred_without_changing_backing(self):
         spec = importlib.util.spec_from_file_location(
@@ -67,33 +64,31 @@ class TierProfile(unittest.TestCase):
                 dict(ram=0, gpu=0x10000+(layer*3+e)*4096, slot=e)
                 for e in range(3)]) for layer in range(2)]
             state = directory/'state.json'
-            state.write_text(json.dumps(dict(tier_maps=rows)))
-            manifest = dict(source_state=str(state), initial='load', initial_seq=9)
+            state.write_text(json.dumps(dict(format='modelos-strata-state-v1',tier_maps=rows,
+                checkpoints=[dict(label='strata-ready',seq=9)])))
+            manifest = dict(source_state=str(state), initial='strata-ready', initial_seq=9)
             objects = {'tensor/per_layer_token_embd.weight': dict(key=1)}
             for layer in range(2):
                 for name, dims in [('gate', [8, 4, 3]), ('up', [8, 4, 3]),
                                    ('down', [4, 8, 3])]:
                     objects[f'tensor/blk.{layer}.ffn_{name}_exps.weight'] = dict(
                         key=len(objects)+1, dtype=0, shape=dims)
-            initial = SimpleNamespace(cp=dict(label='load', seq=9),
-                                      binding=lambda address, size, ram: (42, address))
             geometry = dict(layers=2, experts=3, n=8, ff=4)
-            with patch.object(tier, 'Initial', return_value=initial):
-                legacy = tier.encode(manifest, geometry, objects)
-                ranked = tier.encode(manifest, geometry, objects, arguments=[
-                    '--irrelevant', 'unchanged', '--expert-profile', str(profile)])
+            legacy = tier.encode(manifest, geometry, objects)
+            ranked = tier.encode(manifest, geometry, objects, arguments=[
+                '--irrelevant', 'unchanged', '--expert-profile', str(profile)])
             header = tier.HEADER.unpack_from(ranked)
-            self.assertEqual(header[1],2)
+            self.assertEqual(header[1],3)
             self.assertEqual(header, tier.HEADER.unpack_from(legacy))
-            start = header[8]
+            start = header[7]
             preferred = []
             for number in range(6):
                 at = start+number*tier.INITIAL.size
                 before = tier.INITIAL.unpack_from(legacy, at)
                 after = tier.INITIAL.unpack_from(ranked, at)
-                self.assertEqual(after[:-2], before[:-2])
-                self.assertEqual((before[-2], after[-1]), (0, before[-1]))
-                preferred.append(after[-2])
+                self.assertEqual(after[:-1], before[:-1])
+                self.assertEqual(before[-1],0)
+                preferred.append(after[-1])
             self.assertEqual(preferred, [0, 2, 0, 3, 0, 1])
 
     def test_unprofiled_source_keeps_legacy_zero_preference(self):

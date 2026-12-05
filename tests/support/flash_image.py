@@ -10,6 +10,17 @@ def captured_build():
     return json.loads((paths['cache']/'flash-live8-captured/rebuild.json').read_text())
 
 
+def captured_experts():
+    """Current Expert declarations from the original capture, without a disk write."""
+    import json
+    from models.flash.tier import encode
+    from kernels.capture.image.metadata import source_arguments
+    data=captured_build()['data'];manifest=json.loads(Path(data['manifest']).read_text())
+    objects=json.loads(Path(data['source_catalog']).with_name('catalog.json').read_text())['objects']
+    return encode(manifest,data['prefill']['weights']['geometry'],objects,
+                  arguments=source_arguments(manifest['source_run']))
+
+
 def captured_initializer():
     """The rebuilt capture's kind8 subrange, independent of the native initializer."""
     import os

@@ -68,9 +68,10 @@ PLE row preparation borrows the charged destination slice and rejects excess row
 Expert catalogue parsing bounds each Image record array. Model binding resolves
 source keys once into each layer's Format and three CachePart declarations;
 activation fills, RAM seeds and serving reads only add the Expert offset.
-Both producers write Expert v2 Initial records: captured backing flags and slots
-name actual placement; disk-only records keep slot -1 and preferred candidate
-ranks. Cache placement reads these records directly. Candidates remain unfilled
+Both producers write Expert v3 Initial records: 12-byte flags, slot and preferred
+rank declarations, without allocation addresses or per-layer PCIe tables.
+Captured flags and slots name placement; disk-only records keep slot -1.
+Cache placement reads these records directly. Candidates remain unfilled
 until the activation owner completes their transfers. Captured backing still
 requires packed cache chunks to avoid the Image's original aliases and windows.
 The catalogue supplies the activation's packed chunks and slot offsets directly;

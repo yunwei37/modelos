@@ -15,7 +15,7 @@ fn native_cache_factory_binds_profile_sources_and_actual_chunk_addresses() {
             let source = super::super::Model::parse(&input).unwrap();
             let data = source.image().part(image::Part::Experts).unwrap().unwrap();
             let at = data.as_ptr() as usize - input.as_ptr() as usize;
-            let mut header: Header = unsafe { record(data, 0) }.unwrap();
+            let header: Header = unsafe { record(data, 0) }.unwrap();
             let ranked = std::vec![header.layers * header.experts - 1, 1, header.experts];
             let mut ranks = std::vec![0; (header.layers * header.experts) as usize];
             for (rank, &entry) in ranked.iter().enumerate() {
@@ -24,21 +24,9 @@ fn native_cache_factory_binds_profile_sources_and_actual_chunk_addresses() {
             drop(source);
             // Only the in-memory host fixture changes. Preserve every actual
             // format/source key; remove captured backing and supply three ranks.
-            header.version = 2;
-            unsafe {
-                input
-                    .as_mut_ptr()
-                    .add(at)
-                    .cast::<Header>()
-                    .write_unaligned(header);
-            }
             for entry in 0..header.layers * header.experts {
                 let offset = at + header.initial as usize + entry as usize * size_of::<Initial>();
-                let original: Initial = unsafe { record(&input, offset as u64) }.unwrap();
-                let mut initial: Initial = unsafe { core::mem::zeroed() };
-                initial.bytes = original.bytes;
-                initial.slot = -1;
-                initial.preferred = ranks[entry as usize];
+                let initial = Initial { flags: 0, slot: -1, preferred: ranks[entry as usize] };
                 unsafe {
                     input
                         .as_mut_ptr()
@@ -134,7 +122,7 @@ fn native_cache_candidates_follow_original_ranks_without_claiming_residency() {
     for layer in 0..2 {
         for expert in 0..3 {
             let initial = experts.initial(layer, expert).unwrap();
-            assert_eq!((initial.slot, initial.flags, initial.gpu_va), (-1, 0, 0));
+            assert_eq!((initial.slot, initial.flags), (-1, 0));
         }
     }
     let empty = std::vec![0u8; data.len()];
@@ -149,7 +137,7 @@ fn native_cache_candidates_follow_original_ranks_without_claiming_residency() {
     for (index, slot) in [-1, 0, -1, 2, -1, 1].into_iter().enumerate() {
         let at = index * size_of::<Initial>();
         captured[at..at + 4].copy_from_slice(&(if slot < 0 { 1u32 } else { 2u32 }).to_le_bytes());
-        captured[at + 12..at + 16].copy_from_slice(&i32::to_le_bytes(slot));
+        captured[at + 4..at + 8].copy_from_slice(&i32::to_le_bytes(slot));
     }
     let captured = ranked_catalogue(&captured, 2, 3);
     assert!(!captured.disk_initialization());
@@ -160,9 +148,7 @@ fn native_cache_candidates_follow_original_ranks_without_claiming_residency() {
 fn ranked_bytes(ranks: &[u32]) -> std::vec::Vec<u8> {
     let mut data = std::vec![0u8; ranks.len() * size_of::<Initial>()];
     for (index, &rank) in ranks.iter().enumerate() {
-        let mut initial: Initial = unsafe { core::mem::zeroed() };
-        initial.slot = -1;
-        initial.preferred = rank;
+        let initial = Initial { flags: 0, slot: -1, preferred: rank };
         unsafe {
             data.as_mut_ptr()
                 .add(index * size_of::<Initial>())
@@ -179,13 +165,12 @@ fn ranked_catalogue(data: &[u8], layers: u32, experts: u32) -> Experts<'_> {
         layers: Vec::new(),
         header: Header {
             magic: *b"MOSEXPR1",
-            version: 2,
+            version: 3,
             header: 0,
             bytes: data.len() as u64,
             layers,
             experts,
             formats: 0,
-            pcie: 0,
             initial: 0,
             keys: 0,
             ple: [0; 16],
@@ -238,19 +223,17 @@ fn ram_complement_preserves_rank_and_excludes_only_filled_keys() {
 
 fn catalogue(bytes: u64) -> std::vec::Vec<u8> {
     let head = size_of::<Header>();
-    let pcie = head + size_of::<Format>();
-    let initial = (pcie + 4 + 7) & !7;
+    let initial = head + size_of::<Format>();
     let keys = initial + size_of::<Initial>();
     let mut data = std::vec![0u8; keys + 48];
     let header = Header {
         magic: *b"MOSEXPR1",
-        version: 2,
+        version: 3,
         header: head as u32,
         bytes: data.len() as u64,
         layers: 1,
         experts: 1,
         formats: head as u32,
-        pcie: pcie as u32,
         initial: initial as u32,
         keys: keys as u32,
         ple: [0; 16],
@@ -270,7 +253,6 @@ fn format_fields_do_not_restrict_catalogue_record_parsing() {
     assert!(Experts::parse(&catalogue(8)).is_ok());
     let mut data = catalogue(12);
     let mut h: Header = unsafe { record(&data, 0) }.unwrap();
-    h.pcie = 0;
     h.keys = 0;
     unsafe { data.as_mut_ptr().cast::<Header>().write_unaligned(h); }
     assert!(Experts::parse(&data).is_ok());
@@ -295,14 +277,13 @@ fn ram_complement_includes_ranks_past_the_gpu_candidate_table() {
 
 #[test]
 fn every_catalogue_record_array_stays_within_the_input() {
-    for section in 0..4 {
+    for section in 0..3 {
         let mut data = catalogue(12);
         let mut h: Header = unsafe { record(&data, 0) }.unwrap();
         let offset = data.len() as u32 - 1;
         match section {
             0 => h.formats = offset,
-            1 => h.pcie = offset,
-            2 => h.initial = offset,
+            1 => h.initial = offset,
             _ => h.keys = offset,
         }
         unsafe { data.as_mut_ptr().cast::<Header>().write_unaligned(h); }

@@ -77,7 +77,7 @@ class FlashParts(unittest.TestCase):
         from kernels.capture.image.flash_descriptor import ROOT,LOCATOR,encode as directory
         from kernels.capture.image.initializers import prompt_chunk
         from models.flash.live import encode as live
-        from tests.support.flash_image import captured_build,captured_initializer
+        from tests.support.flash_image import captured_build,captured_initializer,captured_experts
         build=captured_build();data=build['data'];roles=data['live_roles']
         source_graph=build['graph']['source']
         source=json.loads(Path(data['manifest']).read_text())
@@ -100,7 +100,7 @@ class FlashParts(unittest.TestCase):
             original.seek(base+locator[1]);root=ROOT.unpack(original.read(ROOT.size))
             payload_bytes=root[3]
             original.seek(base+locator[1]+root[20]);self.assertEqual(original.read(root[21]-root[20]),captured)
-            original.seek(base+locator[1]+root[21]);experts=original.read(root[7]-root[21])
+            experts=captured_experts()
             prompt_at=(data['tokenizer']['offset']+data['tokenizer']['bytes']+7)&~7
             prompt=dict(offset=prompt_at,bytes=data['prefill']['bytes'])
             original.seek(base+prompt_at);prompt_header=original.read(96)

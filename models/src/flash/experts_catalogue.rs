@@ -14,7 +14,6 @@ struct Header {
     layers: u32,
     experts: u32,
     formats: u32,
-    pcie: u32,
     initial: u32,
     keys: u32,
     ple: [u8; 16],
@@ -41,21 +40,8 @@ pub struct Format {
 #[derive(Clone, Copy)]
 pub struct Initial {
     pub flags: u32,
-    pub ram_allocation: u32,
-    pub gpu_allocation: u32,
     pub slot: i32,
-    pub ram_offset: u64,
-    pub gpu_offset: u64,
-    pub gpu_va: u64,
-    pub ram_gpu_va: u64,
-    pub last_used: u64,
-    pub bytes: u64,
-    pub cpu: u64,
-    _reserved: u64,
-    pub readers: u32,
-    pub moving: u32,
     pub preferred: u32,
-    pub observed: u32,
 }
 pub struct Experts<'a> {
     data: &'a [u8],
@@ -66,7 +52,7 @@ impl<'a> Experts<'a> {
     pub fn parse(data: &'a [u8]) -> Result<Self> {
         let h: Header = unsafe { record(data, 0) }?;
         if h.magic != *b"MOSEXPR1"
-            || h.version != 2
+            || h.version != 3
             || h.header as usize != size_of::<Header>()
             || h.bytes != data.len() as u64
         {
@@ -75,7 +61,6 @@ impl<'a> Experts<'a> {
         let layers = u64::from(h.layers);
         for (offset, count, width) in [
             (h.formats, layers, size_of::<Format>() as u64),
-            (h.pcie, layers, 4),
             (h.initial, layers * u64::from(h.experts), size_of::<Initial>() as u64),
             (h.keys, layers, 48),
         ] {
