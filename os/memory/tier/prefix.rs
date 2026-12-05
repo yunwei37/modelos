@@ -377,22 +377,24 @@ impl Store {
         };
         let mut consumed = false;
         while n != 0 {
-            let layout = if dense.is_some() || n == position {
-                Some(full)
+            let mut layout = if dense.is_some() || n == position {
+                full
             } else {
-                native.checkpoint_layout(work, StateCopy::SavePrefix(n))?
-            };
-            let mut layout = match layout {
-                Some(layout) => layout,
-                None if !consumed && n < position && position as usize <= sequence.len() => {
-                    consumed = true;
-                    n = position;
-                    full
+                match native.checkpoint_layout(work, StateCopy::SavePrefix(n))? {
+                    Some(layout) => layout,
+                    None if !consumed && n < position && position as usize <= sequence.len() => {
+                        consumed = true;
+                        n = position;
+                        full
+                    }
+                    None => return Ok(PrefixPublish::Skipped),
                 }
-                None => return Ok(PrefixPublish::Skipped),
             };
-            let borrowed = dense.map(|kv| kv.prefix(n, sequence));
-            if let Some(prefix) = &borrowed { layout.version = prefix.version; }
+            let prefix = sequence.get(..n as usize).ok_or(Error::State)?;
+            if self.scopes.iter().any(|cache| cache.scope == scope && unsafe { index::contains(cache, prefix) })
+                || self.pending.iter().any(|p| self.scopes[self.frames[p.slot].scope].scope == scope && self.frames[p.slot].key == prefix) {
+                return Ok(PrefixPublish::Skipped);
+            }
             let frame = if dense.is_some() {
                 crate::memory::state::abi::FrameLayout {
                     maps: 0, copies: 0, commands: 0, release: 0, payload: 0, bytes: 0,
@@ -416,7 +418,7 @@ impl Store {
                     first.bytes - self.frames[self.pending[0].slot].frame.bytes
                 } else { 0 }
             } else { 0 };
-            let estimate = extra + frame.bytes + borrowed.as_ref().map_or(0, |p| p.bytes()) + if let Some(slot) = reuse {
+            let estimate = extra + frame.bytes + dense.map_or(0, |kv| kv.prefix_bytes(n)) + if let Some(slot) = reuse {
                 let f = &self.frames[slot];
                 metadata(
                     (n as usize).saturating_sub(f.key.capacity()),
@@ -428,12 +430,9 @@ impl Store {
                     + metadata(n as usize, layout.space.region_capacity as usize, layout.schema_bytes)
             };
             if room.is_some_and(|room| estimate <= room) {
-                let prefix = sequence.get(..n as usize).ok_or(Error::State)?;
                 let scope = self.scope(scope)?;
-                if unsafe { index::contains(&self.scopes[scope], prefix) }
-                    || self.pending.iter().any(|p| self.frames[p.slot].scope == scope && self.frames[p.slot].key == prefix) {
-                    return Ok(PrefixPublish::Skipped);
-                }
+                let borrowed = dense.map(|kv| kv.prefix(n, sequence));
+                if let Some(prefix) = &borrowed { layout.version = prefix.version; }
                 // Retired or unposted frames have empty keys. Keep the Box
                 // and its registered nodes in their original scope.
                 let slot = match reuse {

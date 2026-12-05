@@ -533,19 +533,19 @@ impl KvReservation {
             _ => self.span.range.range.address as u32 + 1 + position,
         }
     }
+    pub(crate) fn prefix_bytes(&self, tokens: u32) -> u64 {
+        let ranges = unsafe { &*self.prefix.get() }.as_ref()
+            .map_or(0, |p| p.ranges.partition_point(|(end, _)| *end < tokens)) + 1;
+        (core::mem::size_of::<KvPrefix>() + ranges * core::mem::size_of::<(u32, Rc<Span>)>()) as u64
+    }
     /// Retain only committed slots; the producing Step has already published
     /// its Version. Appends keep using this Request's private tail.
     pub fn prefix(&self, tokens: u32, consumed: &[u32]) -> Rc<KvPrefix> {
-        let mut ranges = Vec::new();
-        if let Some(prefix) = unsafe { &*self.prefix.get() } {
-            for (end, span) in &prefix.ranges {
-                ranges.push((tokens.min(*end), span.clone()));
-                if *end >= tokens { break; }
-            }
-        }
-        if ranges.last().is_none_or(|(end, _)| *end < tokens) {
-            ranges.push((tokens, self.span.clone()));
-        }
+        let held = unsafe { &*self.prefix.get() }.as_ref().map_or(&[][..], |p| p.ranges.as_slice());
+        let count = held.partition_point(|(end, _)| *end < tokens);
+        let mut ranges = Vec::with_capacity(count + 1);
+        ranges.extend_from_slice(&held[..count]);
+        ranges.push((tokens, held.get(count).map_or(&self.span, |(_, span)| span).clone()));
         let n = tokens as usize;
         Rc::new(KvPrefix { ranges, version: Version {
             position: u64::from(tokens),
