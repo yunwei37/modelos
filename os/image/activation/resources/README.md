@@ -92,7 +92,9 @@ detach hides borrowed prefixes, both park and final retirement reclaim the
 original pool spans before unmapping KV. A cached prefix may have been the last
 reader after Request release; dropping that reader alone does not return its
 extent pins. Copied prefix Snapshots retain their own Versions independently.
-Capacity growth keeps the original reserved-new-state path.
+Capacity growth keeps the original reserved-new-state path. The VRAM budget
+uses the full KV layout for one Request's floor, including unbacked demand
+tails; currently placed bytes only contribute to measured holdings.
 
 The RAM state Object and its mapping stay owned by the same Resources across
 repeated parks/wakes (also while Ready), and are overwritten only after the

@@ -89,14 +89,21 @@ mod vram_footprint_tests {
             wake_ns: 10_000,
             vram_bytes: 16 * MIB,
         };
-        let claim = native_vram_claim(16 * MIB, resident, 8 * MIB, 8 * MIB, measured, None);
+        let layout = crate::model::StateLayout {
+            kv_tokens: 8191, kv_bytes: 8 * MIB, kv_stride: 4 * MIB, kv_prefix: 0,
+            input_bytes: 0, metadata_bytes: 0, metadata_source_bytes: 0, page_tokens: 1,
+        };
+        let state = Some((&layout, 8192));
+        let claim = native_vram_claim(16 * MIB, resident, 2 * MIB, state, measured, None);
         assert_eq!(
             claim.floor,
             32 * MIB,
-            "weights-only floor leaves mandatory Program objects outside the share"
+            "sparse startup heads must not replace the full Request KV floor"
         );
-        assert_eq!(claim.value, budget::value(measured.holding(16 * MIB)));
-        assert_eq!(native_vram_claim(0x3d06da000, 0, 0, 0, measured, None).floor, 0x3d0800000);
+        assert_eq!(claim.value, budget::value(measured.holding(10 * MIB)));
+        assert_eq!(native_vram_claim(16 * MIB, resident, 8 * MIB, state, measured, None).floor, claim.floor);
+        assert_eq!(native_vram_claim(16 * MIB, resident, 0, Some((&layout, 4096)), measured, None).floor, 28 * MIB);
+        assert_eq!(native_vram_claim(0x3d06da000, 0, 0, None, measured, None).floor, 0x3d0800000);
         // Existing divide formula: busy smaller peers compete for the rest,
         // but the large Instance keeps all mandatory objects plus one KV.
         let claims = [
@@ -116,14 +123,7 @@ mod vram_footprint_tests {
         budget::divide(64 * MIB, &claims, &mut shares);
         assert!(memory::tier::share_room(shares[0], resident) >= 8 * MIB);
         assert_eq!(shares.iter().sum::<u64>(), 64 * MIB);
-        let explicit = native_vram_claim(
-            16 * MIB,
-            resident,
-            8 * MIB,
-            8 * MIB,
-            measured,
-            Some(5 * MIB),
-        );
+        let explicit = native_vram_claim(16 * MIB, resident, 2 * MIB, state, measured, Some(5 * MIB));
         budget::divide(64 * MIB, &[explicit, claims[1]], &mut shares[..2]);
         assert_eq!(
             shares[0],

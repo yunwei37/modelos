@@ -30,11 +30,14 @@ fn native_vram_claim(
     weights: u64,
     resident: u64,
     kv_vram: u64,
-    one_request: u64,
+    state: Option<(&crate::model::StateLayout, u32)>,
     measured: crate::engine::policy::budget::Measured,
     fixed: Option<u64>,
 ) -> crate::engine::policy::budget::Claim {
     use crate::engine::policy::budget;
+    let one_request = state.map_or(0, |(layout, tokens)|
+        (layout.kv_bytes / u64::from((layout.kv_tokens + 1).max(1)))
+            .saturating_mul(u64::from(tokens)).min(layout.kv_bytes));
     budget::Claim {
         floor: weights.next_multiple_of(2 << 20).max(resident).saturating_add(one_request),
         value: budget::value(
@@ -805,13 +808,9 @@ impl Retained {
             let held = objects::with_memory(|m| m.owned(info.id, crate::memory::Tier::Ram).1);
             self.ram_shares.push((info.id, 0));
             let bounds = instance.image().bounds();
-            let (resident, kv_vram, one_request) = self.slots.iter().find(|o| o.instance == info.id)
-                .and_then(|o| o.resources.as_ref()).map_or((0, 0, 0), |r| {
-                    let kv = r.kv_bytes;
-                    let one = (kv / u64::from((r.kv_layout.state.kv_tokens + 1).max(1)))
-                        .saturating_mul(u64::from(bounds.max_sequence)).min(kv);
-                    (r.fixed_vram_bytes(), r.kv_vram_bytes(), one)
-                });
+            let (resident, kv_vram, state) = self.slots.iter().find(|o| o.instance == info.id)
+                .and_then(|o| o.resources.as_ref()).map_or((0, 0, None), |r|
+                    (r.fixed_vram_bytes(), r.kv_vram_bytes(), Some((&r.kv_layout.state, bounds.max_sequence))));
             self.claims.push([budget::Claim {
                 floor: held.saturating_sub(instance.engine.prefix.ram_bytes()),
                 value: budget::value(measured.in_ram(held)),
@@ -820,7 +819,7 @@ impl Retained {
                 bounds.weights_device,
                 resident,
                 kv_vram,
-                one_request,
+                state,
                 measured,
                 metadata.vram_share_set.then_some(metadata.vram_share),
             )]);
