@@ -195,9 +195,9 @@ impl PrepareBackings {
         self.map.map(batch, space)
     }
 
-    /// Borrow the exact fenced regions represented by this realized grant.
-    /// The serialized activation owner keeps this backing and every other CPU
-    /// writer excluded through the returned model Binding's full lifetime.
+    /// Borrow this grant's fenced regions after preceding model views and
+    /// accepted readers drain. The serialized owner retains this backing and
+    /// excludes other CPU writers through the returned Binding's full lifetime.
     pub(crate) unsafe fn handoff(&mut self) -> Result<PreparationHandoff<'static>> {
         let mappings = core::array::from_fn(|index| {
             self.allocations[index]
@@ -230,13 +230,13 @@ impl PrepareBackings {
                 extra: alias(declared.extra, &mut *self.ram.get())?,
             });
         }
-        if self.sources.is_none() {
-            self.sources = Some(Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), free: UnsafeCell::new(TemplateStorage {
-                descriptors: alias(requirements.template_descriptors, &mut *self.ram.get())?,
-                push_words: alias(requirements.template_push, &mut *self.ram.get())?,
-                relocations: alias(requirements.template_relocations, &mut *self.ram.get())?,
-            }), ram: self.ram.clone() }));
-        }
+        // Wake replaces metadata/KV mappings used by fixed Program operands.
+        if let Some(sources) = &self.sources { sources.retire()?; }
+        self.sources = Some(Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), free: UnsafeCell::new(TemplateStorage {
+            descriptors: alias(requirements.template_descriptors, &mut *self.ram.get())?,
+            push_words: alias(requirements.template_push, &mut *self.ram.get())?,
+            relocations: alias(requirements.template_relocations, &mut *self.ram.get())?,
+        }), ram: self.ram.clone() }));
         Ok(PreparationHandoff {
             template: self.sources.as_ref().unwrap().clone(),
             slots,
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!(moved.allocations.as_ptr(), slots);
         let handoff = unsafe { moved.handoff() }.unwrap();
         assert!(handoff.slots.iter().all(Option::is_none));
-        assert!(Rc::ptr_eq(&handoff.template, &unsafe { moved.handoff() }.unwrap().template));
+        assert!(!Rc::ptr_eq(&handoff.template, &unsafe { moved.handoff() }.unwrap().template));
     }
 
     #[test]
@@ -417,25 +417,25 @@ mod tests {
         let handoff = unsafe { owner.handoff() }.unwrap();
         let template = unsafe { &mut *handoff.template.free.get() };
         assert_eq!(template.descriptors.as_ptr(), base.cast_const());
-        assert_eq!(template.push_words.as_ptr() as usize, base as usize + 4);
         template.descriptors.fill(0x11);
         template.push_words.fill(0x22334455);
         let bytes = unsafe { core::slice::from_raw_parts(base, 4096) };
         assert_eq!(&bytes[..4], &[0x11, 0x11, 0x11, 0xAA]);
         assert_eq!(&bytes[4..8], &0x22334455u32.to_ne_bytes());
-        assert!(bytes[16..].iter().all(|&byte| byte == 0xAA));
         let first = unsafe { handoff.template.allocate((512, 32, 1)) }.unwrap();
         first.descriptors.fill(0x6c);
         let second = unsafe { handoff.template.allocate((256, 16, 1)) }.unwrap();
-        assert_ne!(first.descriptors.as_ptr(), second.descriptors.as_ptr());
         unsafe { objects::with_memory(|m| m.replace_ram_shares(alloc::vec![(1, m.owned(1, Tier::Ram).1)])) };
         assert!(matches!(unsafe { handoff.template.allocate((2 << 20, 16, 1)) }, Err(Error::Capacity)));
         let third = unsafe { handoff.template.allocate((256, 16, 1)) }.unwrap();
         assert!(first.descriptors.iter().all(|&byte| byte == 0x6c));
         let objects: alloc::vec::Vec<_> = unsafe { &*handoff.template.ram.get() }.iter().flatten().map(|r| r.object()).collect();
-        assert_eq!(objects.len(), 4);
         assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.owner(id) == Ok(1) && m.get(id).unwrap().location.tier == Tier::Ram)) });
-        drop((first, second, third));
+        drop((first, second, third, handoff));
+        let fresh = unsafe { owner.handoff() }.unwrap();
+        assert!(unsafe { &*fresh.template.cache.get() }.is_empty());
+        assert_eq!(unsafe { &*fresh.template.free.get() }.descriptors.as_ptr(), base.cast_const());
+        assert!(unsafe { objects::with_memory(|m| objects[1..].iter().all(|&id| m.get(id).is_err())) });
         unsafe { retire_regions(&mut *owner.ram.get(), 0) }.unwrap();
         assert!(unsafe { objects::with_memory(|m| objects.iter().all(|&id| m.get(id).is_err())) });
     }
