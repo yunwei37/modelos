@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 //! Borrowed Expert storage and the unchanged production CPU kernels.
 //!
-//! Workers retain the routed input/output rows and exclusive scratch through
-//! completion. Quantization and projection address the original tensor rows
-//! directly, preserving the production kernels and their token order.
+//! Layers share quantized inputs; workers retain private intermediate scratch
+//! and output rows through completion, preserving the original CPU kernels.
 pub mod dispatch;
 mod ffi;
 mod support;
@@ -35,6 +34,11 @@ pub struct Layout {
     pub blob_bytes: usize,
 }
 impl Format {
+    pub fn activation(self) -> Result<(usize, usize)> {
+        use abi::*;
+        if self.gate_up == 40 { Ok((row(self.input, Q8_0_BLOCK, Q8_0_BYTES)?, Q8_0_ALIGN)) }
+        else { Ok((row(self.input, Q8_K_BLOCK, Q8_K_BYTES)?, Q8_K_ALIGN)) }
+    }
     pub fn layout(self) -> Result<Layout> {
         use abi::*;
         let n = self.input;
@@ -42,16 +46,13 @@ impl Format {
         if n == 0 || h == 0 || n > i32::MAX as usize || h > i32::MAX as usize {
             return Err(Error::Invalid);
         }
-        let (gu, act, aa) = if self.gate_up == 40 && self.down == 40 {
+        let (act, aa) = self.activation()?;
+        let gu = if self.gate_up == 40 && self.down == 40 {
             // This vendor entry has a fixed stack cache for 64 NVFP4 blocks.
             if !unsafe { ffi::nvfp4_fits(n as i32) && ffi::nvfp4_fits(h as i32) } {
                 return Err(Error::Invalid);
             }
-            (
-                row(n, NVFP4_BLOCK, NVFP4_BYTES)?,
-                row(n, Q8_0_BLOCK, Q8_0_BYTES)?,
-                Q8_0_ALIGN,
-            )
+            row(n, NVFP4_BLOCK, NVFP4_BYTES)?
         } else {
             let bytes = match self.gate_up {
                 16 => IQ2_XXS_BYTES,
@@ -62,11 +63,7 @@ impl Format {
                 23 => IQ4_XS_BYTES,
                 _ => return Err(Error::Invalid),
             };
-            (
-                row(n, Q8_K_BLOCK, bytes)?,
-                row(n, Q8_K_BLOCK, Q8_K_BYTES)?,
-                Q8_K_ALIGN,
-            )
+            row(n, Q8_K_BLOCK, bytes)?
         };
         let (down, hidden, ha) = match self.down {
             40 if self.gate_up == 40 => (
@@ -114,42 +111,44 @@ fn row(n: usize, block: usize, bytes: usize) -> Result<usize> {
     (n / block).checked_mul(bytes).ok_or(Error::Invalid)
 }
 
+/// Quantize each routed input row once for every Expert that reads it.
+/// # Safety
+/// Input/output rows are live, aligned and disjoint; used covers the admitted rows.
+pub unsafe fn quantize(format: Format, layout: Layout, input: *const f32, output: *mut u8, rows: impl Iterator<Item = usize>, used: &mut [bool]) {
+    used.fill(false);
+    for row in rows.filter(|&row| !core::mem::replace(&mut used[row], true)) {
+        let (input, output) = (input.add(row * format.input), output.add(row * layout.activation_bytes));
+        if format.gate_up == 40 { ffi::quantize_q8_0(input, output.cast(), format.input as i64); }
+        else { ffi::quantize_q8_k(input, output.cast(), format.input as i64); }
+    }
+}
+
 /// Execute one routed Expert over shared weights and exclusive output/scratch.
 /// # Safety
 /// CPU capability, format/layout, lengths, alignments and vendor capacities
 /// were admitted at startup. Each row names valid retained input/output storage;
 /// output and scratch are exclusive and disjoint from input and weights.
-/// `singleton` describes the complete group, including across scratch batches.
+/// Input rows were quantized once by their layer; `singleton` describes the complete group.
 pub unsafe fn expert(
     format: Format,
     layout: Layout,
     blob: &[u8],
-    input_rows: *const f32,
+    input_rows: *const u8,
     output_rows: *mut f32,
     rows: &[(usize, usize)],
     singleton: bool,
-    activation: &mut [u8],
     hidden_quantized: &mut [u8],
     hidden: &mut [f32],
 ) {
     // Eight is the production kernel's token width, not a model/batch cap.
     const WIDTH: usize = 8;
     for down in [false, true] {
-        let (quantized, quantized_bytes, width) = if down {
-            (hidden_quantized.as_mut_ptr(), layout.hidden_bytes, format.hidden)
-        } else {
-            (activation.as_mut_ptr(), layout.activation_bytes, format.input)
-        };
-        for (token, &(source, _)) in rows.iter().enumerate() {
-            let x = if down { hidden.as_ptr().add(token * width) }
-                else { input_rows.add(source * width) };
-            let q = quantized.add(token * quantized_bytes).cast();
-            if down && format.down == 42 {
-                ffi::quantize_q2(x, width as i32, q);
-            } else if down || format.gate_up == 40 {
-                ffi::quantize_q8_0(x, q, width as i64);
-            } else {
-                ffi::quantize_q8_k(x, q, width as i64);
+        if down {
+            for token in 0..rows.len() {
+                let x = hidden.as_ptr().add(token * format.hidden);
+                let q = hidden_quantized.as_mut_ptr().add(token * layout.hidden_bytes).cast();
+                if format.down == 42 { ffi::quantize_q2(x, format.hidden as i32, q); }
+                else { ffi::quantize_q8_0(x, q, format.hidden as i64); }
             }
         }
         let (r0, r1) = (0, if down { format.input } else { format.hidden } as i32);
@@ -157,109 +156,36 @@ pub unsafe fn expert(
             let count = (rows.len() - first).min(WIDTH);
             let mut input = [ptr::null::<c_void>(); WIDTH];
             let mut output = [ptr::null_mut::<f32>(); WIDTH];
-            // Safety: the call borrows admitted byte spans; count <= vendor token width.
-            // Each output pointer names a distinct token's exclusive row.
-            unsafe {
-                for t in 0..count {
-                    let token = first + t;
-                    input[t] = quantized.add(token * quantized_bytes).cast();
-                    output[t] = if down {
-                        output_rows.add(rows[token].1 * format.input)
-                    } else {
-                        hidden.as_mut_ptr().add(token * format.hidden)
-                    };
-                }
-                let up = layout.gate_up_row_bytes * format.hidden;
-                let blob = blob.as_ptr();
-                if format.gate_up == 40 {
-                    let tail = layout.blob_bytes - 4 * size_of::<f32>();
-                    let scale =
-                        |i: usize| ptr::read_unaligned(blob.add(tail + i * 4).cast::<f32>());
-                    if down {
-                        ffi::nvfp4_down(
-                            blob.add(2 * up),
-                            layout.down_row_bytes,
-                            format.hidden as i32,
-                            input.as_ptr(),
-                            count as i32,
-                            output.as_ptr(),
-                            r0,
-                            r1,
-                            scale(2),
-                        );
-                    } else {
-                        ffi::nvfp4_gate(
-                            blob,
-                            layout.gate_up_row_bytes,
-                            up,
-                            format.input as i32,
-                            input.as_ptr(),
-                            count as i32,
-                            output.as_ptr(),
-                            r0,
-                            r1,
-                            scale(0),
-                            scale(1),
-                        );
-                    }
-                } else if down {
-                    if format.down == 42 {
-                        ffi::q2_down(
-                            false,
-                            blob.add(2 * up),
-                            layout.down_row_bytes,
-                            (format.hidden / abi::Q2_BLOCK) as i32,
-                            input.as_ptr(),
-                            count as i32,
-                            output.as_ptr(),
-                            r0,
-                            r1,
-                        );
-                    } else if singleton {
-                        for t in 0..count {
-                            for r in r0..r1 {
-                                ffi::iq_down_one(
-                                    format.hidden as i32,
-                                    output[t].add(r as usize),
-                                    0,
-                                    blob.add(2 * up + r as usize * layout.down_row_bytes)
-                                        .cast(),
-                                    0,
-                                    input[t],
-                                    0,
-                                    1,
-                                );
-                            }
-                        }
-                    } else {
-                        ffi::iq_down(
-                            0,
-                            blob.add(2 * up),
-                            layout.down_row_bytes,
-                            format.hidden as i32,
-                            input.as_ptr(),
-                            count as i32,
-                            output.as_ptr(),
-                            r0,
-                            r1,
-                        );
-                    }
-                } else if count == 1 && format.gate_up != 23 {
-                    ffi::iq_gate_one(
-                        format.gate_up as i32,
-                        blob,
-                        layout.gate_up_row_bytes,
-                        up,
-                        format.input as i32,
-                        input[0],
-                        output[0],
+            for t in 0..count {
+                let token = first + t;
+                input[t] = if down { hidden_quantized.as_ptr().add(token * layout.hidden_bytes) }
+                    else { input_rows.add(rows[token].0 * layout.activation_bytes) }.cast();
+                output[t] = if down {
+                    output_rows.add(rows[token].1 * format.input)
+                } else {
+                    hidden.as_mut_ptr().add(token * format.hidden)
+                };
+            }
+            let up = layout.gate_up_row_bytes * format.hidden;
+            let blob = blob.as_ptr();
+            if format.gate_up == 40 {
+                let tail = layout.blob_bytes - 4 * size_of::<f32>();
+                let scale =
+                    |i: usize| ptr::read_unaligned(blob.add(tail + i * 4).cast::<f32>());
+                if down {
+                    ffi::nvfp4_down(
+                        blob.add(2 * up),
+                        layout.down_row_bytes,
+                        format.hidden as i32,
+                        input.as_ptr(),
+                        count as i32,
+                        output.as_ptr(),
                         r0,
                         r1,
+                        scale(2),
                     );
                 } else {
-                    ffi::iq_gate(
-                        0,
-                        format.gate_up as i32,
+                    ffi::nvfp4_gate(
                         blob,
                         layout.gate_up_row_bytes,
                         up,
@@ -269,8 +195,78 @@ pub unsafe fn expert(
                         output.as_ptr(),
                         r0,
                         r1,
+                        scale(0),
+                        scale(1),
                     );
                 }
+            } else if down {
+                if format.down == 42 {
+                    ffi::q2_down(
+                        false,
+                        blob.add(2 * up),
+                        layout.down_row_bytes,
+                        (format.hidden / abi::Q2_BLOCK) as i32,
+                        input.as_ptr(),
+                        count as i32,
+                        output.as_ptr(),
+                        r0,
+                        r1,
+                    );
+                } else if singleton {
+                    for t in 0..count {
+                        for r in r0..r1 {
+                            ffi::iq_down_one(
+                                format.hidden as i32,
+                                output[t].add(r as usize),
+                                0,
+                                blob.add(2 * up + r as usize * layout.down_row_bytes)
+                                    .cast(),
+                                0,
+                                input[t],
+                                0,
+                                1,
+                            );
+                        }
+                    }
+                } else {
+                    ffi::iq_down(
+                        0,
+                        blob.add(2 * up),
+                        layout.down_row_bytes,
+                        format.hidden as i32,
+                        input.as_ptr(),
+                        count as i32,
+                        output.as_ptr(),
+                        r0,
+                        r1,
+                    );
+                }
+            } else if count == 1 && format.gate_up != 23 {
+                ffi::iq_gate_one(
+                    format.gate_up as i32,
+                    blob,
+                    layout.gate_up_row_bytes,
+                    up,
+                    format.input as i32,
+                    input[0],
+                    output[0],
+                    r0,
+                    r1,
+                );
+            } else {
+                ffi::iq_gate(
+                    0,
+                    format.gate_up as i32,
+                    blob,
+                    layout.gate_up_row_bytes,
+                    up,
+                    format.input as i32,
+                    input.as_ptr(),
+                    count as i32,
+                    output.as_ptr(),
+                    r0,
+                    r1,
+                );
             }
         }
     }

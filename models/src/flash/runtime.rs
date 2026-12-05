@@ -134,9 +134,6 @@ impl<'a> CpuRings<'a> {
         }
         Self { rings, poll: 0, filler, model }
     }
-    fn helpers(&self) -> usize {
-        self.rings[1..].iter().take_while(|r| r.is_some()).count()
-    }
 }
 impl modelos_core::engine::Device for CpuRings<'_> {
     fn post(
@@ -254,9 +251,6 @@ impl<'a> FlashSlot<'a> {
         if let Some(vendor) = self.vendor.as_mut() { return vendor.clear(); }
         self.device.as_mut().ok_or(Error::State)?.clear_prepared();
         Ok(())
-    }
-    fn state_bank(&self, slot: usize) -> Option<&'a modelos_core::image::BankBinding<'a>> {
-        self.state_banks.get(slot).copied().flatten()
     }
     /// SAVE freezes the current bank. RESTORE writes the root retained by
     /// Store into any unoccupied private bank, regardless of its prior contents.
@@ -500,7 +494,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         let filler = self.filler;
         Some(modelos_core::engine::policy::Counters {
             alone_windows: self.alone_windows,
-            decode_windows: filler.decode_windows(),
+            decode_windows: u64::from(filler.fills.windows.load(core::sync::atomic::Ordering::Relaxed)),
             pool_ns: filler.fills.pool_ns.load(core::sync::atomic::Ordering::Relaxed),
             pool_jobs: filler.fills.pool_jobs.load(core::sync::atomic::Ordering::Relaxed),
             blob_bytes: filler.fills.source.tier.slot_bytes(0),
@@ -538,7 +532,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         if ready.len() == 1 && self.filler.fills.placement.get().prefill != 0 {
             let request = self.requests[ready[0].work.handle.slot as usize].as_ref().unwrap();
             if (request.count as u32).saturating_sub(ready[0].work.position) > window
-                && self.state_bank(request.bank).is_some() {
+                && self.state_banks[request.bank].is_some() {
                 round = StepRound::Prefill;
                 shape = self.model.graph.shape_class(super::arch::PREFILL_CLASS).ok_or(Error::Invalid)?;
             }
@@ -605,7 +599,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         // The Planner admitted these input intervals and total row capacity.
         let work = batch[0];
         let retained = self.requests[work.handle.slot as usize].as_ref().unwrap();
-        let bank = self.state_bank(retained.bank).ok_or(Error::State)?;
+        let bank = self.state_banks[retained.bank].ok_or(Error::State)?;
         let mut plan = NativeBatch {
             groups: [BankGroup::new(bank, 0, 0); MAX_REQUESTS], count: batch.len(), rows: 0,
             tokens: [0; MAX_WINDOW], positions: [0; MAX_WINDOW],
@@ -641,7 +635,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
             }
             plan.groups[index] = BankGroup {
                 work,
-                bank: self.state_bank(r.bank).unwrap(),
+                bank: self.state_banks[r.bank].unwrap(),
                 first,
                 rows,
                 known,
@@ -782,7 +776,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         _schema: &mut [u8],
         regions: &mut [Region],
     ) -> Result<()> {
-        let bank = self.state_bank(self.snapshot_bank(work, copy)? as usize).ok_or(Error::State)?;
+        let bank = self.state_banks[self.snapshot_bank(work, copy)? as usize].ok_or(Error::State)?;
         self.model.state().checkpoint_regions(layout.version.position, regions)?;
         bank.project(regions).map_err(|_| Error::Invalid)
     }

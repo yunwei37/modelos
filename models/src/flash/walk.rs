@@ -62,9 +62,6 @@ const EMPTY_SWAP: Swap = Swap { gain: 0.0, layer: 0, incoming: 0, outgoing: 0, s
 pub(crate) const MAX_ROWS: usize = 8;
 /// The most layers a walk plans.
 pub(crate) const MAX_LAYERS: usize = 64;
-/// The RAM tier's chunk layout, as the walk's kernels index its words.
-const POOL_CHUNK: usize = modelos_core::memory::tier::POOL_CHUNK;
-const POOL_CHUNKS: usize = modelos_core::memory::tier::POOL_CHUNKS;
 
 /// The walk's request for missed Experts' blobs, and the owner's answer.
 pub(crate) struct Fills {
@@ -99,7 +96,7 @@ pub(crate) struct Fills {
     pending: [Cell<Swap>; modelos_core::engine::policy::abi::SWAPS],
     /// Release/Acquire publication: 0 free, 1 pending, 2 landed in the posted round.
     pending_state: [AtomicU32; modelos_core::engine::policy::abi::SWAPS],
-    windows: AtomicU32,
+    pub(super) windows: AtomicU32,
     /// The placement table's route tail skip rank (0: off) and this round's
     /// rank (the table's in a decode window of one Request, else 0).
     round_tail: AtomicU32,
@@ -383,10 +380,6 @@ impl Filler {
         }
         landed
     }
-    /// Decode windows since the Instance started.
-    pub(crate) fn decode_windows(&self) -> u64 {
-        u64::from(self.fills.windows.load(Ordering::Relaxed))
-    }
     pub fn state(&self) -> FillState {
         let f = &self.fills;
         let reads = self.fills.source.reads();
@@ -481,7 +474,6 @@ impl Filler {
 /// each quantized row has 8 KiB.
 #[repr(C, align(64))]
 pub(crate) struct Scratch {
-    pub(super) activation: [u8; MAX_ROWS * 4096],
     pub(super) quantized: [u8; MAX_ROWS * 8192],
     pub(super) hidden: [f32; MAX_ROWS * 1024],
 }
@@ -520,6 +512,7 @@ pub(crate) struct Walk<'a> {
     /// The RAM tier, read for the blobs it already holds (`slot_of`).
     tier: *const modelos_core::memory::tier::RamTier,
     scratch: *mut Scratch,
+    quantized: *mut u8,
     /// Whether the route tail skip may apply: some Expert is not in VRAM
     /// and fewer than 90% are (Strata's `STRATA_TAIL_SKIP_MAX_CACHED`
     /// line: with nearly every Expert cached the skip costs more draft
@@ -560,7 +553,6 @@ pub(crate) struct Share {
     pub(crate) offsets: *const u32,
     pub(crate) counts: *const u32,
     pub(crate) destinations: *const i32,
-    pub(crate) x: *const f32,
     pub(crate) ymiss: *mut f32,
 }
 
@@ -612,13 +604,13 @@ impl<'a> Walk<'a> {
                     input: width, hidden: inner, gate_up: f.gu_type, down: f.down_type,
                 };
                 let layout = format.layout()?;
-                if layout.activation_bytes > 4096 || layout.hidden_bytes > 8192 {
+                if layout.hidden_bytes > 8192 {
                     return Err(Error::Capacity);
                 }
                 formats[layer as usize] = Some((format, layout));
             }
         }
-        if width > 4096 || inner > 1024 {
+        if inner > 1024 {
             return Err(Error::Invalid);
         }
         // No pool (no weight source disk was adopted): a miss is refused.
@@ -658,6 +650,8 @@ impl<'a> Walk<'a> {
             fills: &filler.fills,
             tier: &filler.fills.source.tier,
             scratch,
+            quantized: unsafe { composition.host_pointer(HostBuffer::Input)
+                .add(composition.layout().capacity as usize * width * 4) },
             tail_eligible: false,
             staging_cap: plan.staging_cap as usize,
         };
@@ -733,6 +727,21 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
+    /// Publish the layer's shared quantized inputs before any helper claims rows.
+    pub(crate) unsafe fn quantize_inputs(&self, step: u32, input: *const f32, rows: u32, experts: &[u32], share: Share) {
+        #[cfg(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor"))]
+        {
+            let (format, layout) = self.formats[step as usize].unwrap();
+            let c = self.composition;
+            let used = core::slice::from_raw_parts_mut(c.host_pointer(HostBuffer::Input)
+                .add(c.layout().host(HostBuffer::Input).bytes as usize - c.layout().capacity as usize).cast::<bool>(), rows as usize);
+            modelos_core::engine::cpu::quantize(format, layout, input, self.quantized,
+                experts.iter().flat_map(|&e| share.rows(e as usize).map(|(row, _)| row)), used);
+        }
+        #[cfg(not(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor")))]
+        let _ = (step, input, rows, experts, share);
+    }
+
     /// One original eight-row CPU batch of Expert `expert` (pool slot `slot`).
     /// The complete group's cardinality still selects the singleton kernel.
     #[cfg(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor"))]
@@ -750,9 +759,9 @@ impl<'a> Walk<'a> {
                 *pair = row;
             }
             let scratch = &mut *self.scratch;
-            modelos_core::engine::cpu::expert(format, layout, blob, rows.x, rows.ymiss,
+            modelos_core::engine::cpu::expert(format, layout, blob, self.quantized, rows.ymiss,
                 &pairs[..batch.count as usize], rows.counts.add(expert as usize).read() == 1,
-                &mut scratch.activation, &mut scratch.quantized, &mut scratch.hidden);
+                &mut scratch.quantized, &mut scratch.hidden);
         };
         Ok(())
     }
@@ -767,7 +776,7 @@ impl<'a> Walk<'a> {
         Share {
             source: pointer(HostBuffer::Source).cast(), offsets: pointer(HostBuffer::Offsets).cast(),
             counts: pointer(HostBuffer::Counts).cast(), destinations: pointer(HostBuffer::Identity).cast(),
-            x: self.x, ymiss: self.ymiss,
+            ymiss: self.ymiss,
         }
     }
     /// A dispatch turn of the accepted source, arithmetic or round Op.
@@ -946,6 +955,7 @@ impl<'a> Walk<'a> {
             )
         }?;
         let cpu = &misses[fetches..fetches + cpu];
+        if !cpu.is_empty() { unsafe { self.quantize_inputs(step, self.x, rows.count, cpu, self.window()); } }
         let prepared = (!cpu.is_empty()).then(|| fills.begin_dispatch(step, cpu, self.window())).transpose()?;
         unsafe {
             self.start2.add(fetches).write_volatile(entries as i32);

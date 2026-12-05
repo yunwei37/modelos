@@ -300,7 +300,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let layers = model.experts().layers() as usize;
         let body = unsafe { &*composition.host_pointer(HostBuffer::MtpBatch).cast::<PromptBody<'_>>() };
         let nodes = completed_nodes(&mut step);
-        let helpers = slot.cpu.as_ref().unwrap().helpers();
+        let helpers = slot.cpu.as_ref().unwrap().rings[1..].iter().take_while(|r| r.is_some()).count();
         assert!(matches!(nodes[1], Node { device: 1,
             op: Op::Cpu { kernel: crate::flash::walk::PROMPT, producer: Producer::NONE, .. }, .. }));
         assert_eq!(nodes.len(), 2 + helpers);

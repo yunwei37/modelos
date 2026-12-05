@@ -14,7 +14,7 @@ impl<'a> FlashSlot<'a> {
     /// Prompt and window rounds use the same retained helper queues and fence.
     pub(super) fn assist(&self, step: &mut Step<'a>) -> Result<()> {
         use modelos_core::resources::{Producer, Release, Rows};
-        for j in 0..self.cpu.as_ref().map_or(0, CpuRings::helpers) {
+        for j in 0..self.cpu.as_ref().map_or(0, |cpu| cpu.rings[1..].iter().take_while(|r| r.is_some()).count()) {
             step.append(Node {
                 device: 1,
                 op: Op::Cpu {

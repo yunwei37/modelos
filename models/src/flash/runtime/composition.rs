@@ -93,10 +93,13 @@ impl<'a> CompositionLayout<'a> {
             256,
         )
         .map_err(|_| Error::Capacity)?;
-        let mut blob = 0;
+        let (mut blob, mut activation) = (0, 0);
         for layer in 0..g.layers {
             let f = model.experts().format(layer).map_err(|_| Error::Invalid)?;
             blob = blob.max(f.bytes);
+            activation = activation.max(modelos_core::engine::cpu::Format {
+                input: f.n as usize, hidden: f.ff as usize, gate_up: f.gu_type, down: f.down_type,
+            }.activation()?.0 as u64);
         }
         let mut fixup = 0;
         for i in 0..model.prompt().mmq_rows() {
@@ -149,7 +152,7 @@ impl<'a> CompositionLayout<'a> {
             pairs * 8,
             (pairs + 1) * 4,
             4,
-            row * u64::from(g.n) * 4,
+            row * (u64::from(g.n) * 4 + activation + 1),
             pairs * u64::from(g.n) * 4,
             pairs * 4,
             u64::from(g.experts) * 4,

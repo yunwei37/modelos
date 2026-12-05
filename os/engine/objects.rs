@@ -1689,11 +1689,11 @@ impl<'a> Instance<'a> {
         if let Some(flight) = flight.filter(|_| !cancelled_only) {
             let elapsed_ns = now.saturating_sub(flight.posted_at);
             let busy = self.engine.busy;
-            if crate::log::trace::ON {
+            if crate::log::trace::ON || events[..emitted].iter().flatten().any(|e| e.sequence == 1 || e.terminal) {
                 let (read, copy) = self.engine.native.as_ref().map_or((0, 0), |native| native.fill());
                 let read_ns = read.saturating_sub(self.engine.fill_base.0);
                 let filled_ns = copy.saturating_sub(self.engine.fill_base.1);
-                crate::log::trace::positions(
+                crate::log::defer_note(
                     b"ROLE_ROUND_PROFILE instance=",
                     &[
                         (b"", self.instance),

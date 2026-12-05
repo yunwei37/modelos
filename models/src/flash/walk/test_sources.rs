@@ -31,7 +31,7 @@ impl Filler {
         let mut pins: std::vec::Vec<_> = grant.backings().iter().map(|b|
             Some(MemoryRegion::allocate(modelos_core::memory::Kind::Expert, b.bytes, b.alignment).unwrap())).collect();
         self.fills.source.tier.adopt(&grant, &mut pins).unwrap();
-        assert_eq!(self.fills.source.tier.slots(), POOL_CHUNK as u32);
+        assert_eq!(self.fills.source.tier.slots(), modelos_core::memory::tier::POOL_CHUNK as u32);
         let range = Range {
             address: self.fills.source.tier.slot_address(0).unwrap() as u64,
             bytes: self.fills.source.tier.chunk(0).unwrap().1,
@@ -65,7 +65,7 @@ fn a_blob_an_earlier_fill_read_is_a_pcie_source_only_once_kept() {
     let (counts, offsets, pairs, computed) = ([17, 0, 2, 3, 4, 5, 6, 0], [0; 9], [0; 1], &[const { AtomicU32::new(0) }; 8]);
     let (n, request, _) = filler.fills.begin_dispatch(1, &[0, 1, 2, 3, 4, 5, 6, 7], Share {
         counts: counts.as_ptr(), offsets: offsets.as_ptr(), source: pairs.as_ptr(),
-        destinations: pairs.as_ptr(), x: core::ptr::null(), ymiss: core::ptr::null_mut(),
+        destinations: pairs.as_ptr(), ymiss: core::ptr::null_mut(),
     }).unwrap();
     // The source request and helper board are published before collection.
     assert_eq!((n, source.requested.load(Ordering::Acquire), filler.fills.board.load(Ordering::Acquire), filler.fills.board_jobs.load(Ordering::Relaxed)), (8, request, 1 << 32, 20));

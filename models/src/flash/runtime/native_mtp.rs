@@ -182,9 +182,6 @@ impl<'a> NativeMtpFrame<'a> {
         self
     }
 
-    pub fn layout(&self) -> NativeMtpLayout {
-        self.layout
-    }
     pub fn graph(&self) -> &Graph<'a> {
         &self.graph
     }

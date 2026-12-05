@@ -1,0 +1,55 @@
+{
+  "source_base_commit": "2d33e6fb76198a67970580d74a3f42e16e50d176",
+  "implementation": "The commit containing this record shares CPU-routed input quantization in the charged composition frame.",
+  "existing_receipt": {
+    "path": "results/bench/20261205T030008Z-4dc87bb39-modelos-g485.json",
+    "commit": "4dc87bb39c00f1e6d4680b2bc8dfb5a4b5ea1e19",
+    "scene": "rq5-flash-modelos-sample20",
+    "job": "bench-rq5-flash-modelos-sample20-1796439611290470743",
+    "complete": 2,
+    "offered": 5,
+    "tpot_p50_ms": 11.96557882795699,
+    "tpot_p99_ms": 13.50300552173913,
+    "strata_tpot_p50_ms": 6.83,
+    "guest_threads": 20,
+    "guest_interrupts": 0
+  },
+  "review": {
+    "cpu": "Walk groups missed Experts into eight-token batches. Previously each expert independently quantized its input. The layer now converts each CPU-used source row once, through the unchanged original quantizer, before publishing its source/helper board.",
+    "ownership": "Input bytes and one used byte per capacity row are charged after the float Input span. Helpers only read them; the next layer replaces them after the preceding dispatch has drained. Per-worker activation scratch and the old expert-local input conversion were removed together.",
+    "copy": "GPU route/input COPY, coherent flag releases/acquires, original Program submission, source ownership and disk/COPY drainage stay on the existing paths.",
+    "routing": "Grouping micro-measurements are retained at the evidence root. This commit keeps the original grouping implementation.",
+    "remaining_cpu_difference": "Strata src/kernels/cpu/pool.cpp modes 5/6 distribute output-channel ranges of gate/up and down. models/src/flash/walk.rs take/compute still distribute Experts and token batches, and os/engine/cpu.rs expert runs the full output-channel interval. This missing parallelism is not changed here.",
+    "timing": "ROLE_ROUND_PROFILE was guarded by trace; the default engine counter wire has no phase producer. Existing wall/fill/copy/kernel/cpu/wait fields now enter the deferred ring at first/final Request output, while trace retains every round. These are sampled overlapping Step intervals, not request totals or an additive TPOT partition."
+  },
+  "host_components": {
+    "original_output_cases": 48,
+    "bitwise_differences": 0,
+    "sparse_quantizer_cases": 84,
+    "sparse_quantizer_boundary": "Includes original Q8_K/Q8_0, IQ and NVFP4 activation formats, repeated/sparse/empty route sets, per-layer used-bit reset and untouched rows/canaries. Host only.",
+    "eight_expert_cases": 48,
+    "eight_expert_repetitions": 50,
+    "eight_expert_bitwise_differences": 0,
+    "eight_expert_median_after_over_before": 0.9954507872475133,
+    "eight_expert_boundary": "Host CPU component using unchanged production.o and deterministic IQ blocks, no GPU, no guest, not TPOT. Original wrapper quantizes each input per Expert; final wrapper shares the input conversion once. Serial repeated Expert calls; not an AP scheduling model."
+  },
+  "validation": {
+    "four_os_models_plain_kernel_lib_tests_no_run": "passed on final implementation",
+    "actual_x86_64_unknown_none_role_release": "passed on final implementation",
+    "focused_original_and_change": {
+      "os_plain_pass": 62,
+      "os_kernel_pass": 62,
+      "models_plain_pass": 16,
+      "models_kernel_pass": 13,
+      "models_fail_per_mode": 14,
+      "new_failure_names": []
+    },
+    "fixture_gap": "The 14 selected Flash runtime failures occur on the original and changed source because retained original Flash files, including family/data.json, are absent on lab.",
+    "logs": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms/final-before-commit"
+  },
+  "production_delta": 0,
+  "test_delta": 0,
+  "performance_boundary": "No GPU or guest started, no new scheduled slot, no scene, precision, paper or design change. The original CPU component comparison is not device TPOT. Sub-8-ms Flash TPOT has not been measured for this change.",
+  "raw_evidence_root": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms",
+  "remaining": "Use the next already scheduled Flash rotation to collect endpoint Step samples and TPOT under the existing settings; output-channel parallelism remains absent from the current CPU expert scheduler."
+}

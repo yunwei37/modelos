@@ -546,3 +546,16 @@ Steps; release/acquire publication and the landed handshake fence slot replaceme
 
 Internal window consumers borrow the retained input, layout and arena fields
 directly; these views keep their existing Step lifetime and drainage contract.
+
+CPU Expert input quantization runs once per CPU-routed input row before the layer's
+source/helper board is published. All routed Experts borrow those same bytes;
+only hidden quantization and output remain private to each worker. The shared
+input bytes are charged after the float input in the composition frame, using
+the largest activation row declared by its original CPU ABI and one row-use byte. The next layer
+reuses them after the current source batches and helpers drain.
+
+Ordinary serving records the existing `ROLE_ROUND_PROFILE` fields at the first
+and final output of each Request; `trace` records every round. These are sampled
+Step intervals, including overlapping GPU/CPU/fill/COPY time, not an additive
+TPOT partition or a whole-Request total. The default performance counter wire
+still has no per-stage producer; the raw boot log retains these endpoint samples.
