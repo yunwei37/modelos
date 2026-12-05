@@ -119,7 +119,7 @@ fn cumulative_decoder_frames_grow_the_same_buffer_and_release_after_terminal_flu
     let fed = Cell::new(0);
     let released = Cell::new(0);
     let dropped = Cell::new(0);
-    let mut output = std::vec![0u8; 8192];
+    let mut output = std::vec![0u8; 2048];
     drain(
         p.now,
         &mut connections,
@@ -144,7 +144,7 @@ fn cumulative_decoder_frames_grow_the_same_buffer_and_release_after_terminal_flu
             if payload.len() <= out.len() {
                 out[..payload.len()].copy_from_slice(payload);
             }
-            Ok(Some(payload.len()))
+            Ok(Some(if payload.len() > out.len() { out.len() * 2 + 1 } else { payload.len() }))
         },
         |id| {
             assert_eq!(id, 101);
@@ -153,7 +153,7 @@ fn cumulative_decoder_frames_grow_the_same_buffer_and_release_after_terminal_flu
         },
     )
     .unwrap();
-    assert!(output.len() > 8192);
+    assert!(output.len() > 2048);
     assert_eq!(
         (fed.get(), released.get(), dropped.get()),
         (1, 1, 1)

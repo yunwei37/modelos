@@ -96,7 +96,7 @@ pub unsafe extern "C" fn mos_text_http_prepare(
     if body["stream"] != true || params["temperature"].as_f64().unwrap_or(0.0) != 0.0 {
         return -1;
     }
-    let encoded: Vec<Vec<u32>> = if !body["text"].is_null() {
+    let (encodings, ids) = if !body["text"].is_null() {
         let texts = match body["text"].take() {
             serde_json::Value::String(value) => vec![value],
             value => match serde_json::from_value::<Vec<String>>(value) {
@@ -108,15 +108,10 @@ pub unsafe extern "C" fn mos_text_http_prepare(
             return -7;
         }
 
-        let values = match tokenizer.encode_batch(texts, true) {
-            Ok(value) => value,
+        match tokenizer.encode_batch(texts, true) {
+            Ok(value) => (value, Vec::new()),
             Err(_) => return -4,
-        };
-
-        values
-            .iter()
-            .map(|value| value.get_ids().to_vec())
-            .collect()
+        }
     } else {
         // The existing asynchronous ownership check uses worker-qualified IDs.
         // Timed service requests always use text and the branch above.
@@ -130,15 +125,16 @@ pub unsafe extern "C" fn mos_text_http_prepare(
         };
         match rows {
             Ok(rows) if rows.is_empty() => return -7,
-            Ok(rows) => rows,
+            Ok(rows) => (Vec::new(), rows),
             Err(_) => return -1,
         }
     };
 
-    if encoded.iter().any(|e| e.is_empty()) {
+    let encoded = encodings.iter().map(|value| value.get_ids()).chain(ids.iter().map(Vec::as_slice));
+    if encoded.clone().any(|e| e.is_empty()) {
         return -7;
     }
-    let words = 4 + encoded.iter().map(|e| 3 + e.len()).sum::<usize>();
+    let words = 4 + encoded.clone().map(|e| 3 + e.len()).sum::<usize>();
     let bytes = words * 4;
     if bytes > capacity || bytes > i32::MAX as usize {
         return -5;
@@ -149,11 +145,11 @@ pub unsafe extern "C" fn mos_text_http_prepare(
         std::ptr::copy_nonoverlapping(raw.as_ptr(), output.add(at), raw.len());
         at += raw.len();
     };
-    for word in [0x31534f4d, 9, (words as u32 - 4) * 4, encoded.len() as u32] {
+    for word in [0x31534f4d, 9, (words as u32 - 4) * 4, (encodings.len() + ids.len()) as u32] {
         write(word);
     }
     // The owner assigns decoder IDs when it adopts the encoder's wire.
-    for encoding in &encoded {
+    for encoding in encoded {
         for word in [0, encoding.len() as u32, budget as u32] {
             write(word);
         }
@@ -231,7 +227,7 @@ struct SseEvent<'a> {
     text: &'a str,
 }
 
-/// Counts above capacity report required bytes, not copied bytes. Op 16
+/// Counts above capacity request buffer growth, not copied bytes. Op 16
 /// consumes a token and finishes at the budget; 17 aborts without a token.
 /// Ops 18/19 render the same token/abort frame without consuming again.
 /// # Safety
@@ -305,15 +301,10 @@ pub unsafe extern "C" fn mos_text_http_event(
         || serde_json::to_writer(&mut writer, &data).is_err()
         || writer.write_all(b"\n\n").is_err()
     {
-        return serde_json::to_vec(&data)
-            .ok()
-            .and_then(|bytes| bytes.len().checked_add(8))
-            .and_then(|bytes| i32::try_from(bytes).ok())
-            .unwrap_or(-5);
+        return i32::try_from(capacity.saturating_mul(2).saturating_add(1)).unwrap_or(-5);
     }
-    let bytes = writer.position() as i32;
     // The HTTP owner still has to publish this terminal event and run cleanup.
-    bytes
+    writer.position() as i32
 }
 /// `mos_text_http_drop`: release the decoder `id` (one-based) names, so the
 /// slot can be credited to a later request.

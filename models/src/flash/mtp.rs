@@ -92,7 +92,7 @@ impl Batches {
         self.capacity
     }
     /// `scratch_bytes` is the owner's reusable prompt region. A small final
-    /// batch is exact, using a 64-row arena for a short chunk. A region
+    /// batch is exact, using the same arena as a full chunk. A region
     /// unable to hold 64 rows cannot run the drafter.
     pub(super) fn plan(
         g: &WeightGeometry,
@@ -112,12 +112,10 @@ impl Batches {
                 capacity: 0,
             });
         }
-        let per_row = scratch_row(g);
-        let mut capacity = (scratch_bytes / per_row) & !63;
+        let capacity = (scratch_bytes / scratch_row(g)) & !63;
         if capacity < 64 {
             return Err(Error::Unsupported);
         }
-        capacity = capacity.min(u64::from(rows - first)).max(64);
         Ok(Self {
             next: first,
             end: rows,
@@ -172,7 +170,7 @@ mod tests {
         assert_eq!(cells, (0..2949).collect::<std::vec::Vec<_>>());
         // E-9 skips individual unreachable cells, unlike the fallback's
         // whole-group skip. A non-aligned first cell stays non-aligned.
-        let tail: std::vec::Vec<_> = Batches::plan(&g, 2949, 100, 2913, u64::MAX)
+        let tail: std::vec::Vec<_> = Batches::plan(&g, 2949, 100, 2913, scratch_row(&g) * 256)
             .unwrap()
             .collect();
         assert_eq!(
@@ -187,8 +185,8 @@ mod tests {
             Batches::plan(&g, 2949, 100, 3050, 0).unwrap().count(),
             0
         );
-        let short = Batches::plan(&g, 3, 0, 0, u64::MAX).unwrap();
-        assert_eq!(short.capacity(), 64);
+        let short = Batches::plan(&g, 3, 0, 0, scratch_row(&g) * 256).unwrap();
+        assert_eq!(short.capacity(), 256);
         assert_eq!(short.collect::<std::vec::Vec<_>>(), [Batch { first: 0, rows: 3, position: 0 }]);
         assert!(matches!(
             Batches::plan(&g, 2949, 0, 0, 0),

@@ -265,7 +265,7 @@ fn charged_e9_rows_skip_exact_cells_and_keep_a_three_row_tail() {
                     }
                     .unwrap()
                     .unwrap();
-                    assert_eq!(tail.capacity, rows.max(64));
+                    assert_eq!(tail.capacity, 128);
                     let facts = arch::draft_facts(&model, tail.capacity, layout.units).unwrap();
                     let mut offsets = [0; MAX_BUFFERS];
                     arch::draft_graph(&model, options, true, &facts).unwrap().layout(tail.capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
