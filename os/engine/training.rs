@@ -6,7 +6,7 @@
 use crate::gpu::{execution::GpuDevice, page_tables::Mapping};
 use core::cell::UnsafeCell;
 use crate::memory::{state::transfer::MappedRange, Lease, ObjectId, ObjectMemory};
-use crate::model::program::{BoundProgram, CompletedStep, ProgramStep, SlotLease};
+use crate::model::program::{BoundProgram, ProgramStep, SlotLease};
 use crate::step::{Node, Op, Status, Step};
 use crate::Result;
 
@@ -14,7 +14,7 @@ use crate::Result;
 /// Dropping an accepted Job keeps its operand pins until device recovery.
 pub struct Job<'a> {
     leases: [Option<Lease>; 4],
-    programs: core::array::IntoIter<(MappedRange<'a>, &'a UnsafeCell<u32>, u32), 3>,
+    pub(super) programs: core::array::IntoIter<(MappedRange<'a>, &'a UnsafeCell<u32>, u32), 3>,
 }
 impl<'a> Job<'a> {
     pub fn begin<const O: usize, const R: usize>(
@@ -50,15 +50,6 @@ impl<'a> Job<'a> {
         step.append(Node { device: 0, op: Op::Gpu, after: 0 });
         device.prepare(bound.submission(mappings));
         Ok(bound.prepare_step(step, None))
-    }
-    /// Every phase uses the owner's real completion proof. Only the final
-    /// successful fence, or a drained failure/cancellation, releases operands.
-    pub fn finish<const O: usize, const R: usize>(
-        &mut self, memory: &mut ObjectMemory<O, R>, proof: &CompletedStep<'_>,
-    ) -> Result<Option<Status>> {
-        if proof.succeeded() && self.programs.len() != 0 { return Ok(None); }
-        self.release(memory);
-        Ok(Some(proof.status()))
     }
 }
 

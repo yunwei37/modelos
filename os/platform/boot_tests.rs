@@ -288,7 +288,7 @@ mod image_stage {
             instance.quiesce().unwrap();
             instance.retire().unwrap();
             crate::engine::owner::registry::tests::destroy(id).unwrap();
-            assert!(crate::engine::owner::registry::next(0).unwrap().is_none());
+            assert!(crate::engine::owner::registry::entries().next().is_none());
         }
     }
 }

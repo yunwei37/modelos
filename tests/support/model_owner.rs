@@ -4,9 +4,9 @@ use modelos_core::{
     engine::{owner_loop::Candidate, CpuQueue, Gpu},
     model::Runtime,
     step::{Device, Node, Op, Producer, Release, Rows, Step},
-    Error, Image, Work,
+    Error, Image, InstanceState, Work,
 };
-fn candidate<'a, 'b>(instance: &'a mut modelos_core::Instance<'b>, state: u8) -> Candidate<&'a mut modelos_core::Instance<'b>> {
+fn candidate<'a, 'b>(instance: &'a mut modelos_core::Instance<'b>, state: InstanceState) -> Candidate<&'a mut modelos_core::Instance<'b>> {
     Candidate {
         id: 1,
         class: modelos_core::engine::policy::schedule::Class::Latency,
@@ -383,7 +383,7 @@ fn drive_instance<'a>(
     let mut cursor = 0;
     let mut tick = |held: &mut Instance<'a>, now| {
         let pass = owner_loop::pass(
-            &mut [candidate(held, 1)],
+            &mut [candidate(held, InstanceState::Ready)],
             &mut owner_events,
             &modelos_core::gpu::runlist::Runlists::empty(),
             &modelos_core::engine::policy::schedule::Table::DEFAULT,
@@ -588,7 +588,7 @@ fn drive_late_cohort<'a>(
         )
         .map(|pass| (pass, events.to_vec()))
     };
-    let (first, _) = tick(instance, 1, 1).unwrap();
+    let (first, _) = tick(instance, 1, InstanceState::Ready).unwrap();
     assert_eq!((first.posted, first.events), (1, 0));
     assert!(instance.step_in_flight());
     if let Some(slots) = slots { assert!(slots.reserve().is_none()); }
@@ -598,7 +598,7 @@ fn drive_late_cohort<'a>(
         assert!(slots.reserve().is_none(), "the predecessor keeps its lease");
     }
     // Preparation also runs while dispatch is disabled for this candidate.
-    let (pending, _) = tick(instance, 2, 0).unwrap();
+    let (pending, _) = tick(instance, 2, InstanceState::Retired).unwrap();
     assert_eq!((pending.posted, pending.events), (0, 0));
     if let Some(slots) = slots { assert!(slots.reserve().is_none()); }
     let mut sequences = vec![0u32; work.len()];
@@ -615,7 +615,7 @@ fn drive_late_cohort<'a>(
             for flag in signal { std::ptr::write_volatile(flag.get(), 1); }
         }
         let (pass, events) =
-            tick(instance, now, 1).expect("automatic successor accepts late prefill alongside decode");
+            tick(instance, now, InstanceState::Ready).expect("automatic successor accepts late prefill alongside decode");
         widest = widest.max(pass.events);
         let mut this_terminals = Vec::new();
         for event in events[..pass.events].iter().flatten() {
@@ -772,7 +772,7 @@ fn drive_waiting_cohort<'a>(
             for flag in signal { std::ptr::write_volatile(flag.get(), 1); }
         }
         let pass = owner_loop::pass(
-            &mut [candidate(instance, 1)],
+            &mut [candidate(instance, InstanceState::Ready)],
             &mut events,
             &modelos_core::gpu::runlist::Runlists::empty(),
             &modelos_core::engine::policy::schedule::Table::DEFAULT,

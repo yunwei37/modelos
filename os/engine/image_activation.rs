@@ -149,7 +149,8 @@ pub(crate) unsafe fn service_creation(images: &mut owner::Owner) -> bool {
 pub(crate) unsafe fn consume(images: &mut owner::Owner) -> bool {
     let mut changed = false;
     if let Some(source) = images.source_publication() {
-        super::owner::publish_source(source);
+        (&mut *core::ptr::addr_of_mut!(QUEUE)).images.iter_mut()
+            .find(|image| image.source == source.slot + 1).unwrap().geometry = Some(source);
         changed = true;
     }
     if let Some(registration) = images.registration() {
@@ -183,17 +184,18 @@ pub(crate) unsafe fn consume(images: &mut owner::Owner) -> bool {
             instance.engine.prefix.enable(owner, instance.image().key());
             Ok(())
         });
-        if images.binding_completed(instance, result).is_err() {
+        let operation = images.runtime_operation;
+        let result = images.binding_completed(instance, result);
+        if let Some(operation) = operation {
+            let queue = &mut *core::ptr::addr_of_mut!(QUEUE);
+            let _ = match result {
+                Ok(()) => queue.complete(operation),
+                Err(error) => queue.fail(operation, error),
+            };
+        }
+        if result.is_err() {
             fail_placement(instance);
         }
-        changed = true;
-    }
-    if let Some(operation) = images.completed_creation() {
-        let result = (&mut *core::ptr::addr_of_mut!(QUEUE)).complete(operation);
-        if let Err(error) = result {
-            let _ = (&mut *core::ptr::addr_of_mut!(QUEUE)).fail(operation, error);
-        }
-        images.creation_completed(result);
         changed = true;
     }
     if let Some(failure) = images.creation_failure() {

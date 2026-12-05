@@ -41,7 +41,7 @@ fn refs<'a>(candidates: &[Candidate], all: &'a mut BTreeMap<u64, TestInstance>, 
 fn candidate(id: u64, channel: i32, in_flight: u32) -> Candidate {
     Candidate {
         id,
-        state: 1,
+        state: InstanceState::Ready,
         channel,
         in_flight,
         dispatch: true,
@@ -134,7 +134,7 @@ fn a_parked_instance_posts_nothing_and_its_wake_posts_its_first_request() {
     assert_eq!(parked.state(), InstanceState::Retained);
     let mut held = BTreeMap::from([(1, parked), (2, serving(2))]);
     let mut candidates = [candidate(1, 0, 0), candidate(2, 1, 0)];
-    candidates[0].state = InstanceState::Retained as u8;
+    candidates[0].state = InstanceState::Retained;
     let mut events = [None; EVENTS];
     let mut cursor = 0;
     let first = pass(
@@ -168,7 +168,7 @@ fn a_parked_instance_posts_nothing_and_its_wake_posts_its_first_request() {
             &[3, 4],
         )
         .unwrap();
-    candidates[0].state = InstanceState::Ready as u8;
+    candidates[0].state = InstanceState::Ready;
     let mut borrowed = refs(&candidates, &mut held, false);
     let second = pass(
         &mut borrowed,
@@ -304,8 +304,8 @@ fn ranked_order(all: &mut [Candidate], cursor: &mut u64) -> (std::vec::Vec<u64>,
 fn ranked_posting_rotates_from_the_last_poster_and_puts_the_higher_priority_first() {
     for (low, high, expected) in [(true, false, std::vec![1]), (true, true, std::vec![2, 1]), (false, false, std::vec![])] {
         let mut ready = [candidate(1, 1, 0), candidate(2, 0, 0)];
-        ready[0].state = if low { InstanceState::Ready } else { InstanceState::Retained } as u8;
-        ready[1].state = if high { InstanceState::Ready } else { InstanceState::Retained } as u8;
+        ready[0].state = if low { InstanceState::Ready } else { InstanceState::Retained };
+        ready[1].state = if high { InstanceState::Ready } else { InstanceState::Retained };
         let (order, posted) = ranked_order(&mut ready, &mut 0);
         assert_eq!(posted, expected.len());
         assert_eq!(order, expected);
@@ -330,7 +330,7 @@ fn ranked_posting_rotates_three_tiers_without_ranking_unpostable_instances() {
         core::array::from_fn(|i| candidate(i as u64 + 1, i as i32, 0));
     all[COUNT - 1].channel = -1;
     for (i, candidate) in all.iter_mut().enumerate() {
-        candidate.state = if i % 11 == 0 { 3 } else { 1 };
+        candidate.state = if i % 11 == 0 { InstanceState::Drained } else { InstanceState::Ready };
         candidate.dispatch = i % 7 != 0;
     }
     let mut cursor = COUNT as u64 - 2;
@@ -341,7 +341,7 @@ fn ranked_posting_rotates_three_tiers_without_ranking_unpostable_instances() {
             &mut all,
             &mut cursor,
             |candidate| {
-                assert!(candidate.dispatch && POSTABLE.contains(&candidate.state));
+                assert!(candidate.dispatch && matches!(candidate.state, InstanceState::Ready | InstanceState::Quiescing));
                 usize::try_from(candidate.channel).ok()
             },
             |rank| if rank % 2 == high { Priority::High } else { Priority::Low },
@@ -358,7 +358,7 @@ fn ranked_posting_rotates_three_tiers_without_ranking_unpostable_instances() {
 #[test]
 fn ranked_posting_skips_unpostable_states_and_blocked_channels() {
     let mut all = [candidate(1, 0, 1), candidate(2, 0, 0), candidate(3, 1, 0)];
-    all[2].state = 3;
+    all[2].state = InstanceState::Drained;
     let mut cursor = 0;
     let (order, posted) = ranked_order(&mut all, &mut cursor);
     assert_eq!((order, posted), (std::vec![1], 1));

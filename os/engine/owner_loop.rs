@@ -11,7 +11,7 @@
 
 /// The event a pass publishes; public because the serving stage frames it.
 pub use crate::engine::objects::Event;
-use crate::engine::objects::{Admission, Handle, Instance};
+use crate::engine::objects::{Admission, Handle, Instance, InstanceState};
 use crate::gpu::runlist::Priority;
 use crate::Result;
 use alloc::{vec, vec::Vec};
@@ -159,8 +159,8 @@ pub struct Candidate<I = ()> {
     pub instance: I,
     pub id: u64,
     pub class: crate::engine::policy::schedule::Class,
-    /// The Instance's state code; 1 (ready) and 2 (running) may post.
-    pub state: u8,
+    /// Ready and Quiescing Instances may post.
+    pub state: InstanceState,
     /// The device channel this Instance's Step runs on; -1 when its Step may
     /// take the captured path.
     pub channel: i32,
@@ -171,9 +171,6 @@ pub struct Candidate<I = ()> {
     /// Earliest token deadline and earliest one still on time.
     pub deadlines: (Option<u64>, Option<u64>),
 }
-
-/// The state codes that may post a Step.
-pub const POSTABLE: [u8; 2] = [1, 2];
 
 /// Post in priority order: every Instance whose channel is on a higher
 /// runlist goes before one on a lower list, and within a runlist the rotation
@@ -206,7 +203,7 @@ pub fn post_ranked<I>(
     for priority in [Some(Priority::High), Some(Priority::Low), None] {
         for at in 0..all.len() {
             let index = (start + at) % all.len();
-            if !all[index].dispatch || !POSTABLE.contains(&all[index].state)
+            if !all[index].dispatch || !matches!(all[index].state, InstanceState::Ready | InstanceState::Quiescing)
                 || rank(&all[index]).map(&rank_priority) != priority
             {
                 continue;
@@ -359,7 +356,7 @@ pub unsafe fn pass_once(live: &mut Live, now: u64) -> core::result::Result<Pass,
         Some(Candidate {
             id: info.id,
             class: metadata.class,
-            state: info.state as u8,
+            state: instance.state(),
             channel: crate::step::Gpu::channel(&instance.engine),
             in_flight: 0,
             dispatch: false,

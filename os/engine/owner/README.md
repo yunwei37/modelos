@@ -30,7 +30,7 @@ its original methods directly; all access stays on the serialized owner core.
 ## Public interface
 
 `owner::Gpu`, the re-exported `Gpu` Step engine, with its native Binding for
-direct Runtime calls. `registry::{Info, state_code}` for the table.
+direct Runtime calls. `registry::Info` for the table; `InstanceState` owns state codes and names.
 
 ## Depends on
 

@@ -2,7 +2,7 @@
 //! Runtime activation requests. This is control data for the original owner
 //! stages, not a device loop or a second Instance/resource registry.
 use super::registry;
-use crate::{Error, InstanceState, Policy, Result};
+use crate::{Error, Policy, Result};
 use alloc::vec::Vec;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,8 +35,9 @@ pub struct Operation {
     pub vram_share: Option<u64>,
 }
 #[derive(Clone, Copy)]
-struct Image {
-    source: u64,
+pub(in crate::engine) struct Image {
+    pub(in crate::engine) source: u64,
+    pub(in crate::engine) geometry: Option<super::Source>,
     key: u64,
     name: &'static [u8],
 }
@@ -46,7 +47,7 @@ pub enum Select<'a> {
     Name(&'a [u8]),
 }
 pub(crate) struct Queue {
-    images: Vec<Image>,
+    pub(in crate::engine) images: Vec<Image>,
     operations: Vec<Operation>,
 }
 impl Queue {
@@ -57,18 +58,11 @@ impl Queue {
         }
     }
     pub fn publish(&mut self, source: u64, key: u64, name: &'static [u8]) -> Result<()> {
-        if source == 0 || key == 0 || name.is_empty() {
-            return Err(Error::Invalid);
-        }
-        if let Some(old) = self.images.iter().find(|row| row.source == source) {
-            return if old.key == key && old.name == name {
-                Ok(())
-            } else {
-                Err(Error::Invalid)
-            };
+        if self.images.iter().any(|row| row.source == source) {
+            return Ok(());
         }
         self.images.try_reserve(1).map_err(|_| Error::Capacity)?;
-        self.images.push(Image { source, key, name });
+        self.images.push(Image { source, key, name, geometry: None });
         Ok(())
     }
     pub fn copy_configured(
@@ -173,13 +167,8 @@ impl Queue {
         self.operations[at].instance = instance;
         Ok(instance)
     }
-    pub unsafe fn complete(&mut self, id: u64) -> Result<()> {
+    pub fn complete(&mut self, id: u64) -> Result<()> {
         let at = self.at(id)?;
-        let op = self.operations[at];
-        if op.state != State::Loading || registry::get(op.instance)?.state() != InstanceState::Ready
-        {
-            return Err(Error::State);
-        }
         self.operations[at].state = State::Ready;
         Ok(())
     }

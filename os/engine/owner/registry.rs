@@ -54,19 +54,6 @@ pub struct Info {
     /// A `copies/post` Instance rather than one the boot registered.
     pub copy: bool,
 }
-/// The numeric state code the management ABI reports for `state`.
-pub fn state_code(state: InstanceState) -> u64 {
-    match state {
-        InstanceState::Retired => 0,
-        InstanceState::Ready => 1,
-        InstanceState::Quiescing => 2,
-        InstanceState::Drained => 3,
-        InstanceState::Retained => 5,
-        InstanceState::Restoring => 6,
-        InstanceState::Parking => 7,
-        InstanceState::Activating => 8,
-    }
-}
 unsafe fn find(id: u64) -> Result<*mut Entry> {
     let mut p = *addr_of!(HEAD);
     while !p.is_null() {
@@ -251,7 +238,7 @@ pub unsafe fn id_by_name(name: &[u8]) -> Result<u64> {
 unsafe fn info(p: *mut Entry) -> Info {
     let (state, live) = if (*p).ready {
         let s = (*p).instance.assume_init_ref();
-        (state_code(s.state()), s.accounting().live)
+        (s.state() as u64, s.accounting().live)
     } else {
         (4, 0)
     };
@@ -263,18 +250,7 @@ unsafe fn info(p: *mut Entry) -> Info {
         copy: (*p).copy,
     }
 }
-/// The entry after `after` in registry order; `None` at the end of the list.
-pub unsafe fn next(after: u64) -> Result<Option<Info>> {
-    let p = if after == 0 {
-        *addr_of!(HEAD)
-    } else {
-        (*find(after)?).next
-    };
-    Ok((!p.is_null()).then(|| info(p)))
-}
-/// Every entry in registry order with its Instance when ready: one walk of
-/// the list, where `next` then `get` per entry walks it once per entry. Each
-/// entry lends disjoint class/share metadata and Instance fields.
+/// Every entry in registry order, lending its disjoint metadata and Instance.
 pub unsafe fn entries() -> impl Iterator<
     Item = (
         Info,

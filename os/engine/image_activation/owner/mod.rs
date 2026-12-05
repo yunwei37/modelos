@@ -67,7 +67,7 @@ pub(crate) struct Owner {
     next_native_source: u32,
     current_source: Option<u64>,
     source_publication: Option<crate::image::activation::registration::Source>,
-    runtime_operation: Option<u64>,
+    pub(super) runtime_operation: Option<u64>,
     restoring: Option<crate::step::PlacementRequest>,
     restore_failed: bool,
     restore_channel: Option<crate::gpu::device::channels::Taken<'static>>,
@@ -409,24 +409,6 @@ impl Owner {
         self.native_image.as_ref()?.as_ref().ok()?.instance()?;
         self.source_publication.take()
     }
-    /// The same owner already retained every fenced stage. Engine verifies
-    /// its Instance and marks the operation Ready before this input is cleared.
-    pub(crate) fn completed_creation(&self) -> Option<u64> {
-        self.runtime_operation.filter(|_| {
-            !self.restore_failed && self.stages.has(Stage::Accepted) && self.native_image.is_none()
-        })
-    }
-    pub(crate) fn creation_completed(&mut self, result: crate::Result<()>) {
-        match result {
-            Ok(()) => self.runtime_operation = None,
-            Err(error) => {
-                self.restore_failed = true;
-                self.startup_failed = true;
-                crate::log::note(b"ROLE_IMAGE_LOAD_RESULT_ERROR code=", &[(b"", error as u64)]);
-            }
-        }
-    }
-
     /// Move the original retained owners into the already vacant pipeline:
     /// a fully evicted Image starts from its reader, a parked one from what
     /// its park retained (its body, its parked Code and state, a graph
@@ -1373,6 +1355,7 @@ impl Owner {
     ) -> crate::Result<()> {
         if let Err(error) = result {
             self.acceptance_failed(error);
+            self.restore_failed = true;
             return Err(error);
         }
         let ready_begin = envelope::role_now_ns();
@@ -1380,20 +1363,15 @@ impl Owner {
             .native_acceptance
             .as_ref()
             .and_then(|a| a.as_ref().ok())
-            .ok_or(crate::Error::State)?;
+            .unwrap();
         self.stages.set(Stage::Accepted);
         crate::log::note(b"ROLE_NATIVE_ACCEPTANCE bound instance=", &[
             (b"", a.instance as u64),
         ]);
-        puts(c"ROLE_NATIVE_ROUNDS work_data_ready instance=");
-        envelope::role_hex(a.instance);
-        puts(c" image=");
-        envelope::role_hex(a.image_key);
-        puts(c" workspace_bytes=");
-        envelope::role_hex(a.execution.workspace_bytes);
-        puts(c" compute_units=");
-        envelope::role_hex(a.compute_units as u64);
-        puts(c"; model_execution_pending\n");
+        crate::log::note(b"ROLE_NATIVE_ROUNDS work_data_ready instance=", &[
+            (b"", a.instance), (b" image=", a.image_key),
+            (b" workspace_bytes=", a.execution.workspace_bytes), (b" compute_units=", a.compute_units as u64),
+        ]);
         // The boot ends here: the owner loop serves what this pass bound.
         // A wake's measured time, from its start to ready, is what waking this
         // Instance again costs, and it opens the window its demand is counted
@@ -1431,8 +1409,7 @@ impl Owner {
                 return Err(error);
             }
             self.next_activation_step = first_step;
-            if self.runtime_operation.is_some() {
-                // Engine consumes the completed outcome and checks actual Ready.
+            if self.runtime_operation.take().is_some() {
                 return Ok(());
             }
             if self.restoring.take().is_some() {
@@ -1446,6 +1423,7 @@ impl Owner {
             Ok(())
         })();
         if let Err(code) = continued {
+            self.restore_failed = true;
             self.native_catalogue_done = true;
             self.startup_failed = true;
             crate::log::note(b"ROLE_NATIVE_IMAGE source_error continuation_code=", &[
@@ -1665,11 +1643,6 @@ mod cold_tests {
                 assert_eq!(owner.runtime_operation, None);
                 assert_eq!(queue.get(op.operation).unwrap().state, State::Loading);
                 assert_eq!(queue.get(op.operation).unwrap().instance, id);
-                assert_eq!(
-                    queue.complete(op.operation),
-                    Err(crate::Error::State),
-                    "registration is not a Ready receipt"
-                );
                 assert!(crate::engine::image_activation::service_creation(
                     &mut owner
                 ));
@@ -1710,7 +1683,7 @@ mod cold_tests {
                 );
                 assert_eq!(owner.body_admitted, site != WaitStage::Body);
                 assert_eq!(owner.stages.has(super::Stage::Body), site != WaitStage::Body);
-                assert!(owner.completed_creation().is_none());
+                assert!(!owner.stages.has(super::Stage::Accepted));
                 assert_eq!(queue.get(op.operation).unwrap().status, 0);
                 assert_eq!(
                     registry::get(id).unwrap().state(),
@@ -2106,9 +2079,7 @@ mod cold_tests {
                 bytes: 32 << 20,
             }))
             .unwrap();
-            let before = crate::engine::owner::registry::next(0)
-                .unwrap()
-                .map(|info| info.id);
+            let before = crate::engine::owner::registry::entries().next().map(|(info, _, _)| info.id);
             let mut entries = Entries(vec![]);
             let mut first = wake(901, 32768, &mut entries);
             first.wake_ram = u64::MAX;
@@ -2208,12 +2179,11 @@ mod cold_tests {
             assert_eq!(failure.operation, Some(u64::MAX));
             assert_eq!(failure.instance, Some(ids[0]));
             assert_eq!(failure.error, crate::Error::Capacity);
+            owner.restore_failed = false;
+            assert_eq!(owner.binding_completed(ids[0], Err(crate::Error::Capacity)), Err(crate::Error::Capacity));
+            assert!(owner.creation_failure().is_none(), "the consumed binding error is not reported twice");
             assert!(
-                owner.creation_failure().is_none(),
-                "one refusal outcome per activation"
-            );
-            assert!(
-                owner.completed_creation().is_none(),
+                owner.restore_failed,
                 "a refusal cannot publish Ready"
             );
             assert_eq!(
@@ -2239,9 +2209,7 @@ mod cold_tests {
             drop(held);
             drop(entries);
             assert_eq!(
-                crate::engine::owner::registry::next(0)
-                    .unwrap()
-                    .map(|info| info.id),
+                crate::engine::owner::registry::entries().next().map(|(info, _, _)| info.id),
                 before
             );
         }

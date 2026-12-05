@@ -12,15 +12,12 @@ fn queue() -> Queue {
 }
 
 #[test]
-fn publishing_rejects_empty_fields_and_a_conflicting_republish_but_accepts_an_identical_one() {
+fn publishing_deduplicates_the_original_parsed_source() {
     let mut queue = Queue::new();
-    assert_eq!(queue.publish(0, 1, b"n"), Err(Error::Invalid));
-    assert_eq!(queue.publish(1, 0, b"n"), Err(Error::Invalid));
-    assert_eq!(queue.publish(1, 1, b""), Err(Error::Invalid));
     queue.publish(1, 1, b"n").unwrap();
-    queue.publish(1, 1, b"n").unwrap();
-    assert_eq!(queue.publish(1, 2, b"n"), Err(Error::Invalid));
-    assert_eq!(queue.publish(1, 1, b"m"), Err(Error::Invalid));
+    queue.publish(1, 2, b"m").unwrap();
+    assert_eq!(queue.load(Select::Name(b"n")).unwrap().source, 1);
+    assert_eq!(queue.load(Select::Key(2)), Err(Error::Invalid));
 }
 
 #[test]

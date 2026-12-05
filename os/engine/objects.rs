@@ -4,29 +4,45 @@ pub use crate::memory::state::prefix::{PrefixPublish, PrefixReceipt, PrefixResto
 pub use crate::resources::{execution::{Error, Result}, Work};
 /// Instance lifecycle. Admission, Steps and placement are legal only in
 /// `Ready`; every transition below is published by the core, never by an owner.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
 pub enum InstanceState {
     /// Built from an Image and registered, but no activation Step has fenced
     /// yet: the weights, initial state and channel that Requests need are not
     /// proven. dev: `native=None` with a null context is not a fenced
     /// activation, so an Instance in this state admits nothing.
-    Activating,
+    Activating = 8,
     /// An activation or placement Step fenced: admission, Steps and placement
     /// are legal.
-    Ready,
+    Ready = 1,
     /// Admission is closed; the last acknowledged Request publishes `Drained`.
-    Quiescing,
+    Quiescing = 2,
     /// No Request is live; `retire` and `park` are legal here.
-    Drained,
+    Drained = 3,
     /// The engine unloaded the Image; `load` is the only way back.
-    Retired,
+    #[default]
+    Retired = 0,
     /// Parked with its memory and channels intact; `activate` resumes it.
-    Retained,
+    Retained = 5,
     /// An activation, placement or restore Step owns the move into service.
-    Restoring,
+    Restoring = 6,
     /// A placement Step is posting the device copy out; the Image owner
     /// publishes Retained at its actual retirement fence.
-    Parking,
+    Parking = 7,
+}
+impl InstanceState {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Retired => "unloaded",
+            Self::Ready => "ready",
+            Self::Quiescing => "quiescing",
+            Self::Drained => "drained",
+            Self::Retained => "retained",
+            Self::Restoring => "restoring",
+            Self::Parking => "parking",
+            Self::Activating => "activating",
+        }
+    }
 }
 /// Per-Request progress; the owning Instance is the only writer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

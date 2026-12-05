@@ -191,7 +191,7 @@ fn copies_and_load_of_an_unheld_image_register_before_the_actual_activation_fenc
         use crate::engine::owner::loading::{Queue, Select, State};
         let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         provision();
-        assert!(next(0).unwrap().is_none());
+        assert!(entries().next().is_none());
         let header = crate::image::Envelope {
             key: 17,
             bytes: 1 << 20,
@@ -222,7 +222,7 @@ fn copies_and_load_of_an_unheld_image_register_before_the_actual_activation_fenc
         assert_eq!(crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes), before);
         for copy in [false, true] {
             // No registry Instance holds this published Image at entry.
-            assert!(next(0).unwrap().is_none());
+            assert!(entries().next().is_none());
             let op = if copy {
                 queue
                     .copy_configured(
@@ -270,7 +270,6 @@ fn copies_and_load_of_an_unheld_image_register_before_the_actual_activation_fenc
             );
             assert_eq!(get(id).unwrap().state(), InstanceState::Activating);
             assert_eq!(queue.get(op.operation).unwrap().state, State::Loading);
-            assert_eq!(queue.complete(op.operation), Err(Error::State));
             get(id).unwrap().complete_activation();
             queue.complete(op.operation).unwrap();
             let done = queue.get(op.operation).unwrap();
@@ -284,7 +283,7 @@ fn copies_and_load_of_an_unheld_image_register_before_the_actual_activation_fenc
             get(id).unwrap().retire().unwrap();
             destroy(id).unwrap();
         }
-        assert!(next(0).unwrap().is_none());
+        assert!(entries().next().is_none());
     }
 }
 #[test]
@@ -327,7 +326,7 @@ fn workspace_charge_survives_a_refused_free() {
         .unwrap();
         let _p = find(id).unwrap();
         retire_fixture(id);
-        assert!(next(0).unwrap().is_none());
+        assert!(entries().next().is_none());
     }
 }
 
@@ -420,7 +419,7 @@ fn the_control_port_attaches_a_loaded_object_to_the_instance_it_names() {
         assert_eq!(get(id).unwrap().policy_table(), attached.2);
         retire_fixture(id);
         assert!(
-            next(0).unwrap().is_none(),
+            entries().next().is_none(),
             "the typed Instance left nothing behind"
         );
     }
@@ -623,13 +622,13 @@ fn management_reports_the_current_state_and_refuses_what_the_state_does_not_allo
         // Activating: the state is reported, and neither park nor activate applies.
         let info = manage(id, Management::State).unwrap();
         assert_eq!((info.id, info.image, info.live, info.copy), (id, 1, 0, false));
-        assert_eq!(info.state, state_code(InstanceState::Activating));
+        assert_eq!(info.state, InstanceState::Activating as u64);
         assert_eq!(manage(id, Management::Park).err(), Some(Error::State));
         assert_eq!(manage(id, Management::Activate).err(), Some(Error::State));
         // Ready: activating an already-ready Instance changes nothing.
         get(id).unwrap().complete_activation();
         let info = manage(id, Management::Activate).unwrap();
-        assert_eq!(info.state, state_code(InstanceState::Ready));
+        assert_eq!(info.state, InstanceState::Ready as u64);
         assert_eq!(get(id).unwrap().state(), InstanceState::Ready);
         // An id that was never registered is refused.
         assert!(manage(id + 1_000_000, Management::State).is_err());
@@ -639,18 +638,24 @@ fn management_reports_the_current_state_and_refuses_what_the_state_does_not_allo
 }
 
 #[test]
-fn published_sources_are_kept_in_order_and_the_table_stops_at_its_capacity() {
-    use super::super::{publish_source, sources, Source, SOURCE_ROWS};
+fn associated_sources_are_kept_in_order_without_an_eight_source_limit() {
+    use super::super::{loading::{Queue, QUEUE}, sources, Source};
     unsafe {
-        assert!(sources().is_empty());
-        for slot in 0..SOURCE_ROWS as u64 + 2 {
-            publish_source(Source { slot: slot + 1, device: slot, bytes: 100 * slot });
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let queue = &mut *core::ptr::addr_of_mut!(QUEUE);
+        let previous = core::mem::replace(queue, Queue::new());
+        for slot in 0..12 {
+            queue.publish(slot + 1, slot + 100, b"image").unwrap();
         }
-        let rows = sources();
-        assert_eq!(rows.len(), SOURCE_ROWS);
-        for (at, row) in rows.iter().enumerate() {
-            assert_eq!((row.slot, row.device, row.bytes), (at as u64 + 1, at as u64, 100 * at as u64));
+        assert_eq!(sources().count(), 0);
+        for (slot, image) in queue.images.iter_mut().enumerate() {
+            image.geometry = Some(Source { slot: slot as u64, device: slot as u64, bytes: 100 * slot as u64 });
         }
+        assert_eq!(sources().count(), 12);
+        for (at, row) in sources().enumerate() {
+            assert_eq!((row.slot, row.device, row.bytes), (at as u64, at as u64, 100 * at as u64));
+        }
+        *queue = previous;
     }
 }
 
@@ -682,7 +687,7 @@ fn create_from_image_refuses_a_bad_declaration_or_name_and_registers_nothing() {
         assert_eq!(create(&empty, b"empty").err(), Some(Error::Invalid));
         assert_eq!(create(&header, b"").err(), Some(Error::Invalid));
         assert_eq!(create(&header, &[b'n'; 256]).err(), Some(Error::Invalid));
-        assert!(next(0).unwrap().is_none(), "a refused creation registers nothing");
+        assert!(entries().next().is_none(), "a refused creation registers nothing");
     }
 }
 

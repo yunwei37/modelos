@@ -629,7 +629,7 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
                 id,
                 info.as_ref().map_or(
                     if verb == Verb::Unload && error.is_some() { 4 } else { 0 },
-                    |info| engine::owner::registry::state_code(info.state()),
+                    |info| info.state() as u64,
                 ),
                 if verb == Verb::Unload && error.is_none() { 0 }
                 else { info.map_or(0, |info| info.accounting().live) },
@@ -714,7 +714,7 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
         }
         Route::NativeImages => {
             json.write_str("{\"native_sources\":[")?;
-            for (i, row) in engine::sources().iter().enumerate() {
+            for (i, row) in engine::sources().enumerate() {
                 if i != 0 {
                     json.write_char(',')?;
                 }
@@ -730,25 +730,14 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
             json.write_str("]}")
         }
         Route::ControlStats => {
-            const STATES: &[&str] = &[
-                "unloaded",
-                "ready",
-                "quiescing",
-                "drained",
-                "failed",
-                "retained",
-                "restoring",
-                "parking",
-                "activating",
-            ];
             json.write_str("{\"models\":[")?;
             for (index, (info, _, instance)) in unsafe { engine::owner::registry::entries() }.enumerate() {
                 if index != 0 {
                     json.write_char(',')?;
                 }
+                let state = instance.as_ref().map_or("failed", |instance| instance.state().name());
                 let name = instance.and_then(|instance| core::str::from_utf8(instance.image().name()).ok())
                     .unwrap_or("unknown");
-                let state = STATES[info.state as usize];
                 json.write_str("{\"id\":\"")?;
                 if info.copy {
                     write!(json, "native-copy-{}", info.id)?;

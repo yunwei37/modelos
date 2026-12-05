@@ -69,11 +69,9 @@ pub mod registry;
 
 /// The first live Instance, or `None` while none is registered.
 ///
-/// The registry's own cursor is (id, state, channel) tuples an Instance
-/// manages; a caller that wants to serve the boot's Image asks this, not the
-/// table.
+/// A caller serving the boot's Image uses the registry's existing order.
 pub unsafe fn first_instance() -> Option<u64> {
-    registry::next(0).ok().flatten().map(|info| info.id)
+    registry::entries().next().map(|(info, _, _)| info.id)
 }
 
 /// Create an Instance from the Image alone: no C context, no source copy.
@@ -130,27 +128,9 @@ pub unsafe fn flush_all_prefixes() -> Result<()> {
 /// Catalogue source geometry published for control clients.
 pub use crate::image::activation::registration::Source;
 
-pub const SOURCE_ROWS: usize = 8;
-static mut SOURCES: [Source; SOURCE_ROWS] = [Source {
-    slot: 0,
-    device: 0,
-    bytes: 0,
-}; SOURCE_ROWS];
-static mut SOURCE_COUNT: usize = 0;
-
-/// Record one enumerated source. Called once per Image, in catalogue order.
-pub unsafe fn publish_source(source: Source) {
-    let at = SOURCE_COUNT;
-    if at >= SOURCE_ROWS {
-        return;
-    }
-    SOURCES[at] = source;
-    SOURCE_COUNT = at + 1;
-}
-
-/// The sources enumerated so far, in catalogue order.
-pub fn sources() -> &'static [Source] {
-    unsafe { core::slice::from_raw_parts((&raw const SOURCES).cast::<Source>(), SOURCE_COUNT) }
+/// The sources whose Instance has been associated, in catalogue order.
+pub fn sources() -> impl Iterator<Item = &'static Source> {
+    unsafe { (&*core::ptr::addr_of!(loading::QUEUE)).images.iter().filter_map(|image| image.geometry.as_ref()) }
 }
 
 /// Existing Instance lifecycle commands, serialized by the serving owner.
@@ -197,7 +177,7 @@ pub fn manage(id: u64, action: Management) -> Result<registry::Info> {
         Ok(registry::Info {
             id,
             image: instance.image().key(),
-            state: registry::state_code(instance.state()),
+            state: instance.state() as u64,
             live: instance.accounting().live,
             copy: registry::is_copy(id),
         })
