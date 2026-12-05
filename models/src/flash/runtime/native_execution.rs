@@ -348,11 +348,7 @@ impl<'a> NativeExecutionFrame<'a> {
         entries: &mut [u32],
     ) {
         let role = model.live().residency;
-        let Some(pointer) = self.port_host(role.va)
-        else {
-            return;
-        };
-        let table = core::slice::from_raw_parts(pointer.cast::<i32>(), role.bytes as usize / 4);
+        let table = core::slice::from_raw_parts(self.readbacks.get()[2].cast::<i32>(), role.bytes as usize / 4);
         for (entry, &slot) in table.iter().enumerate() {
             if let Some(cell) = entries.get_mut(slot as usize) {
                 *cell = entry as u32;
