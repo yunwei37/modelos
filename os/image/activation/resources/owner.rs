@@ -797,7 +797,7 @@ pub(crate) struct Resources<'c> {
     metadata: Option<MemoryRegion<CoherentRam>>,
     templates: Option<MemoryRegion<CoherentRam>>,
     zero: Option<MemoryRegion<CoherentRam>>,
-    command: Option<MemoryRegion<CoherentRam>>,
+    pub(crate) command: Option<MemoryRegion<CoherentRam>>,
     input_arena: Option<MemoryRegion<CoherentRam>>,
     native_arena: Option<MemoryRegion<CoherentRam>>,
     pool: *mut Option<Pool>,
@@ -1483,7 +1483,7 @@ impl<'c> Resources<'c> {
             || (i == 6 && self.kv_layout.state.metadata_source_bytes == 0)
             || (i == 7 && self.kv_layout.state.metadata_bytes == 0)
     }
-    unsafe fn mapping(&self, i: usize) -> Result<&'static Mapping> {
+    pub(crate) unsafe fn mapping(&self, i: usize) -> Result<&'static Mapping> {
         (*self.slots.add(i))
             .mapped
             .as_ref()

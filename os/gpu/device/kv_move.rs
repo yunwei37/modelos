@@ -4,7 +4,6 @@
 use crate::{
     gpu::{copy, device::{mover::Mover, space::{Reservation, Space}},
         execution::GpuDevice, page_tables::{Mapping, PendingUpdate}, program::CopyOperands},
-    image::activation::retirement::Allocation,
     memory::{CoherentRam, MemoryRegion, Move, Tier},
     platform::objects,
     step::{Device, Node, Op, Status, Step},
@@ -13,7 +12,7 @@ use crate::{
 use alloc::{boxed::Box, vec::Vec};
 
 #[derive(Clone, Copy)]
-enum Phase { Setup, Alias, Copy, Remap, Unalias, Finish }
+enum Phase { Setup, Alias, Copy, Remap, Unalias }
 
 /// Stationary through the COPY/MMU fences, including the owner's reset drain.
 pub(crate) struct BlockMove {
@@ -22,8 +21,6 @@ pub(crate) struct BlockMove {
     plan: Option<Move>,
     lease: Option<copy::Lease<'static>>,
     device: Option<GpuDevice<'static, 'static>>,
-    frame: Option<MemoryRegion<CoherentRam>>,
-    command: Allocation,
     alias: Option<Reservation>,
     update: Option<PendingUpdate<u64>>,
     step: Option<Step<'static>>,
@@ -52,48 +49,25 @@ impl BlockMove {
         };
         Ok(Some(Box::new(Self {
             instance, source, plan: Some(plan), lease, device: None,
-            frame: None, command: Allocation::default(), alias: None, update: None,
+            alias: None, update: None,
             step: None, operands: Vec::new(),
             phase: Phase::Setup,
         })))
     }
     /// Completion releases the hold only after COPY and all MMU updates fence.
-    /// The existing owner supplies reset after an error; no new work is posted.
-    pub(crate) unsafe fn poll(&mut self, space: &mut Space<'_>, native: &mut GpuDevice<'static, 'static>, reset: bool) -> Result<bool> {
+    /// The existing owner retains its idle command staging and supplies reset
+    /// after an error; no new work is posted during reset.
+    pub(crate) unsafe fn poll(
+        &mut self, space: &mut Space<'_>, native: &mut GpuDevice<'static, 'static>,
+        (command, mapping): (&MemoryRegion<CoherentRam>, &'static Mapping), reset: bool,
+    ) -> Result<bool> {
         let result = (|| {
-            if let Some(pending) = self.command.pending.take() {
-                match pending.finish(space) {
-                    Ok(mapped) => self.command.mapped = Some(mapped),
-                    Err((error, pending)) => {
-                        self.command.pending = Some(pending);
-                        return if error == crate::memory::Error::Busy { Ok(false) } else { Err(Error::Engine) };
-                    }
-                }
-            }
             if let Some(update) = self.update.as_mut() {
                 if !space.poll_update(update).map_err(|_| Error::Engine)? { return Ok(false) }
                 self.update = None;
             }
             match self.phase {
                 Phase::Setup => {
-                    if self.frame.is_none() {
-                        let count = self.source.bytes().div_ceil(crate::gpu::dma::COPY_CHUNK_BYTES) as usize;
-                        let bytes = (crate::gpu::dma::batch_words(count).map_err(|_| Error::Capacity)? as u64 * 4 + 4).next_multiple_of(4096);
-                        self.frame = Some(MemoryRegion::allocate(crate::memory::Kind::Program, bytes, 4096).map_err(|_| Error::Capacity)?);
-                        let id = self.frame.as_ref().unwrap().object();
-                        self.command.id = Some(id);
-                        self.command.reservation = Some(space.reserve_object(id, 4096).map_err(|_| Error::Capacity)?);
-                    }
-                    if self.command.mapped.is_none() {
-                        match space.map(self.command.id.unwrap(), 0, self.command.reservation.take().unwrap()) {
-                            Ok(pending) => self.command.pending = Some(pending),
-                            Err((_, reservation)) => {
-                                self.command.reservation = Some(reservation);
-                                return Err(Error::Engine);
-                            }
-                        }
-                        return Ok(false);
-                    }
                     let plan = self.plan.as_ref().unwrap();
                     self.alias = Some(space.reserve(plan.object().bytes, 2 << 20).map_err(|_| Error::Capacity)?);
                     self.update = Some(space.update_move(plan, self.source, self.alias.as_ref(), 0)
@@ -114,8 +88,7 @@ impl BlockMove {
                 }
                 Phase::Copy => {
                     if let Some(step) = self.step.as_mut() {
-                        let mapping: &'static Mapping = &*(self.command.mapped.as_ref().unwrap().mapping() as *const Mapping);
-                        let mut device = Mover::over_command(self.frame.as_ref().unwrap(), self.device.as_mut().unwrap_or(native), mapping);
+                        let mut device = Mover::over_command(command, self.device.as_mut().unwrap_or(native), mapping);
                         if let Some(done) = device.poll()? { step.complete(done)? }
                         if reset {
                             step.cancel();
@@ -169,11 +142,6 @@ impl BlockMove {
                     if let Some(lease) = self.lease.take() {
                         if let Err(lease) = lease.release() { self.lease = Some(lease); return Err(Error::State) }
                     }
-                    self.phase = Phase::Finish;
-                }
-                Phase::Finish => {
-                    if !self.command.retire(space)? { return Ok(false) }
-                    MemoryRegion::retire_slot(&mut self.frame).map_err(|_| Error::Engine)?;
                     return Ok(true);
                 }
             }

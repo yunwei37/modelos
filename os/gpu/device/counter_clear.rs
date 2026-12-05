@@ -110,105 +110,96 @@ impl Clear {
         result
     }
     unsafe fn advance(&mut self, space: &mut Space<'_>) -> Result<bool> {
-        if let Some(step) = self.step.as_mut() {
-            let mut slots = SlotDevice {
-                inflight: &mut self.map,
-                space: &mut *space,
-            };
-            if let Some(done) = slots.poll()? {
-                step.complete(done)?;
-            }
-            if let Some(device) = self.device.as_mut() {
-                if let Some(done) = device.poll()? {
-                    step.complete(done)?;
-                }
-            }
-            if let Some(error) = step.failure() {
-                return Err(error);
-            }
-            if !self.clearing && self.mapping.mapped.is_some() {
-                if !slots
-                    .space
-                    .pause_counter_notifications()
-                    .map_err(|_| Error::Engine)?
-                {
-                    return Ok(false);
-                }
-                let cpu = self.frame.as_ref().unwrap().pointer();
-                let map: &'static Mapping =
-                    &*(self.mapping.mapped.as_ref().unwrap().mapping() as *const Mapping);
-                let va = map.virtual_address();
-                let signal: &'static UnsafeCell<u32> = &*cpu.add(256).cast();
-                ptr::write_volatile(signal.get(), 0);
-                let words = access::clear_program(va + 256, 1);
-                ptr::copy_nonoverlapping(words.as_ptr(), cpu.cast(), words.len());
-                if self.device.is_none() {
-                    cpu.add(4096).cast::<&'static Mapping>().write(map);
-                    let taken = self.taken.take().ok_or(Error::State)?;
-                    self.device = Some(GpuDevice::new(taken.channel));
-                }
-                let maps: &'static [&'static Mapping] = core::slice::from_raw_parts(
-                    cpu.add(4096).cast(),
-                    1,
-                );
-                let offset = va - maps[0].virtual_address();
-                let push =
-                    crate::memory::state::transfer::MappedRange::new(maps[0], offset, (words.len() as u64) * 4);
-                let submission = Submission::new(push, signal, 1, maps);
-                self.device.as_mut().unwrap().prepare(submission);
-                slots.space.begin_counter_clear();
-                step.append(Node {
-                    device: 1,
-                    op: Op::Gpu,
-                    after: 0,
-                });
-                step.seal();
-                self.clearing = true;
-            }
-            if step.status() != Status::Complete {
-                match self.device.as_mut() {
-                    Some(device) => step.post_ready(&mut [&mut slots, device])?,
-                    None => step.post_ready(&mut [&mut slots])?,
-                };
+        if self.step.is_none() {
+            if space.counter_armed() {
                 return Ok(false);
             }
-            self.device.as_mut().ok_or(Error::State)?.clear_prepared();
-            self.step = None;
-            self.clearing = false;
-            return space
-                .arm_counter_notifications()
-                .map_err(|_| Error::Engine);
+            if self.frame.is_none() {
+                let bytes = 4096 + size_of::<&Mapping>();
+                let bytes = (bytes + 4095) & !4095;
+                self.frame =
+                    Some(MemoryRegion::allocate(crate::memory::Kind::Program, bytes as u64, 4096).map_err(|_| Error::Capacity)?);
+                let frame = self.frame.as_ref().unwrap();
+                self.mapping.id = Some(frame.object());
+                self.mapping.reservation = Some(
+                    space
+                        .reserve_object(frame.object(), 4096)
+                        .map_err(|_| Error::Capacity)?,
+                );
+            }
+            self.sequence += 1;
+            let mut step = Step::open(self.sequence, &[]);
+            if self.mapping.mapped.is_none() {
+                step.append(Node {
+                    device: 0,
+                    op: Op::Map { batch: SlotBatch::new(&mut self.mapping, 0, 1) },
+                    after: 0,
+                });
+            }
+            self.step = Some(step);
         }
-        if space.counter_armed() {
+        let step = self.step.as_mut().unwrap();
+        let mut slots = SlotDevice {
+            inflight: &mut self.map,
+            space: &mut *space,
+        };
+        if let Some(done) = slots.poll()? {
+            step.complete(done)?;
+            let cpu = self.frame.as_ref().unwrap().pointer();
+            let map = self.mapping.mapped.as_ref().unwrap().mapping();
+            let words = access::clear_program(map.virtual_address() + 256, 1);
+            ptr::copy_nonoverlapping(words.as_ptr(), cpu.cast(), words.len());
+            cpu.add(4096).cast::<&'static Mapping>().write(&*(map as *const Mapping));
+        }
+        if let Some(device) = self.device.as_mut() {
+            if let Some(done) = device.poll()? {
+                step.complete(done)?;
+            }
+        }
+        if let Some(error) = step.failure() {
+            return Err(error);
+        }
+        if !self.clearing && self.mapping.mapped.is_some() {
+            if !slots
+                .space
+                .pause_counter_notifications()
+                .map_err(|_| Error::Engine)?
+            {
+                return Ok(false);
+            }
+            let cpu = self.frame.as_ref().unwrap().pointer();
+            let signal: &'static UnsafeCell<u32> = &*cpu.add(256).cast();
+            if self.device.is_none() {
+                let taken = self.taken.take().ok_or(Error::State)?;
+                self.device = Some(GpuDevice::new(taken.channel));
+            }
+            let maps: &'static [&'static Mapping] = core::slice::from_raw_parts(
+                cpu.add(4096).cast(),
+                1,
+            );
+            let push =
+                crate::memory::state::transfer::MappedRange::new(maps[0], 0, 18 * 4);
+            let submission = Submission::new(push, signal, 1, maps);
+            self.device.as_mut().unwrap().prepare(submission);
+            slots.space.begin_counter_clear();
+            step.append(Node {
+                device: 1,
+                op: Op::Gpu,
+                after: 0,
+            });
+            step.seal();
+            self.clearing = true;
+        }
+        if step.status() != Status::Complete {
+            match self.device.as_mut() {
+                Some(device) => step.post_ready(&mut [&mut slots, device])?,
+                None => step.post_ready(&mut [&mut slots])?,
+            };
             return Ok(false);
         }
-        if self.frame.is_none() {
-            let bytes = 4096 + size_of::<&Mapping>();
-            let bytes = (bytes + 4095) & !4095;
-            self.frame =
-                Some(MemoryRegion::allocate(crate::memory::Kind::Program, bytes as u64, 4096).map_err(|_| Error::Capacity)?);
-            let frame = self.frame.as_ref().unwrap();
-            self.mapping.id = Some(frame.object());
-            self.mapping.reservation = Some(
-                space
-                    .reserve_object(frame.object(), 4096)
-                    .map_err(|_| Error::Capacity)?,
-            );
-        }
-        self.sequence += 1;
-        let mut step = Step::open(self.sequence, &[]);
-        step.append(Node {
-            device: 0,
-            op: Op::Map {
-                batch: SlotBatch::new(&mut self.mapping, 0, 1),
-            },
-            after: 0,
-        });
-        step.post_ready(&mut [&mut SlotDevice {
-            inflight: &mut self.map,
-            space,
-        }])?;
-        self.step = Some(step);
-        Ok(false)
+        self.device.as_mut().ok_or(Error::State)?.clear_prepared();
+        self.step = None;
+        self.clearing = false;
+        space.arm_counter_notifications().map_err(|_| Error::Engine)
     }
 }

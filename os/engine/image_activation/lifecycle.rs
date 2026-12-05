@@ -172,7 +172,9 @@ impl Resident {
     ) -> Result<(bool, bool)> {
         let instance = crate::engine::owner::registry::get(self.instance)?;
         if let Some(moving) = block.as_mut().filter(|b| b.instance == self.instance) {
-            if !moving.poll(space, instance.engine.native.as_mut().ok_or(Error::State)?.device_mut(), self.down == Some(Down::Draining))? {
+            let resources = self.resources.as_ref().ok_or(Error::State)?;
+            if !moving.poll(space, instance.engine.native.as_mut().ok_or(Error::State)?.device_mut(),
+                (resources.command.as_ref().unwrap(), resources.mapping(3)?), self.down == Some(Down::Draining))? {
                 return Ok((false, false));
             }
             *block = None;

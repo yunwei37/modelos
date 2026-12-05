@@ -212,20 +212,13 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
         let done = mover.poll().unwrap().unwrap();
         assert_eq!(mover.device.channel().link(), 4096 * 1_000_000_000 / done.busy_ns);
         let mut device = mover.into_device().ok().unwrap();
-        let mut borrowed = Mover::with_device(
-            &mut device,
-            (MappedRange::new(&maps[2], 0, 512), core::slice::from_raw_parts_mut(command.pointer().cast(), 128)),
-            (MappedRange::new(&maps[2], 1024, 4), signal),
-        );
+        let signal = &*command.pointer().add(4092).cast::<UnsafeCell<u32>>();
+        let mut borrowed = Mover::over_command(&command, &mut device, &maps[2]);
         let ticket = Ticket { step: 10, op: 0 };
         assert_eq!(borrowed.post(ticket, &Op::Move { plan: &upload }, &[]), Ok(Posted::Accepted));
         assert!(borrowed.poll().unwrap().is_none());
         drop(borrowed); // The original device retains the accepted ticket between owner passes.
-        let mut borrowed = Mover::with_device(
-            &mut device,
-            (MappedRange::new(&maps[2], 0, 512), core::slice::from_raw_parts_mut(command.pointer().cast(), 128)),
-            (MappedRange::new(&maps[2], 1024, 4), signal),
-        );
+        let mut borrowed = Mover::over_command(&command, &mut device, &maps[2]);
         assert_eq!(borrowed.post(ticket, &Op::Move { plan: &upload }, &[]), Ok(Posted::Busy));
         signal.get().write_volatile(1);
         let done = borrowed.poll().unwrap().unwrap();
