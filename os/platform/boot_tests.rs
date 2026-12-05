@@ -274,7 +274,7 @@ mod image_stage {
             assert_eq!(&name[..5], b"model");
             assert_eq!(instance.image().key(), 77);
             assert_eq!(instance.image().bounds().max_batch, 2);
-            assert_eq!(instance.policy(), crate::Policy::Deadline);
+            assert_eq!(instance.policy, crate::Policy::Deadline);
             assert_eq!(
                 instance.state(),
                 crate::engine::objects::InstanceState::Activating

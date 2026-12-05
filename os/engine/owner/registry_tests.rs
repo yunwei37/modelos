@@ -105,6 +105,19 @@ fn retirement_refusal_keeps_the_live_instance() {
         provision();
         let id = registered();
         let before = get(id).unwrap().state();
+        let slots = crate::engine::objects::tests::host::slots();
+        get(id).unwrap().engine.planned_slot = Some((crate::Phase::Decode, 0, slots.reserve().unwrap()));
+        let mut peer = crate::net::stack::tests::Peer::new(1);
+        peer.connect();
+        let mut requests = [crate::server::stage::Connection {
+            used: true, phase: crate::server::stage::Phase::Body,
+            route: crate::server::http::Route::Policy { instance: id, policy: Policy::RoundRobin },
+            ..crate::server::stage::Connection::EMPTY
+        }];
+        crate::server::serve::reply(&mut requests, &mut [0; 512]).unwrap();
+        assert_eq!(get(id).unwrap().policy, Policy::RoundRobin);
+        assert!(get(id).unwrap().engine.planned_slot.is_none());
+        assert!(slots.reserve().is_some(), "the policy route releases its prepared slot immediately");
         // The same retirement refusal that can retain an AP's runtime must
         // retain the same live Instance until its activation actually finishes.
         assert_eq!(crate::engine::stop_for(id), Err(Error::State));
@@ -394,7 +407,7 @@ fn the_control_port_attaches_a_loaded_object_to_the_instance_it_names() {
         .expect("the Image alone must be enough");
         let instance = get(id).unwrap();
         assert_eq!(instance.image().bounds().max_batch, 2);
-        assert_eq!(instance.policy(), Policy::Lru);
+        assert_eq!(instance.policy, Policy::Lru);
         assert_eq!(instance.state(), InstanceState::Activating);
         let attached = crate::engine::attach_policy(id, crate::engine::policy::loaded::tests::sample())
             .expect("the built sample attaches");

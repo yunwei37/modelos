@@ -188,7 +188,7 @@ pub fn admit_body(
 ) -> Result<(usize, usize)> {
     let (identity, instance) = owner;
     connection.instance = identity;
-    let admission = (|| -> Result<(usize, Option<Error>, usize, u64)> {
+    let admission = (|| -> Result<(usize, Option<Error>, u64)> {
         let mut storage: [Request<'_>; 128] = [Request {
             id: 0,
             budget: 0,
@@ -223,17 +223,27 @@ pub fn admit_body(
             connection.have = required;
             bytes / 4
         } else {
-            body::align(slice, scratch_words)?
+            let count = slice.len() / 4;
+            if slice.len() % 4 != 0 || count > scratch_words.len() {
+                return Err(Error::Capacity);
+            }
+            for (word, bytes) in scratch_words.iter_mut().zip(slice.as_chunks::<4>().0) {
+                *word = u32::from_le_bytes(*bytes);
+            }
+            count
         };
-        if connection.phase == Phase::Body {
-            connection.phase = Phase::Adopt;
-        }
-        let decoded = body::decode(
+        let first = connection.phase == Phase::Body;
+        let pending = body::decode(
             &scratch_words[..count_words],
-            body::MAX_REQUESTS,
+            (!first).then_some((connection.count - connection.admitted_rows) as usize),
             &mut storage,
         )?;
-        let pending = &decoded[connection.admitted_rows as usize..];
+        if first {
+            connection.count = pending.len() as u32;
+            connection.length += body::HEADER_WORDS * 4;
+            connection.body -= body::HEADER_WORDS * 4;
+            connection.phase = Phase::Adopt;
+        }
         let deadline = (connection.request_deadline != 0).then_some(connection.request_deadline);
         let interval = (connection.token_interval != 0).then_some(connection.token_interval);
         let queue = instance.queue();
@@ -276,19 +286,22 @@ pub fn admit_body(
                 }
             }
         }
+        let consumed = pending[..admitted].iter().map(|row| (body::REQUEST_WORDS + row.prompt.len()) * 4).sum::<usize>();
+        connection.length += consumed;
+        connection.body -= consumed;
         connection.state_tokens = pending[admitted..].iter().fold(0u32, |sum, row| {
             sum.saturating_add((row.prompt.len() as u32).saturating_add(row.budget))
         });
         let refused_demand = pending
             .get(admitted)
             .map_or(0, |row| row.prompt.len() as u64 + u64::from(row.budget));
-        Ok((admitted, refused, decoded.len(), refused_demand))
+        Ok((admitted, refused, refused_demand))
     })();
     if admission.is_err() && connection.phase == Phase::Body && connection.text_id != 0 {
         crate::server::text_binding::drop(connection.text_id);
         connection.text_id = 0;
     }
-    let (admitted, refused, count, refused_demand) = admission?;
+    let (admitted, refused, refused_demand) = admission?;
     if refused.is_some_and(|error| !matches!(error, Error::Capacity | Error::State)) {
         connection.state_tokens = 0;
     }
@@ -305,7 +318,6 @@ pub fn admit_body(
             });
         }
     }
-    connection.count = count as u32;
     connection.live += admitted as u32;
     connection.admitted_rows += admitted as u32;
     if admitted != 0 {
@@ -702,8 +714,12 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
         Route::Policy { instance, policy } => {
             let (result, policy, placement) = match unsafe { engine::owner::registry::get(instance) } {
                 Ok(instance) => {
-                    let result = instance.set_policy(policy);
-                    let policy = instance.policy();
+                    let result = if instance.step_in_flight() { Err(Error::State) } else {
+                        instance.engine.set_placement(policy.placement());
+                        instance.policy = policy;
+                        Ok(())
+                    };
+                    let policy = instance.policy;
                     (result, policy, policy.placement())
                 }
                 Err(error) => (Err(error), policy, engine::policy::abi::Placement::NONE),

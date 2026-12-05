@@ -558,7 +558,7 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
     assert_eq!(c.live, 1);
     assert_eq!(c.phase, Phase::Stream);
     assert_eq!(c.input, original, "binary admission retains the original bytes");
-    assert!(body_range(&c).is_some());
+    assert_eq!(body_range(&c), Some(33..49));
     assert_eq!(c.pending_state_tokens(), Some(5));
     instance.cancel(1, occupied[0]).unwrap();
     let mut events = [None; 16];
@@ -570,10 +570,11 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
             (19, &mut instance),
             11,
             &mut c,
-            &mut words,
+            &mut words[..4],
         ),
         Ok((1, 0))
     );
+    assert!(words[4..].iter().all(|&word| word == 0xdeadbeef));
     assert_eq!(c.admitted_rows, 2);
     assert_eq!(c.live, 2);
     assert_eq!(c.input, original);

@@ -56,17 +56,6 @@ impl<'a, R: ControllerRegisters> NvmeBlockQueue<'a, R> {
             commands,
         }
     }
-    /// A completed command is released only once its GPU visibility fence holds.
-    fn visibility(&mut self) -> Result<Option<Result<()>>> {
-        for record in self.commands.iter_mut().filter(|c| c.result.is_some()) {
-            let (location, bytes) = record.data.unwrap();
-            if !self.address.visibility(location, bytes, true, false)? { continue; }
-            let result = record.result.take().unwrap();
-            *record = DmaTransfer::empty();
-            return Ok(Some(result));
-        }
-        Ok(None)
-    }
 }
 impl<R: ControllerRegisters> BlockQueue for NvmeBlockQueue<'_, R> {
     // The SQ retains one empty entry to distinguish full from empty. The
@@ -113,21 +102,20 @@ impl<R: ControllerRegisters> BlockQueue for NvmeBlockQueue<'_, R> {
         }
     }
     fn poll(&mut self) -> Result<Option<Result<()>>> {
-        if let Some(done) = self.visibility()? {
-            return Ok(Some(done));
-        }
         let (queue, registers) = self.controller.io()?;
-        let Some(done) = queue.poll(registers)? else {
-            return Ok(None);
-        };
-        // Queue already matched the device CID to this retained command slot.
-        let record = &mut self.commands[done.cookie as usize];
-        record.result = Some(if done.succeeded() {
-            Ok(())
-        } else {
-            Err(Error::Engine)
-        });
-        self.visibility()
+        if let Some(done) = queue.poll(registers)? {
+            // Queue already matched the device CID to this retained command slot.
+            self.commands[done.cookie as usize].result = Some(if done.succeeded() { Ok(()) } else { Err(Error::Engine) });
+        }
+        // Harvest first, then visit each pending GPU visibility fence only once.
+        for record in self.commands.iter_mut().filter(|c| c.result.is_some()) {
+            let (location, bytes) = record.data.unwrap();
+            if !self.address.visibility(location, bytes, true, false)? { continue; }
+            let result = record.result.take().unwrap();
+            *record = DmaTransfer::empty();
+            return Ok(Some(result));
+        }
+        Ok(None)
     }
 }
 

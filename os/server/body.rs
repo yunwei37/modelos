@@ -38,33 +38,33 @@ pub struct Request<'a> {
     pub prompt: &'a [u32],
 }
 
-/// Decode a complete word-aligned request before the owner admits any row.
+/// Validate a complete body on first entry (`pending == None`). Later calls
+/// decode only its retained, already-validated suffix of `pending` rows.
 pub fn decode<'a>(
     raw: &'a [u32],
-    batch: usize,
+    pending: Option<usize>,
     storage: &'a mut [Request<'a>],
 ) -> Result<&'a [Request<'a>]> {
-    if raw.len() < HEADER_WORDS
-        || raw[0] != MAGIC
-        || raw[1] != VERSION
-        || raw[2] as usize != (raw.len() - HEADER_WORDS) * size_of::<u32>()
-    {
-        return Err(Error::Invalid);
-    }
-    let count = raw[3] as usize;
-    if count == 0 || count > batch {
-        return Err(Error::Invalid);
-    }
-    if count > MAX_REQUESTS {
-        return Err(Error::Capacity);
-    }
-
+    let validate = pending.is_none();
+    let (raw, count) = if let Some(count) = pending {
+        (raw, count)
+    } else {
+        if raw.len() < HEADER_WORDS
+            || raw[0] != MAGIC
+            || raw[1] != VERSION
+            || raw[2] as usize != (raw.len() - HEADER_WORDS) * size_of::<u32>()
+            || raw[3] == 0 || raw[3] as usize > MAX_REQUESTS
+        {
+            return Err(Error::Invalid);
+        }
+        (&raw[HEADER_WORDS..], raw[3] as usize)
+    };
     if storage.len() < count {
         return Err(Error::Capacity);
     }
-    let mut at = HEADER_WORDS;
+    let mut at = 0;
     for index in 0..count {
-        if at + REQUEST_WORDS > raw.len() {
+        if validate && at + REQUEST_WORDS > raw.len() {
             return Err(Error::Invalid);
         }
         let id = raw[at];
@@ -73,12 +73,12 @@ pub fn decode<'a>(
         let start = at + REQUEST_WORDS;
         // Empty prompts, zero output budgets and body overruns are refused before any row is
         // admitted.
-        if tokens == 0 || budget == 0 || start + tokens > raw.len() {
+        if validate && (tokens == 0 || budget == 0 || start + tokens > raw.len()) {
             return Err(Error::Invalid);
         }
         // Ids name Requests within one session once assigned, so a repeated nonzero id would
         // leave the second Request unreachable.
-        if id != 0 && storage[..index].iter().any(|earlier| earlier.id == id) {
+        if validate && id != 0 && storage[..index].iter().any(|earlier| earlier.id == id) {
             return Err(Error::Invalid);
         }
         storage[index] = Request {
@@ -89,22 +89,10 @@ pub fn decode<'a>(
         at = start + tokens;
     }
     // Trailing words mean the body and its declared payload disagree.
-    if at != raw.len() {
+    if validate && at != raw.len() {
         return Err(Error::Invalid);
     }
     Ok(&storage[..count])
-}
-
-/// The body's bytes as words, copied into the caller's storage.
-pub fn align(body: &[u8], out: &mut [u32]) -> Result<usize> {
-    let count = body.len() / 4;
-    if body.len() % 4 != 0 || count > out.len() {
-        return Err(Error::Capacity);
-    }
-    for (at, chunk) in body.chunks_exact(4).enumerate() {
-        out[at] = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-    }
-    Ok(count)
 }
 
 /// The Requests one body may carry, matching the owner's per-session limit.

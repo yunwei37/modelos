@@ -22,7 +22,7 @@ fn body(rows: &[(u32, u32, &[u32])]) -> Vec<u32> {
 fn a_body_decodes_into_its_requests() {
     let words = body(&[(7, 8, &[1, 2, 3]), (9, 4, &[5])]);
     let mut storage = storage();
-    let rows = decode(&words, 16, &mut storage).unwrap();
+    let rows = decode(&words, None, &mut storage).unwrap();
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0], Request { id: 7, budget: 8, prompt: &[1, 2, 3] });
     assert_eq!(rows[1].prompt, &[5]);
@@ -37,14 +37,14 @@ fn the_word_decoder_refuses_invalid_request_layouts() {
     ] {
         let mut bad = words.clone();
         bad[index] = value;
-        assert_eq!(decode(&bad, 16, &mut storage()), Err(Error::Invalid));
+        assert_eq!(decode(&bad, None, &mut storage()), Err(Error::Invalid));
     }
     for end in 0..words.len() {
-        assert_eq!(decode(&words[..end], 16, &mut storage()), Err(Error::Invalid));
+        assert_eq!(decode(&words[..end], None, &mut storage()), Err(Error::Invalid));
     }
     let mut trailing = words;
     trailing.push(0);
     trailing[2] += 4;
-    assert_eq!(decode(&trailing, 16, &mut storage()), Err(Error::Invalid));
-    assert_eq!(align(&[0; 31], &mut [0; 8]), Err(Error::Capacity));
+    assert_eq!(decode(&trailing, None, &mut storage()), Err(Error::Invalid));
+    assert_eq!(decode(&body(&[(7, 1, &[1]), (7, 1, &[2])]), None, &mut storage()), Err(Error::Invalid));
 }

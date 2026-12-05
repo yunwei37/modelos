@@ -47,6 +47,7 @@ pub struct Connection {
     pub have: usize,
     /// Retained next-request bytes that have not reached HTTP framing yet.
     pub buffered_head: bool,
+    /// Header end while reading, then the first unadmitted wire byte.
     pub length: usize,
     /// The route of the head currently being served.
     pub route: Route,
@@ -54,7 +55,7 @@ pub struct Connection {
     /// (`/modelos/control/park/<name>`), which the scene writes.
     pub named: usize,
     pub name: [u8; NAMED_BYTES],
-    /// Body extent: received bytes, then the retained encoded wire after adoption.
+    /// Body extent: received bytes, then only the unadmitted encoded suffix.
     pub body: usize,
     /// Prompt plus output reservation in this retained encoded body.
     pub state_tokens: u32,

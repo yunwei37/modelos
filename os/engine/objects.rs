@@ -482,7 +482,7 @@ pub struct Instance<'a> {
     pub(crate) engine: crate::engine::Gpu<'a>,
     pub(crate) state: InstanceState,
     pub(in crate::engine) placement: Option<crate::step::PlacementRequest>,
-    policy: Policy,
+    pub(crate) policy: Policy,
     /// What the owner has measured of this Instance's Steps. Empty means
     /// nothing is measured yet, so no route is chosen.
     pub(crate) tier: crate::engine::policy::abi::Tier,
@@ -807,12 +807,6 @@ impl<'a> Instance<'a> {
             sequence.min(self.state_ceiling)
         }
     }
-    /// The admission policy this Instance runs under. The name is what the
-    /// owner reports and what a configuration change names, so it lives with
-    /// the policy rather than in a C string table.
-    pub fn policy(&self) -> Policy {
-        self.policy
-    }
     /// # Safety
     /// Original retained channel/PDB and active clear/drain pass. The
     /// serialized owner excludes mapping/reassignment during this callback.
@@ -838,16 +832,6 @@ impl<'a> Instance<'a> {
         {
             self.engine.seen.state_pending = usage;
         }
-    }
-    /// Set the policy a control request names. Legal between Steps only: the
-    /// ordering it changes is read as each Step selects its batch.
-    pub fn set_policy(&mut self, policy: Policy) -> Result<()> {
-        if self.step_in_flight() {
-            return Err(Error::State);
-        }
-        self.policy = policy;
-        self.engine.set_placement(policy.placement());
-        Ok(())
     }
     /// Attach a policy object the control port loaded
     /// (`policy::loaded::Policy`) in place of the one the Instance runs,

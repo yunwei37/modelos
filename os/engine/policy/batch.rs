@@ -104,7 +104,6 @@ pub struct Planner {
     entries: Vec<PlanEntry>,
     passes: Vec<PassDemand>,
     entry_limit: usize,
-    pass_limit: usize,
     turn: StepRound,
     pub(crate) row_limits: [usize; 3],
 }
@@ -123,7 +122,6 @@ impl Planner {
             entries,
             passes,
             entry_limit,
-            pass_limit,
             turn: StepRound::Slots,
             row_limits: [usize::MAX; 3],
         })
@@ -157,7 +155,7 @@ impl Planner {
             StepRound::Window | StepRound::Prefill => 1,
         }
         .min(self.entry_limit).min(self.row_limits[2]);
-        let (mut useful_left, mut pass_count) = (budget.useful_tokens, 0);
+        let mut useful_left = budget.useful_tokens;
         // Admit mandatory progress before spending spare capacity on proposals.
         // Write final actions once in Request order, after mandatory capacity is charged.
         for proposals in [false, true] {
@@ -201,8 +199,6 @@ impl Planner {
                     useful_left -= useful;
                     classes[class] += 1;
                 }
-                pass_count = pass_count - old.len() + chosen.len();
-                if pass_count > self.pass_limit { return Err(Error::Capacity); }
                 if proposals { self.passes.extend_from_slice(chosen); }
                 selected += 1;
                 if core::ptr::eq(old, chosen) { continue; }
@@ -353,18 +349,6 @@ mod tests {
         assert!(empty.passes.is_empty());
         assert_eq!(planner.entries.as_ptr(), entry_storage, "entry arena");
         assert_eq!(planner.passes.as_ptr(), pass_storage, "pass arena");
-        let mut narrow = Planner::new(2, 1).unwrap();
-        let narrow_storage = narrow.passes.as_ptr();
-        assert_eq!(
-            narrow.plan_next(&ready, TokenBudget { passes: &mut limits.clone(), ..budget }).err(),
-            Some(Error::Capacity)
-        );
-        assert_eq!(narrow.passes.as_ptr(), narrow_storage);
-        assert!(narrow.passes.is_empty(), "failed mandatory admission publishes no partial passes");
-        let empty = narrow.plan_next(&ready, TokenBudget { useful_tokens: 0, passes: &mut limits.clone(), ..budget }).unwrap();
-        assert!(empty.entries.is_empty());
-        assert!(empty.passes.is_empty());
-        assert_eq!(empty.passes.as_ptr(), narrow_storage);
     }
 
     fn next_request(slot: u32) -> ReadyRequest {
@@ -526,12 +510,7 @@ mod tests {
             assert_eq!(remaining.iter().map(|limit| (limit.physical_rows, limit.query_work))
                 .collect::<Vec<_>>(), [(0, 0), (2, 20), (0, 0)]);
         }
-        let mut narrow = Planner::new(3, 7).unwrap();
-        let storage = narrow.passes.as_ptr();
-        assert_eq!(narrow.plan_next(&snapshot, TokenBudget { passes: &mut limits.clone(), ..budget }).err(), Some(Error::Capacity));
-        assert_eq!(narrow.passes.as_ptr(), storage);
-        assert!(narrow.plan_next(&snapshot, TokenBudget { useful_tokens: 0, passes: &mut limits.clone(), ..budget }).unwrap()
-            .passes.is_empty());
+
     }
 
     #[test]
@@ -570,8 +549,6 @@ mod tests {
                 left.map(|rows| (rows, u64::from(rows * 10))));
             assert_eq!(storage, (planner.entries.as_ptr(), planner.passes.as_ptr()));
         }
-        let snapshot = ReadySnapshot { ready_requests: &requests, pass_demands: &demands };
-        assert_eq!(Planner::new(4, 7).unwrap().plan_next(&snapshot, TokenBudget { passes: &mut limits.clone(), ..budget }).err(), Some(Error::Capacity));
     }
 
     #[test]

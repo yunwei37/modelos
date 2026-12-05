@@ -35,14 +35,14 @@ request order or transforming host and guest clocks.
 - `serve::body_range` gates admission using the parsed header extent and
   declared Content-Length. It selects that exact slice even when a TCP read
   also carries bytes of the next request. Partial bodies stay unadmitted.
-- `body::align` copies binary HTTP body bytes into the owner's shared words.
-  Binary bodies remain in their original input span; admission does not write
-  them back or move pipelined bytes. The text component emits the same word
-  format. `body::decode` validates the complete request body before
-  `serve::admit_body` submits rows in order to the Instance. A refusal retains
-  the pending suffix on the connection. Encoding
-replaces the body extent in that same connection; prompt lengths come from
-the decoded slices, and refusal replies use the connection's retained Instance.
+- `body::decode` validates the complete body once before any row is admitted.
+  Each connection owns its original binary bytes, including pipelined requests;
+  the text component replaces JSON with that same word format in the input span.
+  Successful admission advances the span past the header and admitted rows,
+  keeping its end fixed so pipelined bytes stay intact. Admission copies only
+  the unadmitted suffix into shared words on retries. Decoding that suffix skips
+  validation and duplicate-ID checks; no reference into shared words survives
+  the admission turn. Refusal replies use the connection's retained Instance.
 
 Core's last successful Event contains the final token. Drain feeds each token
 to the retained decoder once; at the output budget it returns the final JSON
@@ -110,7 +110,7 @@ in place and resets their actual received extent; connection retirement releases
 
 A full Instance or private KV pool leaves a complete POST in `Adopt`. The
 already charged per-socket input span retains its encoded wire and original
-text decoder slot. Later owner passes restore that wire into shared scratch
+text decoder slot. Later owner passes copy only the unadmitted suffix into shared scratch
 and retry admission, without resending the POST, reparsing JSON or tokenizing
 again. The same transport index, session and resolved Instance remain owned.
 Only successful admission enters `Stream`; terminal transport release returns
