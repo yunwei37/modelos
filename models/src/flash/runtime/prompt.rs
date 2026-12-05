@@ -122,7 +122,7 @@ impl<'a> FlashSlot<'a> {
         let operands = c.operand_mappings();
         let window = *window;
         let inputs = if let Some(window) = window {
-            unsafe { window.inputs().stage(&plan.tokens[..plan.rows as usize], frame.layout.window.capacity,
+            unsafe { window.inputs.stage(&plan.tokens[..plan.rows as usize], frame.layout.window.capacity,
                 plan.positions[..plan.rows as usize].iter().copied()) }
         } else {
             unsafe { c.inputs.stage(&retained.prompt[work.position as usize..(work.position + work.count) as usize],
@@ -158,7 +158,7 @@ impl<'a> FlashSlot<'a> {
         let decode = plan.groups[..plan.count].iter().any(|g| !g.known);
         let mut fronts = [const { None }; MAX_WINDOW];
         if let Some(window) = window {
-            let residual = window.inputs().residual()?;
+            let residual = window.inputs.residual()?;
             let stride = residual.bytes() / u64::from(rows);
             for group in plan.groups[..plan.count].iter() {
                 for j in 0..group.rows {
@@ -278,7 +278,7 @@ impl<'a> FlashSlot<'a> {
             unsafe { window.prepare_acceptance(known, seeds, round.native_tail.as_ref().map(|tail| &tail.parts)) };
         }
         // Known inputs consume every row; only verification needs GPU acceptance.
-        if let Some(window) = round.window.filter(|w| !w.self_commits() && round.native_tail.as_ref().map_or(true, |tail| tail.known)) {
+        if let Some(window) = round.window.filter(|w| !w.self_commit && round.native_tail.as_ref().map_or(true, |tail| tail.known)) {
             let keeps = core::array::from_fn::<_, MAX_REQUESTS, _>(|i| round.groups.get(i).map_or(0, |g| g.rows));
             unsafe { window.prepare_banked_commit(banks, &keeps[..count]) }?;
         }
@@ -366,7 +366,7 @@ impl<'a> FlashSlot<'a> {
                 let (mixed, hidden) = match round.window {
                     Some(window) => {
                         let frame = window.layer(l as u32);
-                        (frame.buffer(frame.layout.ports.expert_q81, window.inputs().rows(), window.self_commits())?,
+                        (frame.buffer(frame.layout.ports.expert_q81, window.inputs.rows(), window.self_commit)?,
                             frame.device.sub(frame.layout.hidden.offset, frame.layout.hidden.bytes))
                     },
                     None => (mixed.unwrap(), c.device(DeviceBuffer::QuantizedHidden)),
@@ -422,7 +422,7 @@ impl<'a> FlashSlot<'a> {
             if let Some(flag) = copied { sequence.wait_external(flag)?; }
             if let (Some((_, template, _)), Some(window)) = (round.captured, round.window) {
                 sequence.import_captured(template, |role| {
-                    window.inputs().live(role).map_err(|_| modelos_core::gpu::Error::Invalid)?
+                    window.inputs.live(role).map_err(|_| modelos_core::gpu::Error::Invalid)?
                         .map(|range| range.address()).ok_or(modelos_core::gpu::Error::Missing)
                 }, |sequence| window.captured_outputs(model, registry, operands, sequence))?;
             }
@@ -454,18 +454,18 @@ impl<'a> FlashSlot<'a> {
                             let Some(window) = round.window.as_ref().filter(|_| index == 0 && round.captured.is_none())
                                 else { return Ok(None) };
                             let (graph, arena, stage) = match name {
-                                "inputs" => (Some(*window.inputs().graph()), (window.inputs().arena().address(), window.inputs().offsets()), Stage::Inputs),
+                                "inputs" => (Some(*window.inputs.graph()), (window.inputs.arena().address(), window.inputs.offsets()), Stage::Inputs),
                                 "layer" => {
                                     let frame = window.layer(layer);
-                                    (Some(*frame.graph(window.self_commits())), (frame.arena().address(), frame.offsets(window.self_commits())), Stage::Body { ids: (roles.ids.va, roles.ids.bytes) })
+                                    (Some(*frame.graph(window.self_commit)), (frame.arena().address(), frame.offsets(window.self_commit)), Stage::Body { ids: (roles.ids.va, roles.ids.bytes) })
                                 }
-                                "ple" => (Some(*window.ple()), (window.ple_arena().address(), window.ple_offsets()), Stage::Head),
-                                "head" => (Some(*window.head()), (window.head_arena().address(), &window.layout().offsets[1][..]), Stage::Head),
+                                "ple" => (Some(*window.ple()), (window.ple_arena.address(), window.ple_offsets()), Stage::Head),
+                                "head" => (Some(*window.head()), (window.head_arena.address(), &window.layout.offsets[1][..]), Stage::Head),
                                 "acceptance" => (None, (0, &[][..]), Stage::Head),
-                                "commit" if !window.self_commits() => {
+                                "commit" if !window.self_commit => {
                                     let banked = round.native_tail.is_none();
-                                    if banked { selected_banks.commit_stride = Some(window.layout().capacity + 2); }
-                                    (Some(*window.commit()), (window.inputs().arena().address(), &[][..]), Stage::Commit { banked })
+                                    if banked { selected_banks.commit_stride = Some(window.layout.capacity + 2); }
+                                    (Some(*window.commit()), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked })
                                 }
                                 "commit" => return Ok(None),
                                 _ => return Err(modelos_core::gpu::Error::Unsupported),

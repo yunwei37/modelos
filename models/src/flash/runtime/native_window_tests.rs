@@ -96,19 +96,19 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                                 full(&device),
                             )
                         };
-                        assert_eq!(window.inputs().rows(), rows);
+                        assert_eq!(window.inputs.rows(), rows);
                         assert_eq!(unsafe { window.commit_cpu.last().unwrap().get().read() }, -77);
                         let graph = window.ple();
                         let mut offsets = [0; MAX_BUFFERS];
                         graph.layout(capacity, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                         for index in 0..graph.buffers() {
-                            assert_eq!(span(window.ple_arena().sub(window.ple_offsets()[index as usize], window.ple().buffer_bytes(index, window.inputs().rows()).unwrap())), (
-                                window.ple_arena().address() + offsets[index as usize],
+                            assert_eq!(span(window.ple_arena.sub(window.ple_offsets()[index as usize], window.ple().buffer_bytes(index, window.inputs.rows()).unwrap())), (
+                                window.ple_arena.address() + offsets[index as usize],
                                 graph.buffer_bytes(index, rows).unwrap(),
                             ));
                         }
                         assert!(matches!(graph.buffer_bytes(graph.buffers(), rows), Err(Error::Invalid)));
-                        let residual = window.inputs().residual().unwrap();
+                        let residual = window.inputs.residual().unwrap();
                         let mut prior_end = device.virtual_address();
                         let mut prior_host_end = host.virtual_address()
                             + (layout.frames.offset + layout.frames.bytes).next_multiple_of(256);
@@ -146,10 +146,10 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                             let ports = frame.layout.ports;
                             let inputs: std::vec::Vec<_> = if let Some(ids) = ports.gdn_commit {
                                 gdn += 1;
-                                ids.into_iter().map(|id| frame.buffer(id, rows, window.self_commits()).unwrap()).collect()
+                                ids.into_iter().map(|id| frame.buffer(id, rows, window.self_commit).unwrap()).collect()
                             } else {
                                 qsa += 1;
-                                ports.qsa_commit.unwrap().into_iter().map(|id| frame.buffer(id, rows, window.self_commits()).unwrap()).collect()
+                                ports.qsa_commit.unwrap().into_iter().map(|id| frame.buffer(id, rows, window.self_commit).unwrap()).collect()
                             };
                             for input in inputs {
                                 assert!(input.address() >= arena.address());
@@ -158,20 +158,20 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                             }
                         }
                         assert_eq!((gdn, qsa), (36, 12));
-                        assert!(window.ple_arena().address() >= prior_end);
+                        assert!(window.ple_arena.address() >= prior_end);
                         assert!(
-                            window.head_arena().address()
-                                >= window.ple_arena().address() + window.ple_arena().bytes()
+                            window.head_arena.address()
+                                >= window.ple_arena.address() + window.ple_arena.bytes()
                         );
-                        let snapshots = window.ple_arena().sub(window.ple_offsets()[native_ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(native_ple::decode_ple_buffer::SNAPSHOTS, window.inputs().rows()).unwrap());
+                        let snapshots = window.ple_arena.sub(window.ple_offsets()[native_ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(native_ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap());
                         assert_eq!(snapshots.bytes(), u64::from(rows) * 9 * 4 * 2560 * 4);
-                        assert!(snapshots.address() >= window.ple_arena().address());
+                        assert!(snapshots.address() >= window.ple_arena.address());
                         assert!(
                             snapshots.address() + snapshots.bytes()
-                                <= window.ple_arena().address() + window.ple_arena().bytes()
+                                <= window.ple_arena.address() + window.ple_arena.bytes()
                         );
                         let (ple_rows, ple_output) =
-                            unsafe { window.inputs().prepare_ple_with(core::iter::repeat([33, 22]).take(rows as usize)) };
+                            unsafe { window.inputs.prepare_ple_with(core::iter::repeat([33, 22]).take(rows as usize)) };
                         assert_eq!(ple_rows.len(), rows as usize * 16);
                         let places = V::PlanPlaces::window(&Base, &window, Stage::Head);
                         let source = places.live(1, V::PLE_INPUT).unwrap();
@@ -180,7 +180,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                             cpu as usize + (source.0 - host.virtual_address()) as usize
                         );
                         assert!(
-                            window.head_arena().address() + window.head_arena().bytes()
+                            window.head_arena.address() + window.head_arena.bytes()
                                 <= device.virtual_address() + layout.device.size() as u64
                         );
                         let readback = V::PlanPlaces::window(&Base, &window, Stage::Head)
@@ -194,7 +194,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                         for known in [None, Some(false), Some(true)] {
                             let mut seeds = [None; crate::flash::runtime::MAX_WINDOW];
                             let token = known.filter(|k| *k).map(|_| 29);
-                            seeds[0] = Some((window.inputs().residual().unwrap().sub(0,4), token));
+                            seeds[0] = Some((window.inputs.residual().unwrap().sub(0,4), token));
                             let data = unsafe { window.acceptance.cast::<u8>().add(core::mem::size_of::<Acceptance<'_>>()) };
                             let bytes = layout.acceptance.bytes as usize - core::mem::size_of::<Acceptance<'_>>();
                             unsafe { core::ptr::write_bytes(data.cast_mut(), 0x73, bytes); window.targets[0].get().write(37); }

@@ -155,7 +155,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             let draft = round.native_tail.as_ref().map_or_else(|| round.draft.as_ref().map_or((0, 0), |d| (d.capacity, d.rows)), |t| (t.generated, 0));
             let mut key = modelos_core::model::graph::TemplateKey { shape: if round.window.is_none() { crate::flash::arch::PREFILL_CLASS } else { crate::flash::arch::EXECUTION_CLASS }, mask: u32::MAX, dimensions: [0; 20] };
             key.dimensions[..4].copy_from_slice(&[u64::from(round.inputs.rows()), u64::from(draft.0) | (u64::from(draft.1) << 32),
-                round.captured.map_or(0, |e| u64::from(e.0) + 1), u64::from(round.window.is_some_and(|w| w.self_commits()))
+                round.captured.map_or(0, |e| u64::from(e.0) + 1), u64::from(round.window.is_some_and(|w| w.self_commit))
                 | ((if round.window.is_none() { 2 } else { u64::from(round.device_plan) }) << 1) | (u64::from(round.native_tail.is_some()) << 3)
                 | (u64::from(round.inputs.rows() > 1 && round.native_tail.as_ref().is_some_and(|tail| tail.known)) << 4) | (u64::from(round.resident) << 5)]);
             key
@@ -168,7 +168,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                 native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
                 native.workspace.sub(layout.window_device.offset, layout.window_device.bytes)) };
             let mut fronts = [const { None }; MAX_WINDOW];
-            let residual = window.inputs().residual().unwrap();
+            let residual = window.inputs.residual().unwrap();
             let stride = residual.bytes() / u64::from(rows);
             for row in 0..rows - u32::from(generated != 0) {
                 let input = NativeMtpInput { residual: residual.sub(u64::from(row) * stride, stride),
@@ -192,7 +192,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                     first: 0, rows, known: generated == 0, answer: None, reset: position == 155 || position == 158,
                 }]),
                 resident, device_plan: resident,
-                operands: &maps, inputs: *window.inputs(), window: Some(window),
+                operands: &maps, inputs: window.inputs, window: Some(window),
                 native_tail: Some(window::NativeTail { parts, keep: rows, generated,
                     known: generated == 0, lookup: None, started: 0 }),
                 draft: None, fronts,
@@ -341,7 +341,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             slot.prepare_program_step(Phase::Decode, batch, intent, &mut lease).unwrap();
             let selected = unsafe { &*lease.aliases().extra.as_ptr().cast::<u8>().add(crate::activation::preparation::StepStorage::new::<PreparedRound<'_>>().frame).cast::<PreparedRound<'_>>() };
             let key = selected.key;
-            assert_eq!(selected.window.unwrap().inputs().rows(), rows);
+            assert_eq!(selected.window.unwrap().inputs.rows(), rows);
             publish(1);
             let mut prepared = slot.seal_program_step(modelos_core::Phase::Decode, step,
                 (intent, lease),

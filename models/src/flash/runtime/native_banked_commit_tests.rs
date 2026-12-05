@@ -32,15 +32,15 @@ fn record_rows(
     use modelos_core::model::graph::compose;
     let layer = if part == 3 { model.prompt().weights().geometry().attention_interval - 1 } else { 0 };
     let (graph, arena, stage, layers, segments) = match part {
-        0 => (window.ple(), (window.ple_arena().address(), window.ple_offsets()), Stage::Inputs, 0..2, 1 << arch::segment::ATTENTION),
-        1 => (window.commit(), (window.inputs().arena().address(), &[][..]), Stage::Commit { banked: true },
+        0 => (window.ple(), (window.ple_arena.address(), window.ple_offsets()), Stage::Inputs, 0..2, 1 << arch::segment::ATTENTION),
+        1 => (window.commit(), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked: true },
             0..model.experts().layers(), 1 << arch::segment::COMMIT),
-        _ => (window.layer(layer).graph(window.self_commits()), (window.layer(layer).arena().address(), window.layer(layer).offsets(window.self_commits())),
-            Stage::Body { ids: (window.inputs().arena().address(), 4096) }, layer..layer + 1, 1 << arch::segment::ATTENTION),
+        _ => (window.layer(layer).graph(window.self_commit), (window.layer(layer).arena().address(), window.layer(layer).offsets(window.self_commit)),
+            Stage::Body { ids: (window.inputs.arena().address(), 4096) }, layer..layer + 1, 1 << arch::segment::ATTENTION),
     };
-    if part == 1 { banks.commit_stride = Some(window.layout().capacity + 2); }
+    if part == 1 { banks.commit_stride = Some(window.layout.capacity + 2); }
     let mut copies = Vec::new();
-    compose(graph, &v::PlanPlaces::window(&Base, window, stage), layers, segments, window.inputs().rows(), arena,
+    compose(graph, &v::PlanPlaces::window(&Base, window, stage), layers, segments, window.inputs.rows(), arena,
         modelos_core::gpu::Error::from, |op, layer, rows, operands| {
             if part < 2 || matches!(op, "native_gdn_phase" | "native_qsa_index" | "native_qsa_kv" | "native_qsa_attention") {
                 v::Vocabulary { model, banks, operands: mappings, registry, plans: &[], positions: None, input: None, patch_copies: false }
@@ -71,9 +71,9 @@ pub(super) fn exercise(
             native.cpu(layout.window_host).as_mut_ptr(), native.host.sub(layout.window_host.offset, layout.window_host.bytes),
             native.workspace.sub(layout.window_device.offset, layout.window_device.bytes))
     };
-    assert_eq!(window.inputs().tokens(), [17, 19, 23]);
+    assert_eq!(window.inputs.tokens(), [17, 19, 23]);
     assert_eq!(
-        unsafe { window.inputs().positions() }
+        unsafe { window.inputs.positions() }
             .unwrap()
             .words()
             .chunks_exact(4)
@@ -81,11 +81,11 @@ pub(super) fn exercise(
             .collect::<Vec<_>>(),
         [30, 31, 7]
     );
-    let stride = window.layout().capacity as usize + 2;
+    let stride = window.layout.capacity as usize + 2;
     assert_eq!(stride, 10);
     let read = |places: &dyn Places| {
         let (address, bytes) = places.live(0, v::NATIVE_COMMIT_HOST).unwrap();
-        assert_eq!(bytes, u64::from(window.layout().capacity) * stride as u64 * 4);
+        assert_eq!(bytes, u64::from(window.layout.capacity) * stride as u64 * 4);
         unsafe {
             core::slice::from_raw_parts(
                 native
@@ -111,7 +111,7 @@ pub(super) fn exercise(
     }
     unsafe { window.prepare_banked_commit(groups, &[2, 1]) }.unwrap();
     let commit_places = v::PlanPlaces::window(&Base, &window, crate::flash::runtime::Stage::Commit { banked: true });
-    let mut commit_groups = groups; commit_groups.commit_stride = Some(window.layout().capacity + 2);
+    let mut commit_groups = groups; commit_groups.commit_stride = Some(window.layout.capacity + 2);
     let records = read(&commit_places);
     assert_eq!(&records[..4], &[2, 1, 30, 31]);
     assert_eq!(&records[4..stride], &untouched[4..stride]);
@@ -230,16 +230,16 @@ pub(super) fn exercise(
         model
             .native_ple_banked_calls(registry, &ple::Buffers {
                     rows: 3,
-                    input: window.ple_arena().sub(window.ple_offsets()[p::INPUT as usize], window.ple().buffer_bytes(p::INPUT, window.inputs().rows()).unwrap()),
-                    residual: window.inputs().residual().unwrap(),
-                    key: window.ple_arena().sub(window.ple_offsets()[p::KEY as usize], window.ple().buffer_bytes(p::KEY, window.inputs().rows()).unwrap()),
-                    value: window.ple_arena().sub(window.ple_offsets()[p::VALUE as usize], window.ple().buffer_bytes(p::VALUE, window.inputs().rows()).unwrap()),
-                    key_norm: window.ple_arena().sub(window.ple_offsets()[p::KEY_NORM as usize], window.ple().buffer_bytes(p::KEY_NORM, window.inputs().rows()).unwrap()),
-                    normalized: window.ple_arena().sub(window.ple_offsets()[p::NORMALIZED as usize], window.ple().buffer_bytes(p::NORMALIZED, window.inputs().rows()).unwrap()),
-                    gate: window.ple_arena().sub(window.ple_offsets()[p::GATE as usize], window.ple().buffer_bytes(p::GATE, window.inputs().rows()).unwrap()),
-                    gated: window.ple_arena().sub(window.ple_offsets()[p::GATED as usize], window.ple().buffer_bytes(p::GATED, window.inputs().rows()).unwrap()),
-                    conv: window.ple_arena().sub(window.ple_offsets()[p::CONV as usize], window.ple().buffer_bytes(p::CONV, window.inputs().rows()).unwrap()),
-                    snapshots: window.ple_arena().sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs().rows()).unwrap()),
+                    input: window.ple_arena.sub(window.ple_offsets()[p::INPUT as usize], window.ple().buffer_bytes(p::INPUT, window.inputs.rows()).unwrap()),
+                    residual: window.inputs.residual().unwrap(),
+                    key: window.ple_arena.sub(window.ple_offsets()[p::KEY as usize], window.ple().buffer_bytes(p::KEY, window.inputs.rows()).unwrap()),
+                    value: window.ple_arena.sub(window.ple_offsets()[p::VALUE as usize], window.ple().buffer_bytes(p::VALUE, window.inputs.rows()).unwrap()),
+                    key_norm: window.ple_arena.sub(window.ple_offsets()[p::KEY_NORM as usize], window.ple().buffer_bytes(p::KEY_NORM, window.inputs.rows()).unwrap()),
+                    normalized: window.ple_arena.sub(window.ple_offsets()[p::NORMALIZED as usize], window.ple().buffer_bytes(p::NORMALIZED, window.inputs.rows()).unwrap()),
+                    gate: window.ple_arena.sub(window.ple_offsets()[p::GATE as usize], window.ple().buffer_bytes(p::GATE, window.inputs.rows()).unwrap()),
+                    gated: window.ple_arena.sub(window.ple_offsets()[p::GATED as usize], window.ple().buffer_bytes(p::GATED, window.inputs.rows()).unwrap()),
+                    conv: window.ple_arena.sub(window.ple_offsets()[p::CONV as usize], window.ple().buffer_bytes(p::CONV, window.inputs.rows()).unwrap()),
+                    snapshots: window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap()),
                 }, groups, &maps, &mut sink)
             .unwrap();
         assert_eq!(calls.len(), 26);
@@ -257,12 +257,12 @@ pub(super) fn exercise(
                 assert_eq!(snapshot(8), bank.address());
                 assert_eq!(
                     conv[3],
-                    window.inputs().residual().unwrap().address()
+                    window.inputs.residual().unwrap().address()
                         + (u64::from(group.first) + row as u64) * d
                 );
                 assert_eq!(
                     snapshot(0),
-                    window.ple_arena().sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs().rows()).unwrap()).address()
+                    window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap()).address()
                         + (u64::from(group.first) + row as u64) * history
                 );
             }
@@ -378,7 +378,7 @@ pub(super) fn exercise(
                         3 * stride as u64 * 4,
                     )
                     .unwrap(),
-                    snapshots: window.ple_arena().sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs().rows()).unwrap()),
+                    snapshots: window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap()),
                 }, commit_groups, role(c::COPY_KEY), &mut |call| {
             let crate::flash::program::Command::Kernel { role: (_, cluster, ..), parameters, grid, block, shared } = call else { panic!("kernel") };
                     calls.push(parameters.to_vec());
@@ -394,7 +394,7 @@ pub(super) fn exercise(
             );
             assert_eq!(
                 p.input,
-                window.ple_arena().sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs().rows()).unwrap()).address() + u64::from(group.first) * history
+                window.ple_arena.sub(window.ple_offsets()[ple::decode_ple_buffer::SNAPSHOTS as usize], window.ple().buffer_bytes(ple::decode_ple_buffer::SNAPSHOTS, window.inputs.rows()).unwrap()).address() + u64::from(group.first) * history
             );
             assert_eq!(p.output, group.bank.range(canonical, history).unwrap().address());
         }
@@ -508,7 +508,7 @@ pub(super) fn exercise(
     }),
                         (0..g.layers, 1 << arch::segment::COMMIT, modelos_core::model::graph::Fragment {
                         graph: Some(*next.commit()), places: v::PlanPlaces::window(&Base, &next, crate::flash::runtime::Stage::Commit { banked }), context: selected,
-        rows: 3, arena: (next.inputs().arena().address(), &[]),
+        rows: 3, arena: (next.inputs.arena().address(), &[]),
     }),
                     ];
                     let mut storage = Some(Storage {

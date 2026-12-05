@@ -196,7 +196,7 @@ with tempfile.TemporaryDirectory() as d:
                 } else {
                     let base = storage.descriptors.address();
                     let mut sequence = storage.record(relocations, workers);
-                    sequence.import_captured(template, |role| window.inputs().live(role)
+                    sequence.import_captured(template, |role| window.inputs.live(role)
                         .map_err(|_| modelos_core::gpu::Error::Invalid)?
                         .map(|range| range.address()).ok_or(modelos_core::gpu::Error::Missing),
                         |sequence| window.captured_outputs(&model, registry, &mappings, sequence)).unwrap();
@@ -218,7 +218,7 @@ with tempfile.TemporaryDirectory() as d:
                                 && compiled.descriptors.get(bank+0x380..bank+0x388)? == &constants[0x380..0x388]).then_some(rebound)
                         }).unwrap();
                         let bank = (rebound - base) as usize;
-                        let source = window.inputs().live(role).unwrap().unwrap();
+                        let source = window.inputs.live(role).unwrap().unwrap();
                         assert_eq!(&compiled.descriptors[bank+parameter..bank+parameter+8], &source.address().to_le_bytes());
                         assert_eq!(&compiled.descriptors[bank+0x380..bank+0x388], &constants[0x380..0x388]);
                     }

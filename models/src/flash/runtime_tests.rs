@@ -61,9 +61,9 @@ impl<'a> FlashSlot<'a> {
         use modelos_core::memory::{KvBacking, KvPool, ObjectMemory, Range, Tier};
         let memory = Box::leak(Box::new(ObjectMemory::new(901)));
         memory.add_range(Tier::Ram, Range { address: 4096, bytes: 4096 }).unwrap();
-        let context = native_execution.layout().sequence_capacity;
+        let context = native_execution.layout.sequence_capacity;
         let backing = KvBacking::reserve(memory, Tier::Ram, 4096, 4096,
-            context * native_execution.layout().banks, context).unwrap();
+            context * native_execution.layout.banks, context).unwrap();
         let pool = Box::leak(Box::new(KvPool::from_backing(backing).unwrap()));
         unsafe { modelos_core::model::Model::initialize_inputs(workers, native_execution.host, &mut [], pool, memory) }.unwrap();
         let residency = Box::leak((0..model.experts().layers() * model.experts().experts())

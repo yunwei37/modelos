@@ -76,7 +76,7 @@ impl NativeMtpLayout {
             array::<u8>(graph_data.layout(1, &mut offsets, &mut [0; MAX_BUFFERS])?)?,
         )?;
         let counter = Span { offset: arena.offset + offsets.get(counter as usize).ok_or(Error::Invalid)?, bytes: 4 };
-        let fixup = append(&mut device, array::<u8>(composition.device(DeviceBuffer::Fixup).bytes)?)?;
+        let fixup = append(&mut device, array::<u8>(composition.device[DeviceBuffer::Fixup as usize].bytes)?)?;
         let ids = append(&mut device, array::<i32>(u64::from(capacity))?)?;
         let wide = g.n.checked_mul(g.hc).ok_or(Error::Capacity)?;
         let next_residual = append(&mut device, array::<f32>(u64::from(wide))?)?;

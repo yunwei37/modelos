@@ -4,7 +4,7 @@
 use super::{
     image::{wide, word, Schema},
 };
-use modelos_core::gpu::{program::{Recipe, MAX_PARAMETERS}, Error, Result};
+use modelos_core::gpu::{Error, Result};
 const HEADER: usize = 88;
 const RECORD: usize = 44;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,15 +157,6 @@ impl Projection {
             return 0;
         }
         rows as u64 * self.columns as u64 * self.splits as u64 * 2
-    }
-    /// Exact serial tensor semaphore table from the existing launch geometry.
-    pub(crate) fn semaphore_bytes(&self, recipe: &Recipe<'_>, rows: u32) -> Result<u64> {
-        if self.mode != 4 {
-            return Ok(0);
-        }
-        let entry: &[u8] = if self.variant == 0 { b"gemm_t128x64_k64" } else { b"gemm_t256x64_k32" };
-        let args = [rows.into(), self.columns.into(), self.inner.into(), 2, 4];
-        Ok(recipe.launch_frame::<MAX_PARAMETERS>(recipe.entry(entry)?, &args, &[0; 4])?.semaphore_bytes)
     }
 }
 #[cfg(test)]

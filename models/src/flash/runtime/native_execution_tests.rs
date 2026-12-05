@@ -127,7 +127,7 @@ with patch.object(flash_image,'directory',configured):
         drop(leases);
         let filler = crate::flash::walk::Filler::new();
         let mut slot=super::super::FlashSlot::device_less(&model, &composition, frame, &filler);
-        assert_eq!(slot.native_execution.layout().banks, layout.banks);
+        assert_eq!(slot.native_execution.layout.banks, layout.banks);
         let work=|id| Work { handle:modelos_core::resources::Handle {slot:(id-1)%2 },request:id,position:0,token:17,count:1 };
         let mut first:Vec<_>=(0..32767).map(|i|17+i%97).collect();
         slot.reserve(work(1),&first,1).unwrap();
@@ -198,7 +198,7 @@ with patch.object(flash_image,'directory',configured):
         // and one final release fit in the actual charged COPY storage.
         let resets: Vec<_> = (0..2).flat_map(|bank| state.reset(bank)).collect::<Result<_>>().unwrap();
         assert!(resets.iter().map(|c| u64::from(c.bytes)).sum::<u64>() < state_kv.bytes());
-        let span = native.layout().composition.host(super::super::HostBuffer::CopyCommands);
+        let span = native.layout.composition.host(super::super::HostBuffer::CopyCommands);
         let mut commands = vec![0; span.bytes as usize / 4];
         let words = gpu::dma::encode_batch(resets.iter().map(|copy| modelos_core::gpu::dma::DmaCopy { source: copy.source, destination: copy.destination, bytes: copy.bytes, release: 0x300000, value: 1 }),
             false, &mut commands).unwrap();

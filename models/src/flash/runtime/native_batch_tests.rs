@@ -32,7 +32,7 @@ fn round<'a>(operands: &'a [&'a Mapping], plan: NativeBatch<'a>, lease: &os_mode
         groups: groups(lease, &plan.groups[..plan.count]),
         resident: false, device_plan: false,
         operands,
-        inputs: *window.inputs(),
+        inputs: window.inputs,
         window: Some(window),
         native_tail: None,
         draft: None,
@@ -274,7 +274,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
             frame.inputs.stage(&plan.tokens[..1], execution.window.capacity, plan.positions[..1].iter().copied()), false,
             frame.cpu(execution.window_host).as_mut_ptr(), frame.host.sub(execution.window_host.offset, execution.window_host.bytes),
             frame.workspace.sub(execution.window_device.offset, execution.window_device.bytes)) };
-    assert!(!window.self_commits());
+    assert!(!window.self_commit);
     sample(&window, cpu, host_va, &[777]);
     slot.native = Some(round(maps, plan, &lease, window));
     publish(&mut slot, &mut output[..1]).unwrap();

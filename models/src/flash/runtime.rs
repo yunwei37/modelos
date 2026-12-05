@@ -361,7 +361,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
     fn training_mappings(&self) -> &'a [&'a Mapping] { self.mappings }
     fn reserve(&mut self, work: Work, prompt: &[u32], budget: u32) -> Result<()> {
         let index = work.handle.slot as usize;
-        let context = self.native_execution.layout().sequence_capacity;
+        let context = self.native_execution.layout.sequence_capacity;
         let tokens = prompt.len() as u32 + budget;
         let (pool, memory) = self.workers.reservations.get();
         let reservation = unsafe { &mut *pool }.reserve(unsafe { &mut *memory },
@@ -467,7 +467,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
                 continue;
             };
             let counters = self.composition.state_counts();
-            let stride = counters.len() / self.native_execution.layout().banks as usize;
+            let stride = counters.len() / self.native_execution.layout.banks as usize;
             return Ok(Some(modelos_core::memory::access::StateView {
                 range: bank
                     .range(region.address, region.bytes)
@@ -710,7 +710,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         unsafe { self.filler.finish_prompt_inputs() }?;
         if proof.succeeded() {
             let r = self.native.as_mut().ok_or(Error::State)?;
-            if let (Some(window), Some(tail)) = (r.window.filter(|window| !window.self_commits()), r.native_tail.as_mut()) {
+            if let (Some(window), Some(tail)) = (r.window.filter(|window| !window.self_commit), r.native_tail.as_mut()) {
                 tail.keep = window.accepted_keep()?;
             }
             if r.device_plan {

@@ -120,15 +120,15 @@ impl<'a> NativeWindowLayout<'a> {
 
 #[derive(Clone, Copy)]
 pub(crate) struct NativeWindowFrame<'a> {
-    layout: &'a NativeWindowLayout<'a>,
-    inputs: NativeInputFrame<'a>,
+    pub(in crate::flash) layout: &'a NativeWindowLayout<'a>,
+    pub(in crate::flash) inputs: NativeInputFrame<'a>,
     layers: &'a [NativeLayerFrame<'a>],
-    head_arena: MappedRange<'a>,
-    ple_arena: MappedRange<'a>,
+    pub(in crate::flash) head_arena: MappedRange<'a>,
+    pub(in crate::flash) ple_arena: MappedRange<'a>,
     commit_cpu: &'a [core::cell::UnsafeCell<i32>],
     commit_host: MappedRange<'a>,
     commit_device: MappedRange<'a>,
-    self_commit: bool,
+    pub(in crate::flash) self_commit: bool,
     targets: &'a [core::cell::UnsafeCell<i32>],
     pub(super) target_host: MappedRange<'a>,
     acceptance: *const Acceptance<'a>,
@@ -270,9 +270,6 @@ impl<'a> NativeWindowFrame<'a> {
         }
         Ok(())
     }
-    pub fn self_commits(&self) -> bool {
-        self.self_commit
-    }
     pub fn commit(&self) -> &Graph<'a> {
         &self.layout.graphs[2]
     }
@@ -300,12 +297,6 @@ impl<'a> NativeWindowFrame<'a> {
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
         Ok(())
     }
-    pub fn layout(&self) -> &'a NativeWindowLayout<'a> {
-        self.layout
-    }
-    pub fn inputs(&self) -> &NativeInputFrame<'a> {
-        &self.inputs
-    }
     pub fn layer(&self, layer: u32) -> &NativeLayerFrame<'a> {
         &self.layers[layer as usize]
     }
@@ -313,14 +304,8 @@ impl<'a> NativeWindowFrame<'a> {
         &self.layout.graphs[0]
     }
     pub fn ple_offsets(&self) -> &[u64] { &self.layout.offsets[0] }
-    pub fn ple_arena(&self) -> MappedRange<'a> {
-        self.ple_arena
-    }
     pub fn head(&self) -> &Graph<'a> {
         &self.layout.graphs[1]
-    }
-    pub fn head_arena(&self) -> MappedRange<'a> {
-        self.head_arena
     }
     /// Bind the captured head and Commit to this window's existing readback,
     /// acceptance and MTP frames, within the same recorded Program.

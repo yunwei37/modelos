@@ -547,3 +547,6 @@ current Mapping and output cells. Clearing the existing Program cache releases
 the layouts too. Attention tiles and GDN chunk/convolution sizes are selected
 once into the existing metadata layout at activation. Successfully parsed
 version-four schemas expose their Recipe, Program and MTP descriptor directly.
+
+GDN verification lowers directly in `Wave::lower`; workspace sizing evaluates
+the original serial GEMM semaphore frame directly for mode-four projections.

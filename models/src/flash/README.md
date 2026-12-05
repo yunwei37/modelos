@@ -543,3 +543,6 @@ successful hook applies it in place, without a usage mirror or copy.
 It borrows the worker's same Swap records, including writing round and VRAM slot,
 and returns only changed records. The owner admits those outputs once between
 Steps; release/acquire publication and the landed handshake fence slot replacement.
+
+Internal window consumers borrow the retained input, layout and arena fields
+directly; these views keep their existing Step lifetime and drainage contract.

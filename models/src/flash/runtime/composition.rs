@@ -72,7 +72,7 @@ pub struct CompositionLayout<'a> {
     pub arena_bytes: u64,
     pub frame: Layout,
     pub staging: StagingLayout,
-    device: [Span; 3],
+    pub(super) device: [Span; 3],
     host: [Span; 23],
     pub(crate) inputs: NativeInputLayout<'a>,
     pub(crate) input_host: Span,
@@ -199,9 +199,6 @@ impl<'a> CompositionLayout<'a> {
             input_device: Span { offset: 0, bytes: inputs.device.size() as u64 },
         })
     }
-    pub fn device(&self, id: DeviceBuffer) -> Span {
-        self.device[id as usize]
-    }
     pub fn host(&self, id: HostBuffer) -> Span {
         self.host[id as usize]
     }
@@ -322,7 +319,7 @@ impl<'a> Composition<'a> {
         }
     }
     pub fn device(&self, id: DeviceBuffer) -> MappedRange<'a> {
-        let span = self.frame.layout.device(id);
+        let span = self.frame.layout.device[id as usize];
         self.arena.sub(span.offset, span.bytes)
     }
     pub fn host(&self, id: HostBuffer) -> MappedRange<'a> {

@@ -368,9 +368,6 @@ impl<'a> NativeExecutionFrame<'a> {
             ).cast_mut()
         })
     }
-    pub fn layout(&self) -> &'a NativeExecutionLayout<'a> {
-        self.layout
-    }
     pub(super) unsafe fn cpu(&self, span: Span) -> &'a mut [u8] {
         core::slice::from_raw_parts_mut(
             self.cpu

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Geometry of one owner-charged decode/prompt scratch Mapping. No allocator.
 use super::image::Schema;
-use modelos_core::gpu::{Error, Result};
+use modelos_core::gpu::{program::MAX_PARAMETERS, Error, Result};
 use modelos_core::memory::state::transfer::MappedRange;
 use modelos_core::model::graph::Graph;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,7 +96,11 @@ impl Layout {
             if prompt {
                 let projection = mtp.projection(weight, rows)?;
                 workspace = workspace.max(projection.workspace_bytes(rows));
-                semaphores = semaphores.max(projection.semaphore_bytes(&schema.recipe, rows)?);
+                if projection.mode == 4 {
+                    let entry: &[u8] = if projection.variant == 0 { b"gemm_t128x64_k64" } else { b"gemm_t256x64_k32" };
+                    let args = [rows.into(), projection.columns.into(), projection.inner.into(), 2, 4];
+                    semaphores = semaphores.max(schema.recipe.launch_frame::<MAX_PARAMETERS>(schema.recipe.entry(entry)?, &args, &[0; 4])?.semaphore_bytes);
+                }
             }
         }
         // Only round data crosses into the Image's buffer declarations:
