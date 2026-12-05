@@ -31,7 +31,8 @@
     "eight_expert_repetitions": 50,
     "eight_expert_bitwise_differences": 0,
     "eight_expert_median_after_over_before": 0.9954507872475133,
-    "eight_expert_boundary": "Host CPU component using unchanged production.o and deterministic IQ blocks, no GPU, no guest, not TPOT. Original wrapper quantizes each input per Expert; final wrapper shares the input conversion once. Serial repeated Expert calls; not an AP scheduling model."
+    "eight_expert_boundary": "Host CPU component using unchanged production.o and deterministic IQ blocks, no GPU, no guest, not TPOT. Original wrapper quantizes each input per Expert; final wrapper shares the input conversion once. Serial repeated Expert calls; not an AP scheduling model.",
+    "eight_expert_build": "Cargo dev-profile Rust wrappers (unoptimized), harness compiled with -Copt-level=2, unchanged production.o. No inference throughput or production-build latency is inferred."
   },
   "validation": {
     "four_os_models_plain_kernel_lib_tests_no_run": "passed on final implementation",
@@ -45,7 +46,8 @@
       "new_failure_names": []
     },
     "fixture_gap": "The 14 selected Flash runtime failures occur on the original and changed source because retained original Flash files, including family/data.json, are absent on lab.",
-    "logs": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms/final-before-commit"
+    "logs": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms/post-rebase",
+    "cpu_example_api_check": "cargo check --manifest-path os/Cargo.toml --example cpu-expert-check passed"
   },
   "production_delta": 0,
   "test_delta": 0,
