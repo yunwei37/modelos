@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Host control using the role's exact Rust backend and vendor object.
-use modelos_core::engine::cpu::{expert, quantize, Format};
+use modelos_core::engine::cpu::{expert, Format};
 use std::{
     alloc::{alloc_zeroed, dealloc, Layout},
     fs,
@@ -63,10 +63,10 @@ fn main() {
     let mut activation = Aligned::new(l.activation_bytes * tokens, l.activation_alignment);
     let mut hidden_q = Aligned::new(l.hidden_bytes * tokens, l.hidden_alignment);
     let mut hidden = vec![0.; format.hidden * tokens];
-    let (mut output, mut used) = (vec![0.; format.input * tokens], vec![false; tokens]);
+    let (mut output, ready) = (vec![0.; format.input * tokens], (0..tokens).map(|_| std::sync::atomic::AtomicU32::new(0)).collect::<Vec<_>>());
     let rows: Vec<_> = (0..tokens).map(|token| (token, token)).collect();
-    unsafe { quantize(format, l, input.as_ptr(), activation.ptr, 0..tokens, &mut used); expert(
-        format, l, blob.bytes(), activation.ptr, output.as_mut_ptr(), &rows, false,
+    unsafe { expert(
+        format, l, blob.bytes(), input.as_ptr(), activation.ptr, &ready, output.as_mut_ptr(), &rows, false,
         hidden_q.bytes(), &mut hidden,
     ); }
     let observed = raw(&output);
@@ -96,7 +96,7 @@ fn main() {
     let rows: Vec<_> = (0..tokens).rev().map(|token| (token, token * 2 + 1)).collect();
     for partition in rows.chunks(tokens.div_ceil(2).max(1)) {
         unsafe { expert(
-            format, l, blob.bytes(), activation.ptr, scattered.as_mut_ptr(), partition, false,
+            format, l, blob.bytes(), input.as_ptr(), activation.ptr, &ready, scattered.as_mut_ptr(), partition, false,
             hidden_q.bytes(), &mut hidden,
         ); }
     }

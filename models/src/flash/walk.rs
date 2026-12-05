@@ -513,6 +513,7 @@ pub(crate) struct Walk<'a> {
     tier: *const modelos_core::memory::tier::RamTier,
     scratch: *mut Scratch,
     quantized: *mut u8,
+    ready: &'a [AtomicU32],
     /// Whether the route tail skip may apply: some Expert is not in VRAM
     /// and fewer than 90% are (Strata's `STRATA_TAIL_SKIP_MAX_CACHED`
     /// line: with nearly every Expert cached the skip costs more draft
@@ -553,6 +554,7 @@ pub(crate) struct Share {
     pub(crate) offsets: *const u32,
     pub(crate) counts: *const u32,
     pub(crate) destinations: *const i32,
+    pub(crate) x: *const f32,
     pub(crate) ymiss: *mut f32,
 }
 
@@ -652,6 +654,9 @@ impl<'a> Walk<'a> {
             scratch,
             quantized: unsafe { composition.host_pointer(HostBuffer::Input)
                 .add(composition.layout().capacity as usize * width * 4) },
+            ready: unsafe { core::slice::from_raw_parts(composition.host_pointer(HostBuffer::Input)
+                .add(composition.layout().host(HostBuffer::Input).bytes as usize - composition.layout().capacity as usize * 4).cast(),
+                composition.layout().capacity as usize) },
             tail_eligible: false,
             staging_cap: plan.staging_cap as usize,
         };
@@ -727,19 +732,9 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
-    /// Publish the layer's shared quantized inputs before any helper claims rows.
-    pub(crate) unsafe fn quantize_inputs(&self, step: u32, input: *const f32, rows: u32, experts: &[u32], share: Share) {
-        #[cfg(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor"))]
-        {
-            let (format, layout) = self.formats[step as usize].unwrap();
-            let c = self.composition;
-            let used = core::slice::from_raw_parts_mut(c.host_pointer(HostBuffer::Input)
-                .add(c.layout().host(HostBuffer::Input).bytes as usize - c.layout().capacity as usize).cast::<bool>(), rows as usize);
-            modelos_core::engine::cpu::quantize(format, layout, input, self.quantized,
-                experts.iter().flat_map(|&e| share.rows(e as usize).map(|(row, _)| row)), used);
-        }
-        #[cfg(not(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor")))]
-        let _ = (step, input, rows, experts, share);
+    /// The preceding layer drained; helpers elect one input producer per row.
+    pub(crate) fn open_inputs(&self, rows: u32) {
+        for word in self.ready.iter().take(rows as usize) { word.store(0, Ordering::Relaxed); }
     }
 
     /// One original eight-row CPU batch of Expert `expert` (pool slot `slot`).
@@ -759,7 +754,7 @@ impl<'a> Walk<'a> {
                 *pair = row;
             }
             let scratch = &mut *self.scratch;
-            modelos_core::engine::cpu::expert(format, layout, blob, self.quantized, rows.ymiss,
+            modelos_core::engine::cpu::expert(format, layout, blob, rows.x, self.quantized, self.ready, rows.ymiss,
                 &pairs[..batch.count as usize], rows.counts.add(expert as usize).read() == 1,
                 &mut scratch.quantized, &mut scratch.hidden);
         };
@@ -776,7 +771,7 @@ impl<'a> Walk<'a> {
         Share {
             source: pointer(HostBuffer::Source).cast(), offsets: pointer(HostBuffer::Offsets).cast(),
             counts: pointer(HostBuffer::Counts).cast(), destinations: pointer(HostBuffer::Identity).cast(),
-            ymiss: self.ymiss,
+            x: self.x, ymiss: self.ymiss,
         }
     }
     /// A dispatch turn of the accepted source, arithmetic or round Op.
@@ -955,7 +950,7 @@ impl<'a> Walk<'a> {
             )
         }?;
         let cpu = &misses[fetches..fetches + cpu];
-        if !cpu.is_empty() { unsafe { self.quantize_inputs(step, self.x, rows.count, cpu, self.window()); } }
+        if !cpu.is_empty() { self.open_inputs(rows.count); }
         let prepared = (!cpu.is_empty()).then(|| fills.begin_dispatch(step, cpu, self.window())).transpose()?;
         unsafe {
             self.start2.add(fetches).write_volatile(entries as i32);

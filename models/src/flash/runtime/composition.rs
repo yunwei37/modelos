@@ -152,7 +152,7 @@ impl<'a> CompositionLayout<'a> {
             pairs * 8,
             (pairs + 1) * 4,
             4,
-            row * (u64::from(g.n) * 4 + activation + 1),
+            row * (u64::from(g.n) * 4 + activation.next_multiple_of(4) + 4),
             pairs * u64::from(g.n) * 4,
             pairs * 4,
             u64::from(g.experts) * 4,

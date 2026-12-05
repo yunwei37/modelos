@@ -32,7 +32,7 @@ fn prompt_cpu_batches_use_grouped_slots_and_full_expert_cardinality() {
             let share = Share {
                 source: tables.source.as_ptr(), offsets: tables.offsets.as_ptr(),
                 counts: tables.counts.as_ptr(), destinations: tables.identity.as_ptr(),
-                ymiss: core::ptr::null_mut(),
+                x: core::ptr::null(), ymiss: core::ptr::null_mut(),
             };
             let mut r = unsafe { share.rows(2) };
             let singleton = r.len() == 1;

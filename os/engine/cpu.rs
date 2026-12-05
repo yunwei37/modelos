@@ -11,7 +11,7 @@ mod abi {
     include!(concat!(env!("OUT_DIR"), "/cpu_abi.rs"));
 }
 use crate::{Error, Result};
-use core::{ffi::c_void, ptr};
+use core::{ffi::c_void, ptr, sync::atomic::{AtomicU32, Ordering}};
 
 /// GGUF block format and projection dimensions from an admitted Image.
 #[derive(Clone, Copy)]
@@ -111,29 +111,21 @@ fn row(n: usize, block: usize, bytes: usize) -> Result<usize> {
     (n / block).checked_mul(bytes).ok_or(Error::Invalid)
 }
 
-/// Quantize each routed input row once for every Expert that reads it.
-/// # Safety
-/// Input/output rows are live, aligned and disjoint; used covers the admitted rows.
-pub unsafe fn quantize(format: Format, layout: Layout, input: *const f32, output: *mut u8, rows: impl Iterator<Item = usize>, used: &mut [bool]) {
-    used.fill(false);
-    for row in rows.filter(|&row| !core::mem::replace(&mut used[row], true)) {
-        let (input, output) = (input.add(row * format.input), output.add(row * layout.activation_bytes));
-        if format.gate_up == 40 { ffi::quantize_q8_0(input, output.cast(), format.input as i64); }
-        else { ffi::quantize_q8_k(input, output.cast(), format.input as i64); }
-    }
-}
-
 /// Execute one routed Expert over shared weights and exclusive output/scratch.
 /// # Safety
 /// CPU capability, format/layout, lengths, alignments and vendor capacities
 /// were admitted at startup. Each row names valid retained input/output storage;
 /// output and scratch are exclusive and disjoint from input and weights.
-/// Input rows were quantized once by their layer; `singleton` describes the complete group.
+/// Ready words start at zero after preceding readers drain. The first reader
+/// quantizes each input row; all Experts retain its bytes through completion.
+/// `singleton` describes the complete group, including across scratch batches.
 pub unsafe fn expert(
     format: Format,
     layout: Layout,
     blob: &[u8],
-    input_rows: *const u8,
+    input_rows: *const f32,
+    activation: *mut u8,
+    ready: &[AtomicU32],
     output_rows: *mut f32,
     rows: &[(usize, usize)],
     singleton: bool,
@@ -150,6 +142,18 @@ pub unsafe fn expert(
                 if format.down == 42 { ffi::quantize_q2(x, format.hidden as i32, q); }
                 else { ffi::quantize_q8_0(x, q, format.hidden as i64); }
             }
+        } else {
+            for &(source, _) in rows {
+                let word = ready.get_unchecked(source);
+                if word.load(Ordering::Acquire) == 2 { continue; }
+                if word.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire).is_ok() {
+                    let (x, q) = (input_rows.add(source * format.input), activation.add(source * layout.activation_bytes).cast());
+                    if format.gate_up == 40 { ffi::quantize_q8_0(x, q, format.input as i64); }
+                    else { ffi::quantize_q8_k(x, q, format.input as i64); }
+                    word.store(2, Ordering::Release);
+                }
+                while word.load(Ordering::Acquire) != 2 { crate::platform::wait::mos_role_wait_word(word.as_ptr(), 2, 4096); }
+            }
         }
         let (r0, r1) = (0, if down { format.input } else { format.hidden } as i32);
         for first in (0..rows.len()).step_by(WIDTH) {
@@ -159,7 +163,7 @@ pub unsafe fn expert(
             for t in 0..count {
                 let token = first + t;
                 input[t] = if down { hidden_quantized.as_ptr().add(token * layout.hidden_bytes) }
-                    else { input_rows.add(rows[token].0 * layout.activation_bytes) }.cast();
+                    else { activation.add(rows[token].0 * layout.activation_bytes) }.cast();
                 output[t] = if down {
                     output_rows.add(rows[token].1 * format.input)
                 } else {

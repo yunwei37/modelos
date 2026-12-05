@@ -123,10 +123,11 @@ impl<'a> PromptBody<'a> {
         let share = Share {
             source: c.host_pointer(HostBuffer::Source).cast(), offsets: c.host_pointer(HostBuffer::Offsets).cast(),
             counts: c.host_pointer(HostBuffer::Counts).cast(), destinations: c.host_pointer(HostBuffer::Identity).cast(),
+            x: c.host_pointer(HostBuffer::Input).cast(),
             ymiss: c.host_pointer(HostBuffer::Routed).cast(),
         };
         if cached.is_none() {
-            if summary.cpu_rows != 0 { walk.quantize_inputs(layer, c.host_pointer(HostBuffer::Input).cast(), self.rows.get(), cpu, share); }
+            if summary.cpu_rows != 0 { walk.open_inputs(self.rows.get()); }
             prepared = (!cpu.is_empty()).then(|| (&*walk.fills).begin_dispatch(layer, cpu, share)).transpose()?;
             self.groups.set(Some((summary, gpu, prepared)));
         }

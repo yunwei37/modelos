@@ -1,6 +1,6 @@
 {
   "source_base_commit": "2d33e6fb76198a67970580d74a3f42e16e50d176",
-  "implementation": "The commit containing this record shares CPU-routed input quantization in the charged composition frame.",
+  "implementation": "The final implementation shares CPU-routed input conversion on the original CPU workers, using one charged ready word per row.",
   "existing_receipt": {
     "path": "results/bench/20261205T030008Z-4dc87bb39-modelos-g485.json",
     "commit": "4dc87bb39c00f1e6d4680b2bc8dfb5a4b5ea1e19",
@@ -15,28 +15,16 @@
     "guest_interrupts": 0
   },
   "review": {
-    "cpu": "Walk groups missed Experts into eight-token batches. Previously each expert independently quantized its input. The layer now converts each CPU-used source row once, through the unchanged original quantizer, before publishing its source/helper board.",
-    "ownership": "Input bytes and one used byte per capacity row are charged after the float Input span. Helpers only read them; the next layer replaces them after the preceding dispatch has drained. Per-worker activation scratch and the old expert-local input conversion were removed together.",
+    "cpu": "Walk groups missed Experts into eight-token batches. Previously each Expert independently quantized its input. The first CPU worker to read each source row now quantizes it once using the unchanged original quantizer and publishes its bytes with a release word. Other Experts acquire the same row, preserving source/COPY overlap without serial layer-wide conversion.",
+    "ownership": "Shared quantized bytes and aligned AtomicU32 ready words are charged after the float Input span. The next layer clears active ready words after preceding dispatch readers drain; workers retain private hidden/output scratch. No cross-layer activation cache.",
     "copy": "GPU route/input COPY, coherent flag releases/acquires, original Program submission, source ownership and disk/COPY drainage stay on the existing paths.",
     "routing": "Grouping micro-measurements are retained at the evidence root. This commit keeps the original grouping implementation.",
     "remaining_cpu_difference": "Strata src/kernels/cpu/pool.cpp modes 5/6 distribute output-channel ranges of gate/up and down. models/src/flash/walk.rs take/compute still distribute Experts and token batches, and os/engine/cpu.rs expert runs the full output-channel interval. This missing parallelism is not changed here.",
     "timing": "ROLE_ROUND_PROFILE was guarded by trace; the default engine counter wire has no phase producer. Existing wall/fill/copy/kernel/cpu/wait fields now enter the deferred ring at first/final Request output, while trace retains every round. These are sampled overlapping Step intervals, not request totals or an additive TPOT partition."
   },
-  "host_components": {
-    "original_output_cases": 48,
-    "bitwise_differences": 0,
-    "sparse_quantizer_cases": 84,
-    "sparse_quantizer_boundary": "Includes original Q8_K/Q8_0, IQ and NVFP4 activation formats, repeated/sparse/empty route sets, per-layer used-bit reset and untouched rows/canaries. Host only.",
-    "eight_expert_cases": 48,
-    "eight_expert_repetitions": 50,
-    "eight_expert_bitwise_differences": 0,
-    "eight_expert_median_after_over_before": 0.9954507872475133,
-    "eight_expert_boundary": "Host CPU component using unchanged production.o and deterministic IQ blocks, no GPU, no guest, not TPOT. Original wrapper quantizes each input per Expert; final wrapper shares the input conversion once. Serial repeated Expert calls; not an AP scheduling model.",
-    "eight_expert_build": "Cargo dev-profile Rust wrappers (unoptimized), harness compiled with -Copt-level=2, unchanged production.o. No inference throughput or production-build latency is inferred."
-  },
   "validation": {
-    "four_os_models_plain_kernel_lib_tests_no_run": "passed on final implementation",
-    "actual_x86_64_unknown_none_role_release": "passed on final implementation",
+    "four_os_models_plain_kernel_lib_tests_no_run": "passed after final origin/main integration",
+    "actual_x86_64_unknown_none_role_release": "passed after final origin/main integration",
     "focused_original_and_change": {
       "os_plain_pass": 62,
       "os_kernel_pass": 62,
@@ -46,12 +34,65 @@
       "new_failure_names": []
     },
     "fixture_gap": "The 14 selected Flash runtime failures occur on the original and changed source because retained original Flash files, including family/data.json, are absent on lab.",
-    "logs": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms/post-rebase",
-    "cpu_example_api_check": "cargo check --manifest-path os/Cargo.toml --example cpu-expert-check passed"
+    "logs": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms/integrated-final",
+    "cpu_example_api_check": "cargo check --manifest-path os/Cargo.toml --example cpu-expert-check passed for the final worker-side API"
   },
   "production_delta": 0,
   "test_delta": 0,
   "performance_boundary": "No GPU or guest started, no new scheduled slot, no scene, precision, paper or design change. The original CPU component comparison is not device TPOT. Sub-8-ms Flash TPOT has not been measured for this change.",
   "raw_evidence_root": "/workspaces/.agent-state/coordinator/analysis/t-0520-lab-perf-flash-tpot-11ms-to-sub8ms",
-  "remaining": "Use the next already scheduled Flash rotation to collect endpoint Step samples and TPOT under the existing settings; output-channel parallelism remains absent from the current CPU expert scheduler."
+  "remaining": "Use the next already scheduled Flash rotation to collect endpoint Step samples and TPOT under the existing settings; output-channel parallelism remains absent from the current CPU expert scheduler.",
+  "earlier_eager_components": {
+    "original_output_cases": 48,
+    "bitwise_differences": 0,
+    "sparse_quantizer_cases": 84,
+    "sparse_quantizer_boundary": "Includes original Q8_K/Q8_0, IQ and NVFP4 activation formats, repeated/sparse/empty route sets, per-layer used-bit reset and untouched rows/canaries. Host only.",
+    "eight_expert_cases": 48,
+    "eight_expert_repetitions": 50,
+    "eight_expert_bitwise_differences": 0,
+    "eight_expert_median_after_over_before": 0.9954507872475133,
+    "eight_expert_boundary": "Host CPU component of the earlier eager variant using unchanged production.o and deterministic IQ blocks. Serial repeated Expert calls, no GPU/guest, not an AP scheduling model or device TPOT.",
+    "eight_expert_build": "Cargo dev-profile Rust wrappers (unoptimized), harness compiled with -Copt-level=2, unchanged production.o. No inference throughput or production-build latency is inferred.",
+    "implementation": "Earlier eager layer-preparation variant, before the final worker-side conversion."
+  },
+  "host_components": {
+    "implementation": "Final worker-side conversion",
+    "same_input_concurrent_shapes": 48,
+    "changed_input_concurrent_shapes": 48,
+    "workers_per_shape": 4,
+    "rounds_per_shape": 2,
+    "bitwise_output_arrays_per_comparison": 384,
+    "bitwise_differences_against_direct_original": 0,
+    "formats": {
+      "gate_up": [
+        16,
+        17,
+        18,
+        21,
+        22,
+        23
+      ],
+      "down": [
+        20,
+        42
+      ],
+      "rows": [
+        1,
+        3,
+        8,
+        17
+      ]
+    },
+    "reference": "Original dfe704989 CPU source, unchanged production.o, identical input and batching. Changed-input round uses direct original outputs for reversed input rows.",
+    "earlier_permutation_comparison": "A separate comparison to byte-permuted earlier outputs differed for gu=16/down=42/rows=17. Direct original changed-input outputs also differ from that permutation; direct original versus final worker-side outputs match. All comparison logs retained. Across all 48 shapes, direct original changed-input outputs differ from permuted earlier outputs in five down=42/rows=17 shapes (gu 16,17,18,21,22).",
+    "logs": [
+      "cpu-lazy-concurrent.log",
+      "cpu-lazy-changed-input.log",
+      "changed-reference.log",
+      "cpu-lazy-direct-reference.log"
+    ]
+  },
+  "integration_base_commit": "95a485258",
+  "production_lines_before": 68820,
+  "production_lines_after": 68820
 }
