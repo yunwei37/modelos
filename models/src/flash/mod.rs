@@ -264,7 +264,7 @@ impl<'a> Model<'a> {
                     let bank = tensors.bank(b);
                     let base = tensors.alias(bank.alias).va;
                     for s in bank.first..bank.first + bank.count {
-                        let span = tensors.initialization(s)?;
+                        let span = tensors.initialization(s);
                         let Initialization::Payload(source) = span.source else { continue };
                         let lo = canonical.max(base + span.offset);
                         let hi = (canonical + bytes).min(base + span.offset + span.bytes);

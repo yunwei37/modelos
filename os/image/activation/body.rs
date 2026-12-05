@@ -100,7 +100,7 @@ impl Body {
     unsafe fn prepare_records(&mut self) -> Result<()> {
         // Source banks share the directory's bounded load records.
         self.count = self.loads(&self.directory())?.iter().try_fold(0, |count, load| {
-            match load?.source { LoadSource::Disk { .. } => Ok(count + 1), _ => Err(Error::Invalid) }
+            match load.source { LoadSource::Disk { .. } => Ok(count + 1), _ => Err(Error::Invalid) }
         })?;
         let layout = self.metadata_layout()?;
         match self.prepare_metadata(&layout) {
@@ -147,7 +147,6 @@ impl Body {
         let admitted = Self::reserve_pieces(
             self.reads, &mut self.prepared, &mut self.waiting_ram,
             loads.iter().map(|load| {
-                let load = load.unwrap();
                 let LoadSource::Disk { range, .. } = load.source else { unreachable!() };
                 (slot(load.bank, directory.tensors.banks()), range)
             }),
@@ -167,7 +166,7 @@ impl Body {
         Ok(native.then_some((layout.size() as u64, layout.align() as u64))
             .filter(|_| self.metadata.is_none()).into_iter()
             .chain(loads.into_iter().flatten().map(|load| {
-                let LoadSource::Disk { range, .. } = load.unwrap().source else { unreachable!() };
+                let LoadSource::Disk { range, .. } = load.source else { unreachable!() };
                 let (_, bytes, alignment) = Self::staging(range);
                 (bytes, alignment)
             }))
@@ -708,7 +707,6 @@ impl Body {
             // The plan's destinations are the Image's own layout, so this is a
             // measurement of that layout, never a guessed capacity.
             for load in loads.iter() {
-                let load = load.map_err(|_| Error::Invalid)?;
                 if let LoadSource::LogicalDisk { .. } = load.source {
                     self.weight += 1;
                 }
@@ -801,7 +799,6 @@ impl Body {
         // Disk and zero records share the activation Step and Image order.
         self.prepare_metadata(&metadata)?;
         for (count, load) in loads.iter().enumerate() {
-            let load = load.map_err(|_| Error::Invalid)?;
             let (source, zero, weight) = match load.source {
                 LoadSource::Disk { range, .. } => (range, false, false),
                 LoadSource::Zero => (

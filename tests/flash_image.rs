@@ -198,7 +198,6 @@ fn decode() -> Result<(), Box<dyn std::error::Error>> {
             .map_err(|_| "invalid load plan")?;
         let mut counts = [0u32; 3];
         for load in loads.iter() {
-            let load = load.map_err(|_| "invalid load")?;
             counts[match load.bank {
                 LoadBank::Program(_) => 0,
                 LoadBank::Tensor(_) => 1,
@@ -229,11 +228,6 @@ fn model(input: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     assert!(image.graphs.get(image.graphs.count()).is_err());
-    for group in [&image.tensors, image.controls()] {
-        for i in 0..group.spans() {
-            group.initialization(i).map_err(|_| "initialization")?;
-        }
-    }
     let mut expert_source_parts = 0usize;
     if model.experts().disk_initialization() {
         for layer in 0..model.experts().layers() {

@@ -66,11 +66,13 @@ impl<'a> Tensors<'a> {
         let banks = u64::from(at) + size_of::<Wire>() as u64;
         let spans = banks + u64::from(w.count) * size_of::<Bank>() as u64;
         let aliases = spans + u64::from(w.parts) * size_of::<Span>() as u64;
-        Ok(Self {
+        let this = Self {
             banks: records(data, banks, w.count)?,
             spans: records(data, spans, w.parts)?,
             aliases: records(data, aliases, w.maps)?,
-        })
+        };
+        if (0..this.spans()).any(|index| this.span(index).kind > 2) { return Err(Error::Invalid); }
+        Ok(this)
     }
     pub fn maps(&self) -> u32 {
         self.aliases.len() as u32
@@ -100,19 +102,19 @@ impl<'a> Tensors<'a> {
         }
         Ok(super::FileRange { offset: s.source, bytes: s.bytes })
     }
-    pub fn initialization(&self, index: u32) -> Result<InitSpan> {
+    pub fn initialization(&self, index: u32) -> InitSpan {
         let s = self.span(index);
         let source = match s.kind {
             0 => Initialization::Zero,
             1 => Initialization::Payload(s.source),
             2 => Initialization::Source(s.source),
-            _ => return Err(Error::Invalid),
+            _ => unreachable!(),
         };
-        Ok(InitSpan {
+        InitSpan {
             offset: s.offset,
             bytes: s.bytes,
             source,
-        })
+        }
     }
 }
 #[cfg(test)]
@@ -162,7 +164,7 @@ mod tests {
             let t = Tensors::parse(&d, 0).unwrap();
             assert_eq!((t.banks(), t.spans(), t.maps()), (1, 1, 1));
             assert_eq!(t.bank(0).bytes, 4096);
-            let i = t.initialization(0).unwrap();
+            let i = t.initialization(0);
             assert_eq!((i.offset, i.bytes), (16, 32));
             let want = if kind == 0 {
                 Initialization::Zero
@@ -183,9 +185,9 @@ mod tests {
     #[test]
     fn an_unknown_span_kind_and_out_of_range_records_are_refused() {
         let d = directory((0, 4096, 0, 3), 0x1000, 4096, 128);
+        assert!(Tensors::parse(&d, 0).is_err());
+        let d = directory((0, 4096, 0, 0), 0x1000, 4096, 128);
         let t = Tensors::parse(&d, 0).unwrap();
-        assert!(t.initialization(0).is_err());
-        assert_eq!(t.span(0).kind, 3);
         assert!(std::panic::catch_unwind(|| t.bank(100)).is_err());
         assert!(std::panic::catch_unwind(|| t.span(100)).is_err());
         assert!(std::panic::catch_unwind(|| t.alias(100)).is_err());

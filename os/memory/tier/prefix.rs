@@ -400,21 +400,18 @@ impl Store {
                     maps: 0, copies: 0, commands: 0, release: 0, payload: 0, bytes: 0,
                     copy_capacity: 0, command_capacity: 0,
                 }
-            } else { crate::memory::state::transfer::frame_layout(layout.space)? };
+            } else { crate::memory::state::transfer::frame_layout(layout.space, None)? };
             // Extend only the first frame's unposted staging. Every operand in
             // this Flight then fits one COPY list and one final SYS release.
             let mut staging = self.pending.first().map(|p| self.frames[p.slot].frame);
             let extra = if dense.is_none() {
                 if let Some(first) = staging.as_mut() {
-                    first.copy_capacity += frame.copy_capacity;
-                    first.commands = first.copies + u64::from(first.copy_capacity) * size_of::<CopyOperands>() as u64;
-                    first.command_capacity = match crate::gpu::dma::batch_words(first.copy_capacity as usize) {
-                        Ok(words) => words as u32,
+                    *first = match crate::memory::state::transfer::frame_layout(
+                        self.frames[self.pending[0].slot].layout.space, Some(first.copy_capacity + frame.copy_capacity),
+                    ) {
+                        Ok(layout) => layout,
                         Err(_) => return Ok(PrefixPublish::Skipped),
                     };
-                    first.release = first.commands + u64::from(first.command_capacity) * 4;
-                    first.payload = (first.release + 4).next_multiple_of(4096);
-                    first.bytes = (first.payload + self.frames[self.pending[0].slot].layout.space.payload_bytes).next_multiple_of(4096);
                     first.bytes - self.frames[self.pending[0].slot].frame.bytes
                 } else { 0 }
             } else { 0 };
@@ -907,7 +904,7 @@ mod tests {
                 payload_bytes: payload,
             };
             let frame =
-                crate::memory::state::transfer::frame_layout(space)?;
+                crate::memory::state::transfer::frame_layout(space, None)?;
             let previous = objects::with_memory(|m| m.act_for(instance));
             let buffer = MemoryRegion::allocate(crate::memory::Kind::Program, frame.bytes, 4096);
             objects::with_memory(|m| m.act_for(previous));
@@ -1085,7 +1082,7 @@ mod tests {
                 map_bytes: 0,
                 payload_bytes: 16,
             };
-            let frame = crate::memory::state::transfer::frame_layout(space).unwrap();
+            let frame = crate::memory::state::transfer::frame_layout(space, None).unwrap();
             let layout = CheckpointLayout {
                 version,
                 schema_bytes: 32,

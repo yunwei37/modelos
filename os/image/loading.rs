@@ -49,16 +49,13 @@ pub fn staged_banks<'a>(directory: &'a Directory<'_>) -> impl Iterator<Item = (b
         })
 }
 fn program_layout(directory: Directory<'_>)
-    -> impl Iterator<Item = ImageResult<(u32, u64, super::ProgramBank)>> + Clone + '_ {
-    let mut base = Ok(BANK_ALIGN);
+    -> impl Iterator<Item = (u32, u64, super::ProgramBank)> + Clone + '_ {
+    let mut base = BANK_ALIGN;
     (0..directory.program_banks()).map(move |index| {
         let bank = directory.bank(index);
-        let offset = base?;
-        base = offset.checked_add(bank.bytes)
-            .and_then(|n| n.checked_add(BANK_GAP + BANK_ALIGN - 1))
-            .map(|n| n & !(BANK_ALIGN - 1))
-            .ok_or(ImageError::Invalid);
-        Ok((index, offset, bank))
+        let offset = base;
+        base = (offset + bank.bytes + BANK_GAP).next_multiple_of(BANK_ALIGN);
+        (index, offset, bank)
     })
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,23 +98,14 @@ impl<'a, 'image> ImageLoads<'a, 'image> {
             source,
         })
     }
-    fn read(segment: BootSegment, offset: u64, bytes: u64) -> ImageResult<LoadSource> {
-        if bytes == 0 || offset > segment.bytes || bytes > segment.bytes - offset {
-            return Err(ImageError::Invalid);
-        }
-        let offset = segment
-            .sector
-            .checked_mul(512)
-            .and_then(|n| n.checked_add(offset))
-            .ok_or(ImageError::Invalid)?;
-        offset.checked_add(bytes).ok_or(ImageError::Invalid)?;
-        Ok(LoadSource::Disk {
+    fn read(segment: BootSegment, offset: u64, bytes: u64) -> LoadSource {
+        LoadSource::Disk {
             device: segment.device,
-            range: FileRange { offset, bytes },
-        })
+            range: FileRange { offset: segment.sector * 512 + offset, bytes },
+        }
     }
     fn tensor_loads(tensors: Tensors<'image>, control: bool, initializer: BootSegment, source_device: u32)
-        -> impl Iterator<Item = ImageResult<ImageLoad>> + Clone + 'image {
+        -> impl Iterator<Item = ImageLoad> + Clone + 'image {
                 (0..tensors.banks()).flat_map(move |bank| {
                     let b = tensors.bank(bank);
                     (b.first..b.first + b.count).flat_map(move |index| {
@@ -125,24 +113,23 @@ impl<'a, 'image> ImageLoads<'a, 'image> {
                         let chunk = if b.keep_staging == 0 {
                             crate::gpu::page_tables::BACKING_SPAN
                         } else { u64::MAX };
-                        let count = span.as_ref().map_or(1, |s| s.bytes.div_ceil(chunk));
+                        let count = span.bytes.div_ceil(chunk);
                         (0..count).map(move |piece| {
-                            let span = span.as_ref().map_err(|e| *e)?;
                             let offset = piece * chunk;
                             let bytes = (span.bytes - offset).min(chunk);
                             let source = match span.source {
                                 Initialization::Zero => LoadSource::Zero,
-                                Initialization::Payload(at) => Self::read(initializer, at.checked_add(offset).ok_or(ImageError::Invalid)?, bytes)?,
+                                Initialization::Payload(at) => Self::read(initializer, at + offset, bytes),
                                 Initialization::Source(at) => LoadSource::LogicalDisk {
                                     device: source_device,
-                                    range: FileRange { offset: at.checked_add(offset).ok_or(ImageError::Invalid)?, bytes },
+                                    range: FileRange { offset: at + offset, bytes },
                                 },
                             };
-                            Ok(ImageLoad {
+                            ImageLoad {
                                 bank: if control { LoadBank::Control(bank) } else { LoadBank::Tensor(bank) },
-                                destination_offset: BANK_ALIGN.checked_add(span.offset).and_then(|at| at.checked_add(offset)).ok_or(ImageError::Invalid)?,
+                                destination_offset: BANK_ALIGN + span.offset + offset,
                                 bytes, source,
-                            })
+                            }
                         })
                     })
                 })
@@ -151,19 +138,18 @@ impl<'a, 'image> ImageLoads<'a, 'image> {
     /// an existing disk/zero/DMA Op at that bank's owner-reserved offset. Gaps
     /// stay uninitialized, not implicitly zero or safe to read. The enclosing
     /// activation owns all reservations and waits for every real final fence.
-    pub fn iter(&self) -> impl Iterator<Item = ImageResult<ImageLoad>> + Clone + 'image {
+    pub fn iter(&self) -> impl Iterator<Item = ImageLoad> + Clone + 'image {
         let directory = *self.directory;
         let source = self.source;
         let initializer = source.initializer();
         let device = match source { ModelSource::Graph { source_device, .. } => source_device, _ => 0 };
-        program_layout(directory).map(move |bank| {
-            let (index, destination_offset, bank) = bank?;
-            Ok(ImageLoad {
+        program_layout(directory).map(move |(index, destination_offset, bank)| {
+            ImageLoad {
                 bank: LoadBank::Program(index),
                 destination_offset,
                 bytes: bank.bytes,
-                source: Self::read(match source { ModelSource::Native { image } => image, ModelSource::Graph { programs, .. } => programs }, bank.source, bank.bytes)?,
-            })
+                source: Self::read(match source { ModelSource::Native { image } => image, ModelSource::Graph { programs, .. } => programs }, bank.source, bank.bytes),
+            }
         }).chain([(false, directory.tensors), (true, *directory.controls())].into_iter()
             .flat_map(move |(control, tensors)| Self::tensor_loads(tensors, control, initializer, device)))
     }
@@ -192,7 +178,7 @@ mod tests {
                 raw.extend_from_slice(&0u64.to_le_bytes());
                 let tensors = Tensors::parse(&raw, 0).unwrap();
                 let loads: Vec<_> = ImageLoads::tensor_loads(tensors, false, segment, 11)
-                    .collect::<ImageResult<_>>().unwrap();
+                    .collect();
                 assert_eq!(loads.len(), if keep == 0 { 3 } else { 1 });
                 let mut at = 0;
                 for load in loads {
@@ -264,7 +250,6 @@ mod tests {
             assert_eq!(loads.source, source);
             for (index, load) in loads.iter().enumerate() {
                 let index = index as u32;
-                let load = load.unwrap();
                 assert!(load.bytes > 0);
                 assert!(load.destination_offset >= BANK_ALIGN);
                 match load.bank {
@@ -311,7 +296,6 @@ mod tests {
             let start = initializer.sector * 512;
             let (mut disk, mut logical, mut zero) = (0, 0, 0);
             for load in loads.iter().skip(directory.program_banks() as usize) {
-                let load = load.unwrap();
                 match load.source {
                     LoadSource::Zero => zero += 1,
                     LoadSource::Disk { device, range } => {

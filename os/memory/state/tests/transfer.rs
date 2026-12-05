@@ -19,13 +19,15 @@ struct CopyFence<'a> {
 }
 #[test]
 fn command_only_frame_charges_operands_and_commands_without_another_payload() {
-    let layout = frame_layout(crate::memory::SchemaWorkspace {
-        region_capacity: 3, payload_bytes: 16384, ..Default::default()
-    }).unwrap();
-    assert_eq!(layout.bytes - layout.payload, 16384);
-    assert!(layout.payload < 16384, "command storage is charged before the payload");
-    assert_eq!(layout.copy_capacity, 6);
-    assert_eq!(layout.command_capacity as usize, dma::batch_words(6).unwrap());
+    for capacity in [None, Some(12), Some(120)] {
+        let layout = frame_layout(crate::memory::SchemaWorkspace {
+            region_capacity: 3, payload_bytes: 16384, ..Default::default()
+        }, capacity).unwrap();
+        assert_eq!(layout.bytes - layout.payload, 16384);
+        assert!(layout.payload < 16384, "command storage is charged before the payload");
+        assert_eq!(layout.copy_capacity, capacity.unwrap_or(6));
+        assert_eq!(layout.command_capacity as usize, dma::batch_words(layout.copy_capacity as usize).unwrap());
+    }
 }
 impl Device for CopyFence<'_> {
     fn post(&mut self, ticket: Ticket, _: &Op<'_>, batch: &[crate::Work]) -> crate::Result<Posted> {

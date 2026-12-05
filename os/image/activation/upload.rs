@@ -294,7 +294,6 @@ impl<'c> Upload<'c> {
             let count = if this.cache.is_some() {
                 let mut count = this.moves.capacity();
                 for load in body.loads(&body.directory())?.iter() {
-                    let load = load?;
                     if load.source == crate::image::loading::LoadSource::Zero {
                         let copies = crate::gpu::program::zero_copies(0, 0, load.bytes, 4).count();
                         count += copies;
@@ -309,7 +308,6 @@ impl<'c> Upload<'c> {
                 let mut count = 0usize;
                 let directory = body.directory();
                 for load in body.loads(&directory)?.iter() {
-                    let load = load?;
                     count = count.checked_add(usize::try_from(load.bytes.div_ceil(u32::MAX as u64))
                         .map_err(|_| Error::Capacity)?).ok_or(Error::Capacity)?;
                 }

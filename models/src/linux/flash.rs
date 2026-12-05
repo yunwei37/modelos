@@ -87,7 +87,6 @@ pub(super) unsafe fn run(mut file: File, capacity: u64, requests: &[Request], dr
     }
     let mut staging = vec![0u8; (16 << 20) + 1024];
     for load in loads.iter() {
-        let load = load?;
         let index = match load.bank {
             LoadBank::Tensor(i) => i as usize,
             LoadBank::Control(i) => directory.tensors.banks() as usize + i as usize,
@@ -142,7 +141,7 @@ pub(super) unsafe fn run(mut file: File, capacity: u64, requests: &[Request], dr
     model.initialize_program_preparation(0, PreparationHandoff {
         template: Rc::new(modelos_core::image::activation::resources::TemplateSources::new(
             gpu::program::TemplateStorage { descriptors: &mut [], push_words: &mut [], relocations: &mut [] })),
-        slots: (PreparationSlot {
+        slots: modelos_core::model::program::BindingSlots::new(PreparationSlot {
             storage: SlotStorage { rows: unused, descriptor_source: None, descriptors: unused,
                 push: unused, readback: unused, signal: range(&slot).sub(0, 4), extra: Some(range(&slot).sub(16, extra as u64)) },
             rows: &mut [], descriptor_source: &mut [], push: &mut [], readback: &mut [],

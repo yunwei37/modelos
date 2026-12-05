@@ -80,13 +80,14 @@ impl<'a> MappedRange<'a> {
 }
 /// All private staging and payload for one committed version, in one charged
 /// mapped RAM Object. No maximum-context allocation or initial-map assumption.
-pub fn frame_layout(space: crate::memory::SchemaWorkspace) -> Result<FrameLayout> {
+/// An explicit COPY capacity sizes the combined staging of a SAVE batch.
+pub fn frame_layout(space: crate::memory::SchemaWorkspace, copy_capacity: Option<u32>) -> Result<FrameLayout> {
     // Region counts and 1 GiB chunks, doubled for RESTORE mirrors, fit in
     // u64; the existing GPFIFO cap bounds command offsets.
     let regions = space.region_capacity.max(space.map_capacity);
     let largest = space.payload_bytes.max(space.map_bytes);
-    let copies = (2 * (u64::from(regions) + (largest - 1) / COPY_CHUNK_BYTES))
-        .min(dma::MAX_BATCH_COPIES as u64);
+    let copies = copy_capacity.map_or_else(|| (2 * (u64::from(regions) + (largest - 1) / COPY_CHUNK_BYTES))
+        .min(dma::MAX_BATCH_COPIES as u64), u64::from);
     let words = dma::batch_words(copies as usize)? as u64;
     let maps = space.bytes.next_multiple_of(8);
     let copy_at = (maps + space.map_bytes).next_multiple_of(8);

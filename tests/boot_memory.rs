@@ -524,7 +524,7 @@ fn catalogue_cursor_and_actual_native_staging_keep_all_source_extents() {
                 .allocate(Kind::Program, Tier::Ram, weights.bytes, 2 << 20)
                 .is_err());
         }
-        let mut plan = loads.iter().map(Result::unwrap).filter(|load| load.bank == LoadBank::Tensor(0))
+        let mut plan = loads.iter().filter(|load| load.bank == LoadBank::Tensor(0))
             .map(|load| { let LoadSource::Disk { range, .. } = load.source else { panic!("payload source") }; range });
         let mut end = 0;
         for part in plan.by_ref() {

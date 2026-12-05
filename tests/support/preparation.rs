@@ -157,7 +157,7 @@ pub unsafe fn handoff<'a>(
     }
     assert!(cursor <= mapping.bytes());
     // An absent second slot shares only the fixture's completion aliases.
-    // The actual Preparation still receives None and has one charged slot.
+    // The handoff still receives None and has one charged slot.
     if signal[1].is_null() {
         (output[1], output_count[1], signal[1]) = (output[0], output_count[0], signal[0]);
     }
@@ -169,7 +169,7 @@ pub unsafe fn handoff<'a>(
                 push_words: template.1.1,
                 relocations: template.2.1,
             })),
-            slots: (slots[0].take().unwrap(), slots[1].take()),
+            slots: modelos_core::model::program::BindingSlots::new(slots[0].take().unwrap(), slots[1].take()),
         },
         core::array::from_fn(|i| core::slice::from_raw_parts(output[i], output_count[i])),
         signal.map(|p| &*p),

@@ -83,7 +83,7 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
         let base = (cpu.as_mut_ptr() as usize+alignment-1)&!(alignment-1);
         let (mut handoff,_,_,_) = unsafe { charged::handoff(layout,&map,cpu) };
         handoff.template = sources.clone();
-        let preparation = Preparation::new(handoff);
+        let preparation = handoff;
         unsafe { modelos_core::platform::objects::with_memory(|m| m.replace_ram_shares(vec![(1, m.owned(1, Tier::Ram).1)])) };
         let config = workspace_layout.bind(&model,workspace.virtual_address(),64,11,1).unwrap();
         let held = (requested_slot==1).then(|| preparation.slots.reserve().unwrap());
@@ -102,7 +102,7 @@ fn unequal_prefill_rows_rebind_retained_shapes_in_both_slots() {
             &mut forward.config.indptr,&mut forward.config.indices,&mut forward.config.qo,&mut forward.config.counter_zero] { *address=metadata.virtual_address()+requested_slot as u64*512; }
         let upload=CopyOperands { source:areas.rows.address(),destination:forward.config.ids,bytes:512 };
         let reset:gpu::program::Launch = model.family.launch_frame(model.family.entry(b"argmax").unwrap(), &[forward.config.outputs.into(),forward.config.vocab_size.into(),1,512], &[0;4]).unwrap();
-        let (program,copies)=unsafe { preparation.record_dense(&model,&forward,&last[..work.len()],registry,&slot,core::iter::once(upload),windows,local,sampled) }.unwrap();
+        let (program,copies)=unsafe { record_dense(&preparation,&model,&forward,&last[..work.len()],registry,&slot,core::iter::once(upload),windows,local,sampled) }.unwrap();
         assert_eq!(copies.len(),if counts[1..].iter().all(|&n| n<=1) || !sampled { 1 } else { work.len()+1 });
         let bound=unsafe {
             let (storage, _) = slot.recording_storage(windows,local);

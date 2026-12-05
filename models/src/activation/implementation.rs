@@ -47,7 +47,7 @@ struct Context<'a> {
     metadata: UnsafeCell<Option<qwen::NativeInputs<'a>>>,
     inputs: UnsafeCell<Option<qwen::Inputs<'a>>>,
     preparation: UnsafeCell<
-        Option<crate::activation::preparation::Preparation<'a>>,
+        Option<modelos_core::model::PreparationHandoff<'a>>,
     >,
 }
 
@@ -66,7 +66,7 @@ pub struct FlashContext<'a> {
     state_tail: Option<modelos_core::gpu::page_tables::demand::KvTail>,
     composition_layout: UnsafeCell<Option<flash::runtime::NativeExecutionLayout<'a>>>,
     composition_frame: UnsafeCell<Option<flash::runtime::NativeExecutionArguments<'a>>>,
-    preparation: UnsafeCell<Option<crate::activation::preparation::Preparation<'a>>>,
+    preparation: UnsafeCell<Option<modelos_core::model::PreparationHandoff<'a>>>,
     // Shared views stay beside the mutable runtime, at the charged owner's
     // stable address until every accepted reader and AP registration drains.
     execution: UnsafeCell<
@@ -375,7 +375,7 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
         &self, _: u64,
         preparation: modelos_core::model::PreparationHandoff<'a>,
     ) -> Result<()> {
-        *self.preparation.get() = Some(crate::activation::preparation::Preparation::new(preparation));
+        *self.preparation.get() = Some(preparation);
         Ok(())
     }
     unsafe fn initialize_inputs(
@@ -769,7 +769,7 @@ impl<'a> modelos_core::model::Model<'a> for Context<'a> {
         _owner: u64,
         preparation: modelos_core::model::PreparationHandoff<'a>,
     ) -> Result<()> {
-        *self.preparation.get() = Some(crate::activation::preparation::Preparation::new(preparation));
+        *self.preparation.get() = Some(preparation);
         Ok(())
     }
     unsafe fn bind_execution(

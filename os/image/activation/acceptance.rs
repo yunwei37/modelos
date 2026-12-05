@@ -254,7 +254,7 @@ impl Acceptance {
         let registry = resources.registry();
         let model = resources.model;
         let kv_slots = resources.kv_layout.state.kv_tokens + 1;
-        let preparation = resources.prepare_backings.as_mut().map(|owner| owner.handoff()).transpose()?;
+        let preparation = resources.prepare_backings.as_mut().map(|owner| owner.handoff());
         let activation = resources.completed_step()?;
         let Taken { id, channel, .. } = resources.take_channel()?;
         if let Some(handoff) = preparation {

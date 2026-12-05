@@ -173,7 +173,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
     let mut preparation_cpu = vec![0u8; preparation_map.bytes() as usize + alignment];
     let base = (preparation_cpu.as_mut_ptr() as usize + alignment - 1) & !(alignment - 1);
     let (handoff, _, _, _) = unsafe { preparation::handoff(layout, &preparation_map, &mut preparation_cpu) };
-    let preparation = crate::activation::preparation::Preparation::new(handoff);
+    let preparation = handoff;
     let mut mappings: Vec<_> = code.iter().collect();
     mappings.extend([&weights, &rotary, &frame, &local_map, &state, &metadata_map, &workspace, &input_map, &preparation_map]);
     let (mut fifo, mut userd, mut bell, mut pending) = ([0u64; 4], [0u32; 36], [0u32; 37], [Pending::FREE; 4]);
@@ -562,7 +562,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
     let mut preparation_cpu = vec![0u8; preparation_map.bytes() as usize + alignment];
     let base = (preparation_cpu.as_mut_ptr() as usize + alignment - 1) & !(alignment - 1);
     let (handoff, _, _, _) = unsafe { preparation::handoff(layout, &preparation_map, &mut preparation_cpu) };
-    let preparation = crate::activation::preparation::Preparation::new(handoff);
+    let preparation = handoff;
     let (wake_weights, wake_rotary) = (owner.map_object(weights.object(), 0x100000000000), owner.map_object(rotary.object(), 0x200000000000));
     let wake_parts = [MappedPart { more: &[], source: ranges[0], mapping: &wake_weights }, MappedPart { more: &[], source: ranges[1], mapping: &wake_rotary }];
     let wake_state = owner.map_object(pool.object(), 0x300000000000);

@@ -39,9 +39,6 @@ use support::{current, Owner};
 #[test]
 fn charged_preparation_handoff_becomes_two_movable_binding_slots() {
     use modelos_core::gpu::program::RelocationSlot;
-    use modelos_models::{
-        activation::preparation::Preparation,
-    };
     use std::mem::MaybeUninit;
 
     const ROWS: u64 = 64;
@@ -110,10 +107,10 @@ fn charged_preparation_handoff_becomes_two_movable_binding_slots() {
     let handoff = unsafe {
         PreparationHandoff {
             template: std::rc::Rc::new(modelos_core::image::activation::resources::TemplateSources::new(template)),
-            slots: (slot_a.bind(&slot_a_map), Some(slot_b.bind(&slot_b_map))),
+            slots: modelos_core::model::program::BindingSlots::new(slot_a.bind(&slot_a_map), Some(slot_b.bind(&slot_b_map))),
         }
     };
-    let preparation = Preparation::new(handoff);
+    let preparation = handoff;
     let first = preparation.slots.reserve().unwrap();
     let second = preparation.slots.reserve().unwrap();
     assert_ne!(first.storage().rows.address(), second.storage().rows.address());
@@ -743,8 +740,8 @@ fn actual_image_projection(
             &mut preparation_cpu,
         )
     };
-    let commands = (binding_slots == 2).then(|| ([&preparation.slots.0, preparation.slots.1.as_ref().unwrap()]).map(|slot| {
-        let bytes = &*slot.descriptor_source;
+    let commands = (binding_slots == 2).then(|| ([preparation.slots.reserve().unwrap(), preparation.slots.reserve().unwrap()]).map(|slot| {
+        let bytes = unsafe { &*slot.aliases().descriptor_source };
         (bytes.as_ptr(), bytes.len())
     }));
     let manual_preparation = if bridge {
@@ -758,11 +755,7 @@ fn actual_image_projection(
         .unwrap();
         None
     } else {
-        Some(
-            modelos_models::activation::preparation::Preparation::new(
-                preparation,
-            ),
-        )
+        Some(preparation)
     };
     let mut manual_runtime = std::mem::MaybeUninit::uninit();
     let binding = if bridge {

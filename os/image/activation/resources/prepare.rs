@@ -10,7 +10,7 @@ use crate::{
     },
     image::activation::retirement::Allocation,
     memory::{CoherentRam, Kind, MemoryRegion, Tier},
-    model::{program::SlotStorage, PreparationHandoff, PreparationSlot},
+    model::{program::{BindingSlots, SlotStorage}, PreparationHandoff, PreparationSlot},
     platform::objects,
     resources::SlotBatch,
     Error, Result,
@@ -197,7 +197,7 @@ impl PrepareBackings {
     /// Borrow this grant's fenced regions after preceding model views and
     /// accepted readers drain. The serialized owner retains this backing and
     /// excludes other CPU writers through the returned Binding's full lifetime.
-    pub(crate) unsafe fn handoff(&mut self) -> Result<PreparationHandoff<'static>> {
+    pub(crate) unsafe fn handoff(&mut self) -> PreparationHandoff<'static> {
         let mappings = core::array::from_fn(|index| {
             self.allocations[index]
                 .mapped
@@ -205,7 +205,7 @@ impl PrepareBackings {
                 .map_or(ptr::null(), |mapped| mapped.mapping() as *const _)
         });
         let requirements = self.requirements;
-        let mut slot = |declared: super::plan::SlotRequirements| Ok::<_, Error>(PreparationSlot {
+        let slot = |declared: super::plan::SlotRequirements| PreparationSlot {
                 storage: SlotStorage {
                     rows: mapped_range(declared.rows, &mappings),
                     descriptor_source: (declared.descriptor_source.bytes != 0).then(|| mapped_range(declared.descriptor_source, &mappings)),
@@ -215,26 +215,26 @@ impl PrepareBackings {
                     signal: mapped_range(declared.signal, &mappings),
                     extra: (declared.extra.bytes != 0).then(|| mapped_range(declared.extra, &mappings)),
                 },
-                rows: alias(declared.rows, &mut *self.ram.get())?,
-                descriptor_source: alias(declared.descriptor_source, &mut *self.ram.get())?,
-                push: alias(declared.push, &mut *self.ram.get())?,
-                readback: alias(declared.readback, &mut *self.ram.get())?,
-                signal: alias(declared.signal, &mut *self.ram.get())?,
-                relocations: alias(declared.relocations, &mut *self.ram.get())?,
-                extra: alias(declared.extra, &mut *self.ram.get())?,
-            });
-        let slots = (slot(requirements.slots.0)?, requirements.slots.1.map(&mut slot).transpose()?);
+                rows: alias(declared.rows, &mut *self.ram.get()),
+                descriptor_source: alias(declared.descriptor_source, &mut *self.ram.get()),
+                push: alias(declared.push, &mut *self.ram.get()),
+                readback: alias(declared.readback, &mut *self.ram.get()),
+                signal: alias(declared.signal, &mut *self.ram.get()),
+                relocations: alias(declared.relocations, &mut *self.ram.get()),
+                extra: alias(declared.extra, &mut *self.ram.get()),
+            };
+        let slots = BindingSlots::new(slot(requirements.slots.0), requirements.slots.1.map(slot));
         if self.sources.is_none() {
             self.sources = Some(Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), free: UnsafeCell::new(TemplateStorage {
-                descriptors: alias(requirements.template_descriptors, &mut *self.ram.get())?,
-                push_words: alias(requirements.template_push, &mut *self.ram.get())?,
-                relocations: alias(requirements.template_relocations, &mut *self.ram.get())?,
+                descriptors: alias(requirements.template_descriptors, &mut *self.ram.get()),
+                push_words: alias(requirements.template_push, &mut *self.ram.get()),
+                relocations: alias(requirements.template_relocations, &mut *self.ram.get()),
             }), ram: self.ram.clone() }));
         }
-        Ok(PreparationHandoff {
+        PreparationHandoff {
             template: self.sources.as_ref().unwrap().clone(),
             slots,
-        })
+        }
     }
 
     /// One retained Mapping per charged backing, independent of how many
@@ -313,13 +313,13 @@ unsafe fn mapped_range<'a>(
 unsafe fn alias<T>(
     region: RegionRequirement,
     ram: &mut [Option<MemoryRegion<CoherentRam>>],
-) -> Result<&'static mut [T]> {
+) -> &'static mut [T] {
     if region.bytes == 0 {
-        return Ok(core::slice::from_raw_parts_mut(ptr::NonNull::<T>::dangling().as_ptr(), 0));
+        return core::slice::from_raw_parts_mut(ptr::NonNull::<T>::dangling().as_ptr(), 0);
     }
-    let backing = ram[region.backing as usize].as_mut().ok_or(Error::State)?;
+    let backing = ram[region.backing as usize].as_mut().unwrap();
     let mut region = backing.slice_mut(region.offset, region.bytes);
-    Ok(core::slice::from_raw_parts_mut(region.cpu_mut().cast(), region.bytes() as usize / mem::size_of::<T>()))
+    core::slice::from_raw_parts_mut(region.cpu_mut().cast(), region.bytes() as usize / mem::size_of::<T>())
 }
 
 #[cfg(test)]
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn alias_borrows_packed_typed_regions_and_keeps_empty_regions() {
         let mut ram = [const { None }; PREPARE_BACKINGS];
-        assert!(unsafe { alias::<u32>(region(0, 0, 0), &mut ram) }.unwrap().is_empty());
+        assert!(unsafe { alias::<u32>(region(0, 0, 0), &mut ram) }.is_empty());
         let (_pool, mut owner) = with_ram(4096);
         unsafe { objects::with_memory(|memory| memory.act_for(1)) };
         let empty = core::alloc::Layout::new::<()>();
@@ -413,9 +413,9 @@ mod tests {
         unsafe { ptr::write_bytes(base, 0xAA, 4096) };
         let requirements = owner.requirements;
         let borrow_sources = || Rc::new(TemplateSources { cache: UnsafeCell::new(BTreeMap::new()), ram: owner.ram.clone(), free: UnsafeCell::new(unsafe { TemplateStorage {
-            descriptors: alias(requirements.template_descriptors, &mut *owner.ram.get()).unwrap(),
-            push_words: alias(requirements.template_push, &mut *owner.ram.get()).unwrap(),
-            relocations: alias(requirements.template_relocations, &mut *owner.ram.get()).unwrap(),
+            descriptors: alias(requirements.template_descriptors, &mut *owner.ram.get()),
+            push_words: alias(requirements.template_push, &mut *owner.ram.get()),
+            relocations: alias(requirements.template_relocations, &mut *owner.ram.get()),
         } }) });
         let sources = borrow_sources();
         let template = unsafe { &mut *sources.free.get() };

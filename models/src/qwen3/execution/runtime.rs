@@ -206,8 +206,8 @@ impl<'a> Runtime<'a> for Binding<'a> {
             let upload = modelos_core::gpu::program::CopyOperands {
                 source: aliases.storage.rows.address(), destination: rounds.inputs.range.address(), bytes: layout.indices as u32,
             };
-            let (program, copies) = preparation.record_dense(
-                rounds.model, &forward, last, self.registry,
+            let (program, copies) = super::preparation::record_dense(
+                preparation, rounds.model, &forward, last, self.registry,
                 slot, core::iter::once(upload).chain(self.inputs.index_copies(batch,
                     forward.config.indices, batch.iter().enumerate().map(|(i, w)|
                         w.position + u32::from(i < if phase == Phase::Decode { batch.len() } else { forward.config.decode_rows as usize })))),

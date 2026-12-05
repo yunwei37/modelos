@@ -61,7 +61,7 @@ fn the_builds_own_flash_image_is_admitted_body() {
         let bank = directory.tensors.bank(bank);
         if bank.keep_staging == 0 { continue; }
         for span in bank.first..bank.first + bank.count {
-            let span = directory.tensors.initialization(span).unwrap();
+            let span = directory.tensors.initialization(span);
             if let modelos_core::image::Initialization::Payload(at) = span.source {
                 assert_eq!(retained.data(at, span.bytes).unwrap(), directory.data(at, span.bytes).unwrap());
             }

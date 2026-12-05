@@ -356,7 +356,7 @@ impl Cached {
             map_bytes: 0,
             payload_bytes: 512,
         };
-        let frame = crate::memory::state::transfer::frame_layout(space).unwrap();
+        let frame = crate::memory::state::transfer::frame_layout(space, None).unwrap();
         let object = memory
             .allocate(Kind::KvBlock, Tier::Ram, frame.bytes, 4096)
             .unwrap();

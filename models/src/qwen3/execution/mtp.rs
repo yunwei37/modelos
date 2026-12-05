@@ -342,7 +342,7 @@ impl<'a> Binding<'a> {
             let aliases = slot.aliases();
             let (source, cpu) = (aliases.storage.rows, &*aliases.rows);
             let mut scratch_layout = |rows, prompt| {
-                let layouts = &mut *preparation.hybrid_layouts.get();
+                let layouts = &mut self.hybrid_layouts;
                 if let Some(layout) = layouts.iter().find(|l| l.shape() == (rows, prompt)) {
                     return Ok(*layout);
                 }

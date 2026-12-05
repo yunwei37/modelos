@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: MIT
-//! Model ownership adapter for the activation owner's charged preparation.
-//!
-//! Each leased slot holds its device ranges and CPU aliases into C7-owned RAM.
-extern crate alloc;
-use alloc::vec::Vec;
-use core::{alloc::Layout, cell::UnsafeCell};
+//! Fixed Program geometry over the activation owner's charged preparation.
+use core::alloc::Layout;
 use modelos_core::{
     gpu::program::{RelocationSlot, StagingLayout, Timing},
     model::{
-        program::BindingSlots,
-        PreparationHandoff, PreparationLayout, PreparationSlotLayout,
+        PreparationLayout, PreparationSlotLayout,
     },
     Error, Result,
 };
@@ -53,18 +48,6 @@ pub(crate) fn preparation_layout(
     })
 }
 
-/// Stable owner frame for one charged fixed-Program preparation.
-///
-/// The activation Context owns this value outside the movable compiler.
-/// A bound Program borrows the installed entry and the leased slot here
-/// through its device fence.
-pub struct Preparation<'a> {
-    pub(crate) template: alloc::rc::Rc<modelos_core::image::activation::resources::TemplateSources<'a>>,
-    pub slots: BindingSlots<'a>,
-    // One layout per shape for this model, retained with its command source.
-    pub(crate) hybrid_layouts: UnsafeCell<Vec<crate::qwen3_5::workspace::Layout>>,
-}
-
 /// Regions owned by a prepared Program.
 pub(crate) struct StepStorage {
     pub frame: usize,
@@ -76,17 +59,6 @@ impl StepStorage {
         Self {
             frame,
             bytes: (frame + core::mem::size_of::<T>()).next_multiple_of(8),
-        }
-    }
-}
-impl<'a> Preparation<'a> {
-    pub fn new(preparation: PreparationHandoff<'a>) -> Self {
-        let PreparationHandoff { template, slots } = preparation;
-        let (first, second) = slots;
-        Self {
-            template,
-            slots: BindingSlots::new(first, second),
-            hybrid_layouts: UnsafeCell::new(Vec::new()),
         }
     }
 }

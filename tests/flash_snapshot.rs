@@ -60,7 +60,7 @@ fn frame(schema: &[u64], position: u64) -> modelos_core::memory::state::abi::Fra
         region_capacity: count,
         payload_bytes,
         ..Default::default()
-    })
+    }, None)
     .unwrap()
 }
 fn setup() -> (ObjectMemory<8, 8>, ObjectId, Version, Vec<u64>, Vec<u8>, Ticket) {

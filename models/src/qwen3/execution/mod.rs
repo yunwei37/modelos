@@ -3,6 +3,7 @@
 //! No allocator, IO loop, fake activation or model-specific GPU implementation.
 use crate::qwen3::{self, native::model};
 pub use crate::qwen3::program::Source;
+extern crate alloc;
 use core::cell::UnsafeCell;
 use modelos_core::memory::state::transfer::MappedRange;
 use modelos_core::{
@@ -64,8 +65,9 @@ pub struct Binding<'a> {
     windows: Option<DriverWindows>,
     local: Option<LocalStorage>,
     mappings: &'a [&'a Mapping],
-    stable_preparation: &'a crate::activation::preparation::Preparation<'a>,
+    stable_preparation: &'a modelos_core::model::PreparationHandoff<'a>,
     inputs: Inputs<'a>,
+    hybrid_layouts: alloc::vec::Vec<crate::qwen3_5::workspace::Layout>,
 }
 enum RetainedRound<'a> {
     Target { sampled: bool },
@@ -78,13 +80,13 @@ impl<'a> Binding<'a> {
     #[cfg(target_os = "linux")]
     pub(crate) unsafe fn after_vendor_activation(
         model: Source<'a>, inputs: Inputs<'a>,
-        preparation: &'a crate::activation::preparation::Preparation<'a>, registry: Registry<'a>,
+        preparation: &'a modelos_core::model::PreparationHandoff<'a>, registry: Registry<'a>,
         vendor: crate::linux::Vendor<'a>,
     ) -> Self {
         Self {
             queue_id: 0, device: None, vendor: Some(vendor), retained: None, in_place_failed: false,
             model, inputs, stable_preparation: preparation, mappings: &[],
-            registry, windows: None, local: None,
+            registry, windows: None, local: None, hybrid_layouts: alloc::vec::Vec::new(),
         }
     }
     /// # Safety
@@ -111,7 +113,7 @@ impl<'a> Binding<'a> {
         local: LocalStorage,
         mappings: &'a [&'a Mapping],
         inputs: Inputs<'a>,
-        preparation: &'a crate::activation::preparation::Preparation<'a>,
+        preparation: &'a modelos_core::model::PreparationHandoff<'a>,
     ) -> Self {
         let device = GpuDevice::new(channel);
         Self {
@@ -127,6 +129,7 @@ impl<'a> Binding<'a> {
             local: Some(local),
             mappings,
             stable_preparation: preparation,
+            hybrid_layouts: alloc::vec::Vec::new(),
             inputs,
         }
     }

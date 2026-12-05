@@ -229,7 +229,7 @@ impl<'a> Directory<'a> {
                 let bank = tensors.bank(bank);
                 if bank.keep_staging == 0 { continue; }
                 for span in bank.first..bank.first + bank.count {
-                    if let super::Initialization::Payload(at) = tensors.initialization(span)?.source {
+                    if let super::Initialization::Payload(at) = tensors.initialization(span).source {
                         first = first.min(at);
                     }
                 }
@@ -499,7 +499,7 @@ mod tests {
         assert_eq!(loads.iter().count(), 2);
         for (i, load) in loads.iter().enumerate() {
             let offset = if i == 0 { align } else { 3 * align };
-            assert_eq!(load.unwrap().destination_offset, offset);
+            assert_eq!(load.destination_offset, offset);
         }
     }
     #[test]

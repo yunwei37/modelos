@@ -6,7 +6,8 @@ use super::{
     Composition, CompositionFrame, CompositionLayout, NativeMtpFrame, NativeMtpLayout,
     NativeWindowFrame, NativeWindowLayout, MAX_WINDOW,
 };
-use crate::{activation::preparation::Preparation, flash::{walk::{Scratch, MAX_HELPERS}, Model}};
+use crate::flash::{walk::{Scratch, MAX_HELPERS}, Model};
+use modelos_core::model::PreparationHandoff;
 use crate::flash::state::allocation::{array, Span};
 use core::{
     alloc::Layout,
@@ -184,7 +185,7 @@ impl<'a> NativeExecutionArguments<'a> {
         self,
         graph: Graph<'a>,
         workspace: MappedRange<'a>,
-        preparation: &'a Preparation<'a>,
+        preparation: &'a PreparationHandoff<'a>,
     ) -> Result<(Composition<'a>, NativeExecutionFrame<'a>)> {
         let host = self.host.ok_or(Error::State)?;
         let composition = unsafe { self.composition.finish(
@@ -224,7 +225,7 @@ pub struct NativeExecutionFrame<'a> {
     pub(super) cpu: &'a [UnsafeCell<u8>],
     pub(super) host: MappedRange<'a>,
     pub(super) workspace: MappedRange<'a>,
-    pub(super) preparation: &'a Preparation<'a>,
+    pub(super) preparation: &'a PreparationHandoff<'a>,
     /// Disjoint scratch borrowed by the AP helpers until the frame retires.
     pub(crate) helpers: &'a [UnsafeCell<Scratch>],
     /// Actual coherent CPU aliases, bound once with the retained Live ports.
