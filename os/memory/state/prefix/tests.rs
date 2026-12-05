@@ -71,11 +71,10 @@ fn a_saving_entry_is_hidden_until_published_and_erased_when_refused() {
 }
 
 #[test]
-fn begin_save_rejects_a_used_entry_and_a_duplicate_key() {
+fn begin_save_rejects_a_duplicate_key() {
     let mut f = Fixture::new(8);
     let mut a = entry();
     publish(&mut f, &mut a, &[1, 2, 3], 2);
-    assert_eq!(save(&mut f, &mut a, &[4, 5, 6], 2, ram(0)), Err(Error::Busy));
     let mut b = entry();
     assert_eq!(save(&mut f, &mut b, &[1, 2, 3], 2, ram(0)), Err(Error::Busy));
     assert_eq!(b.phase, EMPTY);

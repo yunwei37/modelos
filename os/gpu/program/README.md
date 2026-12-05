@@ -17,8 +17,8 @@ ports. Models borrow those results; the charged `SlotLease::recording_storage`
 provides the recording aliases and relocation storage.
 Worker ports borrow the retained `CoherentFlag` slice in declaration order and
 resolve by Mapping address and flag value, including rebuilt flags. Recipe launches
-check the entry, argument count, pointer slots and GPU dimensions while retaining
-each scalar field's original bit pattern.
+use constructed entries, arguments and pointer slots, checking GPU dimensions
+while retaining each scalar field's original bit pattern.
 Recipe parsing retains bounded record, launch and input-name slices; evaluation
 reads those slices directly without walking section lengths again.
 Owners construct COPY operands alongside their Moves from the fenced source

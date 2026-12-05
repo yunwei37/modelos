@@ -311,9 +311,10 @@ pub(crate) unsafe fn extend_nodes(
     }
 }
 /// # Safety
-/// key length covers ALL state dependencies; consumed is the independently
-/// proved main input position. Provider retains actual writer/storage leases
-/// until terminal finish_save, and admits every byte of metadata and backing.
+/// The serial owner selects an empty Entry. Key length covers ALL state
+/// dependencies; consumed is the independently proved main input position.
+/// Provider retains actual writer/storage leases until terminal finish_save,
+/// and admits every byte of metadata and backing.
 pub unsafe fn begin_save(
     c: *mut Cache,
     e: *mut Entry,
@@ -322,9 +323,6 @@ pub unsafe fn begin_save(
     b: Backing,
 ) -> Result<()> {
     let length = key.len() as u64;
-    if !(*e).cache.is_null() || (*e).phase != EMPTY {
-        return Err(Error::Busy);
-    }
     if (*c).clock == u64::MAX {
         return Err(Error::Capacity);
     }

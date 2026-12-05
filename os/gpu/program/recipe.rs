@@ -242,16 +242,15 @@ impl<'a> Recipe<'a> {
         self.rows(name).filter(|&rows| live != 0 && rows >= live).min().ok_or(Error::Bounds)
     }
 
-    /// Check invocation arity and evaluate into a frame sized for the caller's ABI.
+    /// Evaluate a constructed invocation into a frame sized for the caller's ABI.
     pub fn launch_frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64]) -> Result<Launch<N>> {
         self.frame(entry, args, addresses, &[], &[])
     }
     fn frame<const N: usize>(&self, entry: u32, args: &[i64], addresses: &[u64], inputs: &[(u16, u64, u64)], pointers: &[(u16, u64, u64)]) -> Result<Launch<N>> {
-        let e = self.entries.get(entry as usize).ok_or(Error::Invalid)?;
+        let e = &self.entries[entry as usize];
         let f = &self.frames[e.word(2) as usize];
         let (bytes, constants, instructions) = (f.word(1) as usize, f.word(4), f.word(5));
         let (fields, slots, requires) = (f.word(6), f.word(7), f.word(8));
-        if args.len() != f.word(2) as usize || bytes > N { return Err(Error::Invalid); }
         let mut regs = [0i128; REGISTERS];
         for (i, value) in args.iter().map(|v| i128::from(*v))
             .chain((0..e.word(3) as usize).map(|i| i128::from(e.value(4 + 2 * i))))
@@ -277,7 +276,7 @@ impl<'a> Recipe<'a> {
         }
         for _ in 0..slots {
             let (operand, offset) = (f.word(at) as usize, f.word(at + 1) as usize);
-            launch.field(offset, 8, i128::from(*addresses.get(operand).ok_or(Error::Invalid)?));
+            launch.field(offset, 8, i128::from(addresses[operand]));
             if let Some(&(port, base, scale)) = pointers.get(operand).filter(|p| p.2 != 0) { launch.bindings.push((offset, port, base, scale)); }
             at += 2;
         }

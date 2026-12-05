@@ -16,8 +16,6 @@ pub struct PcieAuto {
     blob_bytes: f64,
     mark_ns: u64,
     mark_jobs: u64,
-    acc_ns: u64,
-    acc_jobs: u64,
     acc_windows: u32,
     updates: u32,
 }
@@ -31,8 +29,6 @@ impl PcieAuto {
             blob_bytes: 0.0,
             mark_ns: 0,
             mark_jobs: 0,
-            acc_ns: 0,
-            acc_jobs: 0,
             acc_windows: 0,
             updates: 0,
         }
@@ -54,24 +50,21 @@ impl PcieAuto {
         if !self.on {
             return None;
         }
-        self.acc_ns += pool_ns.saturating_sub(self.mark_ns);
-        self.acc_jobs += jobs.saturating_sub(self.mark_jobs);
-        self.mark_ns = pool_ns;
-        self.mark_jobs = jobs;
         self.acc_windows += 1;
         if self.acc_windows < if self.updates == 0 { 48 } else { 96 } {
             return None;
         }
         // Too few missed Experts to read the pool's speed: look again.
-        if self.acc_jobs < 300 {
+        let count = jobs.saturating_sub(self.mark_jobs);
+        if count < 300 {
             if self.acc_windows >= 2000 {
                 self.on = false;
             }
             return None;
         }
-        let tc_us = self.acc_ns as f64 / 1000.0 / self.acc_jobs as f64;
-        self.acc_ns = 0;
-        self.acc_jobs = 0;
+        let tc_us = pool_ns.saturating_sub(self.mark_ns) as f64 / 1000.0 / count as f64;
+        self.mark_ns = pool_ns;
+        self.mark_jobs = jobs;
         self.acc_windows = 0;
         self.updates += 1;
         if self.updates >= 3 {
@@ -116,14 +109,14 @@ mod tests {
         let mut auto = PcieAuto::new();
         // A ~13 GB/s link (the 3060's x16 Gen3 probe) and ~1.5 MB blobs.
         auto.start(13.0, 1.5e6, 0, 0);
-        let (mut ns, mut jobs, mut got) = (0u64, 0u64, None);
-        for _ in 0..48 {
+        let (mut ns, mut jobs) = (0u64, 0u64);
+        // rate = 1.5e6 / 35e-6 / 1e9 = 42.9 GB/s; 13 / (13 + 79.3) = 0.14.
+        for w in 1..=300 {
             ns += 35_000 * 10;
             jobs += 10;
-            got = auto.window(ns, jobs, 11);
+            let got = auto.window(ns, jobs, 11);
+            assert_eq!(got, if [48, 144, 240].contains(&w) { Some(3) } else { None });
         }
-        // rate = 1.5e6 / 35e-6 / 1e9 = 42.9 GB/s; 13 / (13 + 79.3) = 0.14.
-        assert_eq!(got, Some(3));
     }
 
     #[test]
@@ -135,11 +128,11 @@ mod tests {
         }
         let mut idle = PcieAuto::new();
         idle.start(50.0, 2.6e6, 0, 0);
-        for w in 1..=200u64 {
+        for w in 1..=2000u64 {
             assert_eq!(idle.window(w, 0, 11), None, "no missed Expert, no reading");
         }
+        assert!(!idle.on);
     }
-
 
     #[test]
     fn twentieths_and_pcie_num_round_trip() {
