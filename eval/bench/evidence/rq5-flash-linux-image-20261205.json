@@ -1,0 +1,191 @@
+{
+  "measurement": {
+    "report": "results/bench/20261205T080010Z-3a564a17c-modelos-g485.json",
+    "recording_commit": "032e593c6",
+    "commit": "3a564a17c",
+    "job": "/workspaces/modelos/jobs/bench-rq5-flash-linux-image-sample20-1796457613083888343",
+    "exitcode": 1,
+    "offered": 0
+  },
+  "diagnosis": {
+    "cause": "The graph publisher retained Experts v2 from the original initializer; the Rust Experts parser requires v3, returning Invalid (C ABI code 1) before any CUDA allocation or request event.",
+    "reconstruction": {
+      "source_commit": "3a564a17c",
+      "initializer": "/local-nvme/model-disks/flash-live8/strata-model-initialization.bin",
+      "container_bytes": 306532352,
+      "experts_version": 2,
+      "expected_version": 3,
+      "created_image": false
+    },
+    "original_decoder": "The retained original strata-model-initialization.bin is rejected as invalid Flash Image by the current production decoder.",
+    "existing_fix_commit": "e3af16c31",
+    "existing_fix": "directory_footer rebuilds Experts v3 from each original rebuild.json; Linux freeze already calls graph_images(refresh=True) at the sole Image path.",
+    "current_image": {
+      "path": "/local-nvme/model-disks/flash-live8/flash-parts.raw",
+      "bytes": 304487936,
+      "experts_version": 3
+    },
+    "current_decoder": "Production --parts decoder, model/factory binding and --loads plan all pass on the same current Image; no GPU calls."
+  },
+  "module_text": {
+    "cause": "The stock init loads /nvidia.ko and /nvidia-uvm.ko before chroot; /lib/modules inside the worker has neither loaded module.",
+    "fix": "Read the exact uncompressed ELF files through /proc/1/root/nvidia*.ko, retaining only names reported loaded by /sys/module.",
+    "cpu_probe": {
+      "before": {
+        "nvidia": {
+          "text_bytes": null
+        },
+        "nvidia_uvm": {
+          "text_bytes": null
+        }
+      },
+      "after": {
+        "nvidia": {
+          "path": "/workspaces/modelos/baselines/stock-init/nvidia.ko",
+          "text_bytes": 4415207
+        },
+        "nvidia_uvm": {
+          "path": "/workspaces/modelos/baselines/stock-init/nvidia-uvm.ko",
+          "text_bytes": 912218
+        }
+      },
+      "readelf_text_bytes": {
+        "nvidia": 4415207,
+        "nvidia_uvm": 912218
+      },
+      "total_text_bytes": 5327425,
+      "gpu_started": false
+    },
+    "boundary": "ELF sizes are host fixture observations checked against readelf, not new GPU inference measurements."
+  },
+  "summary": {
+    "coverage": [
+      340,
+      140,
+      670
+    ],
+    "reports": [
+      {
+        "report": "results/bench/20261205T070009Z-95a485258-modelos-g485.json",
+        "latest_coordinates": 59,
+        "latest_or_baseline_coordinates": 69
+      },
+      {
+        "report": "results/bench/20261205T073009Z-ebf74680e-modelos-lab.json",
+        "latest_coordinates": 17,
+        "latest_or_baseline_coordinates": 18
+      },
+      {
+        "report": "results/bench/20261205T080010Z-3a564a17c-modelos-g485.json",
+        "latest_coordinates": 10,
+        "latest_or_baseline_coordinates": 12
+      },
+      {
+        "report": "results/bench/20261205T083008Z-032e593c6-modelos-lab.json",
+        "latest_coordinates": 6,
+        "latest_or_baseline_coordinates": 10
+      }
+    ],
+    "failed_rq5_retained": true
+  },
+  "validation": {
+    "python_baseline_passed": 11,
+    "python_modified_passed": 11,
+    "worker_fixtures": [
+      "complete request and observer join",
+      "no-token failure and observer join"
+    ],
+    "builds": [
+      [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "os/Cargo.toml",
+        "--no-run",
+        "--lib",
+        "--tests"
+      ],
+      [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "os/Cargo.toml",
+        "--no-run",
+        "--lib",
+        "--tests",
+        "--features",
+        "kernel"
+      ],
+      [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "models/Cargo.toml",
+        "--no-run",
+        "--lib",
+        "--tests"
+      ],
+      [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "models/Cargo.toml",
+        "--no-run",
+        "--lib",
+        "--tests",
+        "--features",
+        "kernel"
+      ],
+      [
+        "cargo",
+        "build",
+        "--release",
+        "--manifest-path",
+        "tools/arch/Cargo.toml"
+      ],
+      [
+        "cargo",
+        "build",
+        "--release",
+        "--target=x86_64-unknown-none",
+        "-Zbuild-std=core,alloc,compiler_builtins",
+        "-Zbuild-std-features=compiler-builtins-mem",
+        "--manifest-path",
+        "kernel/role/Cargo.toml"
+      ],
+      [
+        "cargo",
+        "run",
+        "--release",
+        "--manifest-path",
+        "models/Cargo.toml",
+        "--example",
+        "flash-image-decoder",
+        "--",
+        "--parts",
+        "/local-nvme/model-disks/flash-live8/flash-parts.raw"
+      ],
+      [
+        "cargo",
+        "run",
+        "--release",
+        "--manifest-path",
+        "models/Cargo.toml",
+        "--example",
+        "flash-image-decoder",
+        "--",
+        "--loads",
+        "/local-nvme/model-disks/flash-live8/flash-parts.raw"
+      ]
+    ],
+    "dry_runs": [
+      "rq5-flash-linux-image-sample20",
+      "RQ5-M1 hourly planner"
+    ],
+    "production_delta": -6,
+    "test_delta": 0,
+    "gpu_started": false,
+    "logs": "/workspaces/.agent-state/coordinator/pod-agents/t-0919-vfio-fix-rq5-flash-linux-image-and-refresh-summary/evidence",
+    "remaining": "Inference completion, TPOT, owner cycles, threads, interrupts and module text must be observed by the next existing RQ5-M1 slot. No extra slot or guest was started."
+  }
+}

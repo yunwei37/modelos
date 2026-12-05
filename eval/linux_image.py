@@ -190,20 +190,14 @@ def kernel_text():
 
 
 def module_text():
-    """Read section sizes from the installed, loaded vendor modules' ELF files."""
-    import gzip
-    import lzma
+    """Read the ELF files loaded by PID 1 from the stock initramfs."""
     modules = {p.name: dict(text_bytes=None) for p in Path('/sys/module').glob('nvidia*')}
-    for path in (Path('/lib/modules')/platform.release()).rglob('nvidia*.ko*'):
+    for path in Path('/proc/1/root').glob('nvidia*.ko'):
         name = path.name.split('.ko')[0].replace('-', '_')
         if name not in modules:
             continue
         try:
             data = path.read_bytes()
-            if path.suffix == '.xz':
-                data = lzma.decompress(data)
-            elif path.suffix == '.gz':
-                data = gzip.decompress(data)
             if len(data) < 64 or data[:6] != b'\x7fELF\x02\x01':
                 continue
             offset = struct.unpack_from('<Q', data, 40)[0]
@@ -224,7 +218,7 @@ def module_text():
                 if text == b'.text' or text.startswith(b'.text.'):
                     total += header[5]
             modules[name] = dict(path=str(path), text_bytes=total)
-        except (OSError, ValueError, struct.error, lzma.LZMAError):
+        except (OSError, ValueError, struct.error):
             continue
     return modules
 
