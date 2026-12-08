@@ -7,32 +7,28 @@
 use crate::memory::{ObjectId, ObjectMemory, Tier};
 use crate::resources::Range;
 
-/// Sixteen physical pages of boot Object records. The kernel's static image
+/// 128 physical pages of boot Object records. The kernel's static image
 /// charges this storage before usable RAM is admitted. Full Entry size (pins,
-/// Move state included) determines capacity, not a guess about
-/// the number of model allocations. Range records cover each Object's current
-/// and pending destination. Exhaustion is explicit admission failure.
+/// Move state included) determines capacity, not a guess about the number of
+/// model allocations. Exhaustion is explicit admission failure.
 ///
-/// Eight pages (341 Objects) ran out at Flash's code start once its Expert
-/// cache's 23 chunks and their page-table pages joined the 422 bank mappings
-/// (`graph-native-route-r31`: a small RAM allocation refused beside 4.5 GB
-/// free and 104 RAM Objects; page-table pages are Objects of this table too).
-/// Sixteen pages (682 Objects) ran out at RQ1 count-12: eleven Images left 25
-/// records for the twelfth's 30-module code (records=0x19), and once all
-/// twelve served, 736 receipts showed none free while KV growths waited 148
-/// times (bench-rq1-count-12-modelos-1795874737219704220), about 60 Objects
-/// an Image. Thirty-two pages (1,365) ran out at RQ1 count-4: five
-/// Instances' demand-placed KV tails, one block or more a plane each, beside
-/// their Images and page-table pages (`goal1b-rq1-count-4-modelos`, 869
-/// faults refused Capacity).
-const OBJECT_RECORD_BYTES: usize = 64 * 4096;
+/// Every faulted KV tail block is an Object of this table, besides each
+/// Image's code, weights and page-table slabs. Thirty-two pages (1,365
+/// records) ran out in the four-model RQ1 replay of 388e5a77e on lab: 639
+/// tail blocks of two Instances and the Images' Objects took every record,
+/// faults were refused Capacity 468 times and every activation after them
+/// stalled (`goal1b-lab-rq1-count-4-modelos-1796693666`). A tail takes at
+/// most an eighth of this table (`TAIL_EXTENTS`), the same block count as
+/// before, so eight tails at their whole envelope fit beside the Images.
+const OBJECT_RECORD_BYTES: usize = 128 * 4096;
 /// How many Objects that storage holds, from the Entry's full size.
 pub const OBJECTS: usize = crate::memory::object_capacity_for_metadata(OBJECT_RECORD_BYTES);
-/// Placement ranges: two per object of the sixteen-page table, a source and a
-/// destination. The records grew to thirty-two pages and the ranges stay:
-/// `room_query` copies each tier's range table onto the owner's stack (131 KB
-/// for three tiers), and doubling both overflowed a host test's stack.
-pub const RANGES: usize = 2 * crate::memory::object_capacity_for_metadata(16 * 4096);
+/// Live ranges in each tier, a pending move's destination included: half
+/// the records, as the Objects spread over VRAM and RAM. `room_query`
+/// copies one tier's range table onto the owner's stack, which stays below
+/// the three copies of the former table it once held at once. Page-table
+/// slabs are each one live range, so a table set is bounded by this too.
+pub const RANGES: usize = 2 * crate::memory::object_capacity_for_metadata(32 * 4096);
 /// Every object this port hands out comes from one namespace, so an id from
 /// another table can never name one of these.
 pub const NAMESPACE: u64 = 1;

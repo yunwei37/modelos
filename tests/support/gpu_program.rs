@@ -45,14 +45,14 @@ impl Hardware for Mmu {
     }
 }
 pub struct Owner {
-    pub memory: ObjectMemory<{ modelos_core::platform::objects::OBJECTS }, { modelos_core::platform::objects::RANGES }>,
+    pub memory: self::std::boxed::Box<ObjectMemory<{ modelos_core::platform::objects::OBJECTS }, { modelos_core::platform::objects::RANGES }>>,
     tables: PageTables<2048>,
     hw: Mmu,
     q: Quiescent,
 }
 impl Owner {
     pub fn new() -> Self {
-        let mut memory = ObjectMemory::new(19);
+        let mut memory = self::std::boxed::Box::new(ObjectMemory::new(19));
         memory
             .add_range(
                 Tier::Ram,

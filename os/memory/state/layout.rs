@@ -9,13 +9,14 @@ use crate::{
 pub const ZERO_BYTES: u64 = 2 << 20;
 /// Maximum number of backed ranges the original first-touch bitmap can name.
 pub const TAIL_WORDS: usize = 64;
-/// The most extents one tail's whole envelope may take: half the Object
-/// ledger, so one model's KV growth leaves records for the others. Sized
-/// against the whole ledger, the 8B's 4 MiB blocks in the four-model RQ1
-/// replay took every free record and its next fault was refused Capacity.
+/// The most extents one tail's whole envelope may take: an eighth of the
+/// Object ledger, so eight models' KV growth leaves records for their
+/// Images. Sized against the whole ledger, the 8B's 4 MiB blocks in the
+/// four-model RQ1 replay took every free record and its next fault was
+/// refused Capacity.
 pub const TAIL_EXTENTS: u64 = {
-    let half = crate::platform::objects::OBJECTS / 2;
-    (if half < TAIL_WORDS * 64 { half } else { TAIL_WORDS * 64 }) as u64
+    let share = crate::platform::objects::OBJECTS / 8;
+    (if share < TAIL_WORDS * 64 { share } else { TAIL_WORDS * 64 }) as u64
 };
 
 fn kv_extent_bytes(bytes: u64) -> Result<u64> {

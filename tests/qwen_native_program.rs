@@ -598,7 +598,7 @@ fn actual_image_projection(
                 os_model,
                 MappedRange::new(&prompt_map, 0, prompt_bytes as u64),
                 &mut prompt_cells,
-                &mut kv_pool, &mut owner.memory,
+                &mut kv_pool, &mut *owner.memory,
             )
         }
         .unwrap();
@@ -610,7 +610,7 @@ fn actual_image_projection(
                     MappedRange::new(&prompt_map, 0, prompt_bytes as u64),
                     &mut prompt_cells,
                     input_arena_layout,
-                    &mut kv_pool, &mut owner.memory,
+                    &mut kv_pool, &mut *owner.memory,
                 )
             },
         )

@@ -1049,8 +1049,6 @@ impl Retained {
         // Image whose code asks one per module (30), beside 14.2 GB of free
         // VRAM, and no in-share Instance parked (ROLE_NATIVE_CODE_WAIT tier=1
         // records=0x19, bench-rq1-count-12-modelos-1795870456823848527).
-        // Growing the table instead doubles the range snapshots `room_query`
-        // copies onto the stack.
         let records_short =
             crate::platform::objects::with_memory(|m| m.occupancy().1) < RECORD_RESERVE;
         let candidate = |index, owner: &Resident| {

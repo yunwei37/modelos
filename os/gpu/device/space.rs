@@ -98,11 +98,11 @@ struct State<'a> {
     mmu: Option<ActualMmu<'a>>,
     /// The fault ring and access counter buffer this domain's MMU serves.
     events: Option<super::events::Events>,
-    tables: Option<PageTables<{ objects::OBJECTS }>>,
+    tables: Option<PageTables<{ objects::RANGES }>>,
     addresses: Option<AddressReservations<{ objects::RANGES }>>,
     domain: Domain,
     owner: Owner,
-    bar_tables: Option<PageTables<{ objects::OBJECTS }>>,
+    bar_tables: Option<PageTables<{ objects::RANGES }>>,
     bar_pending: Option<crate::gpu::page_tables::bar::PendingWindow<u64>>,
     bar_window: Option<&'static crate::gpu::page_tables::bar::Window>,
     peer: Option<(crate::disk::PeerDma<'static>, u64, *mut Booted<'static, ports::Mapped<'static>>)>,

@@ -40,7 +40,7 @@ pub struct Counts {
 /// the device may still write is never freed.
 pub struct Events {
     rings: MemoryRegion<CoherentRam>,
-    tables: PageTables<{ objects::OBJECTS }>,
+    tables: PageTables<{ objects::RANGES }>,
     mapping: Option<PendingWindow<u64>>,
     faults: Option<FaultBuffer<'static>>,
     counters: Option<access::Buffer<'static>>,
