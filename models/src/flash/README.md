@@ -578,3 +578,13 @@ These are sampled
 Step intervals, including overlapping GPU/CPU/fill/COPY time, not an additive
 TPOT partition or a whole-Request total. The default performance counter wire
 still has no per-stage producer; the raw boot log retains these endpoint samples.
+
+Trace builds also record `TRACE_FLASH_LAYER` after the same Step fence for
+prompt and composed native layers. The first FP32 HC attention input, HC FFN
+input, combined result (prompt: updated residual), and PLE residual are copied
+immediately after their original producers; MTP does not overwrite these samples.
+`ple_bits` is zero outside layer 1. The trace cells start at zero each round;
+a zero cell alone does not prove its producer ran, and a finite first element
+does not prove the whole tensor finite. The old unused route-weight mirror now
+holds these four cells per layer only in trace builds. No arithmetic or sampler
+is added, and ordinary builds charge no space for these cells.

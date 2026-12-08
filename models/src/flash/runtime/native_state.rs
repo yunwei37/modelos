@@ -12,6 +12,17 @@ impl FlashSlot<'_> {
             .map(|window| unsafe { window.target_tokens(self.model.image().description().vocab) })
             .transpose()?
             .unwrap_or(&[]);
+        if trace::ON && r.captured.is_none() {
+            let values = unsafe { core::slice::from_raw_parts(self.composition.host_pointer(HostBuffer::RoundValues).cast::<u32>(), self.composition.layout().layers as usize * 4) };
+            for (layer, values) in values.chunks_exact(4).enumerate() {
+                trace::positions(b"TRACE_FLASH_LAYER position=", &[
+                    (b"", u64::from(r.groups[0].work.position)), (b" rows=", u64::from(r.inputs.rows())),
+                    (b" layer=", layer as u64), (b" attention_bits=", u64::from(values[0])),
+                    (b" ffn_bits=", u64::from(values[1])), (b" result_bits=", u64::from(values[2])),
+                    (b" ple_bits=", u64::from(values[3])),
+                ]);
+            }
+        }
         let tokens = r.inputs.tokens();
         let groups = r.groups.iter().map(|group|
             (group, r.native_tail.as_ref().map_or(group.rows, |tail| tail.keep)));

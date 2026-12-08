@@ -203,6 +203,9 @@ impl<'a> FlashSlot<'a> {
         } else { ple_output };
         unsafe { filler.start_prompt_inputs(ple_rows, ple_output) }?;
         // Both producers are bound before the Step's first COPY.
+        if modelos_core::log::trace::ON {
+            unsafe { c.host_pointer(HostBuffer::RoundValues).write_bytes(0, c.host(HostBuffer::RoundValues).bytes() as usize) };
+        }
         let bound = self.prepare_prompt_program(&r, slot, key)
             .and_then(|bound| {
                 self.prompt_program(step, checkout).and_then(|(layers, flag)| {
@@ -465,10 +468,10 @@ impl<'a> FlashSlot<'a> {
                         }
                     };
                     places.plans = plans;
-                    bind(Fragment { graph, arena, rows, places: &places, context: (selected_banks, group) })?;
+                    bind(Fragment { graph, arena, rows, places: &places, context: (selected_banks, group, matches!(name, "prompt" | "layer" | "ple")) })?;
                     Ok(true)
                 },
-                |(banks, group), op, layer, rows, operands| {
+                |(banks, group, body), op, layer, rows, operands| {
                     let banks = group.as_ref().map_or(*banks, |group| BankGroups::new(group, 1));
                     if op == "acceptance" {
                         round.window.unwrap().record_acceptance(model, registry, &mut sequence)
@@ -476,7 +479,24 @@ impl<'a> FlashSlot<'a> {
                         Vocabulary { model, banks, operands: round.operands, registry, plans, patch_copies: round.window.is_none(),
                             input: round.inputs.live(crate::flash::vocabulary::PLE_INPUT).map_err(|_| modelos_core::gpu::Error::Invalid)?,
                             positions: round.window.is_none().then(|| unsafe { round.inputs.position_rows(positions) }) }
-                            .emit(&mut sequence, op, layer, rows, operands, &mut compiled)
+                            .emit(&mut sequence, op, layer, rows, operands, &mut compiled)?;
+                        if modelos_core::log::trace::ON && *body {
+                            // Snapshot the original value before a later half reuses it.
+                            let sample = match op {
+                                "hc_read" => Some((operands[0].value, 8)),
+                                "native_hc" => Some((operands[0].value, 6)),
+                                "combine" => Some((2, 5)),
+                                "native_combine" => Some((2, 3)),
+                                "ple" | "native_ple" => Some((3, 1)),
+                                _ => None,
+                            };
+                            if let Some((site, operand)) = sample {
+                                sequence.copy(operands[operand].value,
+                                    c.host(HostBuffer::RoundValues).address() + u64::from(layer) * 16 + site * 4,
+                                    4, None, None)?;
+                            }
+                        }
+                        Ok(())
                     }
                 },
             )?;

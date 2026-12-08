@@ -31,7 +31,7 @@ pub enum DeviceBuffer {
 #[repr(usize)]
 pub enum HostBuffer {
     RouteIds,
-    RouteWeights,
+    RoundValues,
     Slots,
     Identity,
     /// The worker's group table: a blob address, a start entry, and the
@@ -149,7 +149,7 @@ impl<'a> CompositionLayout<'a> {
         let pairs = u64::from(entries);
         for (slot, size) in host.iter_mut().zip([
             pairs * 4,
-            pairs * 4,
+            u64::from(modelos_core::log::trace::ON) * u64::from(g.layers) * 16,
             pairs * 4,
             pairs * 4,
             pairs * 8,

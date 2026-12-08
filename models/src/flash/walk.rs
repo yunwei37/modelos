@@ -185,23 +185,6 @@ impl Fills {
     }
 }
 
-/// What the owner's waiting line prints about the walk and the fills.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct FillState {
-    pub requested: u32,
-    pub filled: u32,
-    pub layer: u32,
-    pub count: u32,
-    pub failed: u32,
-    pub progress: u32,
-    pub refused: u32,
-    pub cursor: u32,
-    pub reads: u64,
-    /// Missed Experts the RAM tier held (no read), and its slots.
-    pub held: u64,
-    pub slots: u32,
-}
-
 pub struct Filler {
     pub(crate) fills: Fills,
     /// Current filled residency entries, maintained by the owner at slot writes.
@@ -379,23 +362,6 @@ impl Filler {
             f.windows.fetch_add(1, Ordering::Relaxed);
         }
         landed
-    }
-    pub fn state(&self) -> FillState {
-        let f = &self.fills;
-        let reads = self.fills.source.reads();
-        FillState {
-            requested: f.source.requested.load(Ordering::Relaxed),
-            filled: f.source.filled.load(Ordering::Relaxed),
-            layer: f.source.layer.load(Ordering::Relaxed),
-            count: f.source.count.load(Ordering::Relaxed),
-            failed: f.source.failed.load(Ordering::Relaxed),
-            progress: f.progress.load(Ordering::Relaxed),
-            refused: f.refused.load(Ordering::Relaxed),
-            cursor: self.fills.source.cursor.get(),
-            reads,
-            held: self.fills.source.tier.held(),
-            slots: self.fills.source.tier.slots(),
-        }
     }
     /// Decode one PLE completion from the shared OS reader.
     pub(crate) unsafe fn land_ple(&self, tag: u32) -> Result<()> {
