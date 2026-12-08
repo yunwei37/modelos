@@ -579,12 +579,24 @@ Step intervals, including overlapping GPU/CPU/fill/COPY time, not an additive
 TPOT partition or a whole-Request total. The default performance counter wire
 still has no per-stage producer; the raw boot log retains these endpoint samples.
 
-Trace builds also record `TRACE_FLASH_LAYER` after the same Step fence for
-prompt and composed native layers. The first FP32 HC attention input, HC FFN
-input, combined result (prompt: updated residual), and PLE residual are copied
-immediately after their original producers; MTP does not overwrite these samples.
-`ple_bits` is zero outside layer 1. The trace cells start at zero each round;
-a zero cell alone does not prove its producer ran, and a finite first element
-does not prove the whole tensor finite. The old unused route-weight mirror now
-holds these four cells per layer only in trace builds. No arithmetic or sampler
-is added, and ordinary builds charge no space for these cells.
+Trace builds record `TRACE_FLASH_STAGE` for the first prompt layer after its
+original Step fence. The existing failing trace has a finite attention mixer
+and a NaN FFN mixer in layer 0, so samples now follow that interval before
+later halves can reuse its buffers. Each record carries position, rows, site
+and the raw first four bytes:
+
+| Site | Original value |
+| --- | --- |
+| 0–1 | Attention HC mixed input and injection |
+| 2–5 | QKV, Z, alpha and beta projection outputs |
+| 6–10 | GDN gate, beta, convolved rows, recurrence output and FP16 output |
+| 11–14 | Attention output projection, written residual, scales and BF16 input |
+| 15–16 | FFN HC mixed input and injection |
+| 17–18 | Recurrent state and convolution history before GDN |
+
+Sites 10 and 14 pack the first two 16-bit values; other sites are FP32.
+The 19 cells occupy 76 coherent bytes only in trace builds. All sites are
+written by the prompt's original producers and COPYs; native windows and MTP
+do not overwrite them. A finite first value does not prove its entire tensor
+finite. Window, target-row and Commit records retain the original head output
+and acceptance context; the redundant draft-token trace is removed.

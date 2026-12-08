@@ -202,10 +202,6 @@ impl<'a> FlashSlot<'a> {
                 self.model.live().roles.ple.bytes as usize / 4) }
         } else { ple_output };
         unsafe { filler.start_prompt_inputs(ple_rows, ple_output) }?;
-        // Both producers are bound before the Step's first COPY.
-        if modelos_core::log::trace::ON {
-            unsafe { c.host_pointer(HostBuffer::RoundValues).write_bytes(0, c.host(HostBuffer::RoundValues).bytes() as usize) };
-        }
         let bound = self.prepare_prompt_program(&r, slot, key)
             .and_then(|bound| {
                 self.prompt_program(step, checkout).and_then(|(layers, flag)| {
@@ -476,24 +472,35 @@ impl<'a> FlashSlot<'a> {
                     if op == "acceptance" {
                         round.window.unwrap().record_acceptance(model, registry, &mut sequence)
                     } else {
+                        if modelos_core::log::trace::ON && *body && layer == 0 && op == "gdn" {
+                            let (state, bytes) = model.state().gdn_layer(0);
+                            let state = round.groups[0].bank.range(state, bytes).map_err(|_| modelos_core::gpu::Error::Invalid)?.address();
+                            let schema = model.slot_schema(round.groups[0].bank.selected());
+                            for (site, source) in [(17, state), (18, state + model.prompt().weights().state()?.gdn_conv_offset)] {
+                                sequence.copy(source, c.host(HostBuffer::RoundValues).address() + site * 4, 4, None, None)?;
+                                if schema.ranges() != 0 { sequence.copy_arguments([(1, schema.range(0).1), (0, 0)]); }
+                            }
+                        }
                         Vocabulary { model, banks, operands: round.operands, registry, plans, patch_copies: round.window.is_none(),
                             input: round.inputs.live(crate::flash::vocabulary::PLE_INPUT).map_err(|_| modelos_core::gpu::Error::Invalid)?,
                             positions: round.window.is_none().then(|| unsafe { round.inputs.position_rows(positions) }) }
                             .emit(&mut sequence, op, layer, rows, operands, &mut compiled)?;
-                        if modelos_core::log::trace::ON && *body {
-                            // Snapshot the original value before a later half reuses it.
-                            let sample = match op {
-                                "hc_read" => Some((operands[0].value, 8)),
-                                "native_hc" => Some((operands[0].value, 6)),
-                                "combine" => Some((2, 5)),
-                                "native_combine" => Some((2, 3)),
-                                "ple" | "native_ple" => Some((3, 1)),
-                                _ => None,
+                        if modelos_core::log::trace::ON && *body && layer == 0 {
+                            let samples: &[(u64, usize, u64)] = match op {
+                                "hc_read" if operands[0].value == 0 => &[(0, 8, 0), (1, 12, 0)],
+                                "hc_read" => &[(15, 8, 0), (16, 12, 0)],
+                                "projection" => match operands[0].value {
+                                    8 => &[(2, 5, 0)], 9 => &[(3, 5, 0)],
+                                    11 => &[(4, 5, 0)], 12 => &[(5, 5, operands[6].value)],
+                                    10 => &[(11, 5, 0)], _ => &[],
+                                },
+                                "gdn" => &[(6, 1, 0), (7, 2, 0), (8, 3, 0), (9, 4, 0), (10, 5, 0)],
+                                "hc_write" => &[(12, 1, 0), (13, 7, 0), (14, 8, 0)],
+                                _ => &[],
                             };
-                            if let Some((site, operand)) = sample {
-                                sequence.copy(operands[operand].value,
-                                    c.host(HostBuffer::RoundValues).address() + u64::from(layer) * 16 + site * 4,
-                                    4, None, None)?;
+                            for &(site, operand, offset) in samples {
+                                sequence.copy(operands[operand].value + offset,
+                                    c.host(HostBuffer::RoundValues).address() + site * 4, 4, None, None)?;
                             }
                         }
                         Ok(())

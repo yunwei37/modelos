@@ -96,8 +96,8 @@ impl<'a> ProgramTemplate<'a> {
                 RelocationSite::Copy { slot, worker, patch, arguments: ports } => {
                     let mut operands = patch.map_or(slot.operands, |port| copies[port]);
                     if let Some([source, destination]) = ports {
-                        operands.source += arguments(source as usize - 1);
-                        operands.destination += arguments(destination as usize - 1);
+                        if source != 0 { operands.source += arguments(source as usize - 1); }
+                        if destination != 0 { operands.destination += arguments(destination as usize - 1); }
                     }
                     slot.bind(new.signal, worker.map(|port| &workers[port])).write(operands, storage.push_words);
                 }

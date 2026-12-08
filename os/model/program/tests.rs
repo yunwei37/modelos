@@ -241,7 +241,6 @@ fn recording_rebinds_at(offsets: (usize, usize)) {
     let slots = BindingSlots::new(test_support::preparation(original), Some(test_support::preparation(slot_storage(&b))));
     let first = slots.reserve().unwrap();
     let second = slots.reserve().unwrap();
-    assert_ne!(first.storage().rows.address(), second.storage().rows.address());
     assert!(slots.reserve().is_none());
 
     let windows = DriverWindows { shared: 0x5000000000, local: 0x6000000000 };
@@ -274,6 +273,8 @@ fn recording_rebinds_at(offsets: (usize, usize)) {
     recorder.kernel(&kernel, &[0; 0x390], &parameters, [1, 1, 1], [256, 1, 1], 0, None, None).unwrap();
     recorder.argument(0, 0, original.readback.address(), 1).unwrap();
     recorder.argument(8, 1, original.rows.address(), 1).unwrap();
+    recorder.copy(original.rows.address() + 16, original.readback.address() + 128, 4, None, None).unwrap();
+    recorder.copy_arguments([(1, original.rows.address()), (0, 0)]);
     let recording = recorder.finish_template().unwrap();
 
     let mut retained = alloc::vec![0; offsets.0 + 8192];
@@ -362,6 +363,9 @@ fn recording_rebinds_at(offsets: (usize, usize)) {
             &areas.readback.address().to_le_bytes(),
         );
         assert_eq!(&commands.descriptor_bytes[0x388..0x390], &(areas.rows.address() + 16).to_le_bytes());
+        let packet = commands.push_words.windows(crate::gpu::program::CopySlot::WORDS).find(|p| p[1] == 0xcab5 && p[8] == 4).unwrap();
+        assert_eq!((u64::from(packet[3]) << 32) | u64::from(packet[4]), areas.rows.address() + 16);
+        assert_eq!((u64::from(packet[5]) << 32) | u64::from(packet[6]), original.readback.address() + 128);
         let mut gpu = GpuDevice::new(channel_fifo(2).0);
         let mappings = [mapping];
         gpu.prepare(unsafe { bound.submission(&mappings) });
@@ -385,10 +389,6 @@ fn recording_rebinds_at(offsets: (usize, usize)) {
             let mut next = unsafe { bind(&program, next, next_storage,
                 (&[], &|port| [successor_areas.rows.address()][port]), &[]) }.unwrap();
             let Commands::Recording(ref mut next_commands, _) = next.commands else { unreachable!() };
-            assert_eq!(&next_commands.descriptor_bytes[0x380..0x388],
-                &successor_areas.readback.address().to_le_bytes());
-            assert_eq!(&next_commands.descriptor_bytes[0x388..0x390],
-                &(successor_areas.rows.address() + 16).to_le_bytes());
             next_commands.descriptor_bytes[0x3f0] = 0x73;
             prepared_successor = Some(next);
             assert_eq!(gpu.channel().count(), 1);

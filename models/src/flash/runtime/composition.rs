@@ -149,7 +149,7 @@ impl<'a> CompositionLayout<'a> {
         let pairs = u64::from(entries);
         for (slot, size) in host.iter_mut().zip([
             pairs * 4,
-            u64::from(modelos_core::log::trace::ON) * u64::from(g.layers) * 16,
+            u64::from(modelos_core::log::trace::ON) * 19 * 4,
             pairs * 4,
             pairs * 4,
             pairs * 8,

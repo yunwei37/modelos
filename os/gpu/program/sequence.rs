@@ -469,7 +469,7 @@ impl<'a> Sequence<'a> {
         })?;
         Ok(slot)
     }
-    /// Relocate the last COPY's fixed-size operands through argument ports.
+    /// Relocate the last COPY's operands; port zero keeps that endpoint fixed.
     pub fn copy_arguments(&mut self, [(source, from), (destination, to)]: [(u16, u64); 2]) {
         if self.stream.is_some() { return; }
         // The preceding COPY was successfully noted in the initialized prefix.

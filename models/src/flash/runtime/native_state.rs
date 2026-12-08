@@ -12,14 +12,12 @@ impl FlashSlot<'_> {
             .map(|window| unsafe { window.target_tokens(self.model.image().description().vocab) })
             .transpose()?
             .unwrap_or(&[]);
-        if trace::ON && r.captured.is_none() {
-            let values = unsafe { core::slice::from_raw_parts(self.composition.host_pointer(HostBuffer::RoundValues).cast::<u32>(), self.composition.layout().layers as usize * 4) };
-            for (layer, values) in values.chunks_exact(4).enumerate() {
-                trace::positions(b"TRACE_FLASH_LAYER position=", &[
+        if trace::ON && r.window.is_none() {
+            let values = unsafe { core::slice::from_raw_parts(self.composition.host_pointer(HostBuffer::RoundValues).cast::<u32>(), 19) };
+            for (site, &value) in values.iter().enumerate() {
+                trace::positions(b"TRACE_FLASH_STAGE position=", &[
                     (b"", u64::from(r.groups[0].work.position)), (b" rows=", u64::from(r.inputs.rows())),
-                    (b" layer=", layer as u64), (b" attention_bits=", u64::from(values[0])),
-                    (b" ffn_bits=", u64::from(values[1])), (b" result_bits=", u64::from(values[2])),
-                    (b" ple_bits=", u64::from(values[3])),
+                    (b" site=", site as u64), (b" bits=", u64::from(value)),
                 ]);
             }
         }
@@ -30,7 +28,6 @@ impl FlashSlot<'_> {
         if let Some(tail) = r.native_tail.as_ref() {
             let group = r.groups[0];
             let position = group.work.position;
-            let end = (position + tail.keep) as usize;
             let vocab = self.model.image().description().vocab;
             for (i, draft) in drafts.iter_mut().take(tail.generated as usize).enumerate() {
                 *draft =
@@ -67,16 +64,6 @@ impl FlashSlot<'_> {
                                 (b" input=", u64::from(input)),
                                 (b" target=", u64::from(target)),
                                 (b" kept=", u64::from(row < tail.keep as usize)),
-                            ],
-                        );
-                    }
-                    for (row, &draft) in drafts.iter().take(tail.generated as usize).enumerate()
-                    {
-                        trace::positions(
-                            b"TRACE_DRAFT position=",
-                            &[
-                                (b"", end as u64 + row as u64 + 1),
-                                (b" token=", u64::from(draft)),
                             ],
                         );
                     }
