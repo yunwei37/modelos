@@ -9,6 +9,14 @@ use crate::{
 pub const ZERO_BYTES: u64 = 2 << 20;
 /// Maximum number of backed ranges the original first-touch bitmap can name.
 pub const TAIL_WORDS: usize = 64;
+/// The most extents one tail's whole envelope may take: half the Object
+/// ledger, so one model's KV growth leaves records for the others. Sized
+/// against the whole ledger, the 8B's 4 MiB blocks in the four-model RQ1
+/// replay took every free record and its next fault was refused Capacity.
+pub const TAIL_EXTENTS: u64 = {
+    let half = crate::platform::objects::OBJECTS / 2;
+    (if half < TAIL_WORDS * 64 { half } else { TAIL_WORDS * 64 }) as u64
+};
 
 fn kv_extent_bytes(bytes: u64) -> Result<u64> {
     bytes.checked_next_multiple_of(ZERO_BYTES).ok_or(Error::Capacity)
@@ -83,11 +91,10 @@ impl KvLayout {
         if cfg!(feature = "no-demand-paging") {
             return backed.into();
         }
-        let extents = (TAIL_WORDS * 64).min(crate::platform::objects::OBJECTS) as u64;
         let chunk = KV_CHUNK.max((envelope.kv_bytes - envelope.kv_prefix)
-            .div_ceil(extents).next_power_of_two());
+            .div_ceil(TAIL_EXTENTS).next_power_of_two());
         match KvTail::from_layouts(0, &backed, &envelope, chunk) {
-            Some(tail) if tail.extents() <= TAIL_WORDS as u64 * 64 => Self {
+            Some(tail) if tail.extents() <= TAIL_EXTENTS => Self {
                 state: envelope,
                 tail: Some((tail, backed.kv_tokens)),
             },

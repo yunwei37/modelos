@@ -141,10 +141,7 @@ impl StateLayout {
         let mut chunk = KV_CHUNK;
         loop {
             let tail = KvTail::from_heads(self.device.size() as u64, heads.clone(), chunk)?;
-            if tail.extents()
-                <= (modelos_core::memory::state::layout::TAIL_WORDS * 64)
-                    .min(modelos_core::platform::objects::OBJECTS) as u64
-            {
+            if tail.extents() <= modelos_core::memory::state::layout::TAIL_EXTENTS {
                 return Some(tail);
             }
             chunk *= 2;

@@ -1771,9 +1771,11 @@ impl<'c> Resources<'c> {
                     object_slot: object.id.slot, version: object.version, bytes: object.bytes,
                     heat: memory.block_heat(object.id, now), tier: object.location.tier as u32, target: object.location.tier as u32 });
             }
-            // VRAM no one holds stays room: a block leaves for RAM only under contention.
+            // Room is the share past mandatory VRAM or, if larger, the VRAM the
+            // blocks hold plus the free VRAM: no block leaves for RAM while
+            // VRAM is free. A fault fills free VRAM and RAM once it runs out.
             let mandatory = memory.owned(self.instance, Tier::Vram).1.saturating_sub(placed_vram);
-            if share == 0 { u64::MAX } else { share.saturating_sub(mandatory).saturating_add(memory.stats(Tier::Vram).free_bytes) }
+            if share == 0 { u64::MAX } else { share.saturating_sub(mandatory).max(placed_vram + memory.stats(Tier::Vram).free_bytes) }
         });
         // While compute drains, only stage next-round inputs. Its normal
         // completion hook writes targets; no policy runs inside a Step.
