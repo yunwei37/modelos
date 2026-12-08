@@ -87,3 +87,67 @@ producer problem is identified and corrected.
 Evidence, including the original failure excerpts, source/feature identities,
 all five observations, host numerical probe and validation logs, is retained at
 `/workspaces/.agent-state/coordinator/pod-agents/t-20261208T2120Z-flash-root-fix/evidence/`.
+
+## 22:00Z RQ2: the 19 producer samples were not collected
+
+`9b7929874` records RQ2 on runtime `21a44f2cd`. The three Flash session
+jobs, activation job and cold-start job all record `build_options=[]` and
+`cargo_features=[]` in that receipt. Their individual `inputs.json` files
+also record `build.runtime.cargo_features=[]`; the recorded role build
+commands have no trace feature. Every retained guest log has zero
+`TRACE_FLASH_STAGE` lines and zero `TRACE_` lines. Source inclusion of the
+diagnostic therefore supplies no new first-layer values in this batch.
+
+The original jobs are:
+
+- `bench-agentx-flash-modelos-sessions20-1796767214060638316`
+- `bench-agentx-flash-modelos-sessions20-1796767315963421650`
+- `bench-agentx-flash-modelos-sessions20-1796767363542572595`
+- `bench-activation-modelos-flash-1796767410250449858`
+- `bench-cold-start-flash-modelos-sample20-1796767776866576449`
+
+They remain under `/workspaces/modelos/jobs/`. The cold guest log is under
+`cold-0/guest/`, rather than the job's top-level `guest/` directory.
+The earlier `cee83b45a` layer trace remains the available numerical boundary:
+layer-0 attention's first value is finite and the FFN mixer's first value
+is NaN. These new RQ2 logs do not distinguish the intervening producers or
+identify an introducing commit. No numerical fix or recovered output is
+claimed by this follow-up.
+
+### The 294.036-second activation exit is after the initial request
+
+The activation job's `window-0.json` records one completed 448-input,
+16-output request: TTFT 2076.554195 ms, TPOT 16.861739133333334 ms and
+completion latency 2329.526564 ms. Its `window-0-observed.jsonl` retains
+the 16 output IDs, all zero, and the text `!!!!!!!!!!!!!!!!`.
+
+`activation-cost.json` contains sample 0's `before` snapshot only:
+Flash is `ready`, instance 2, live 0. It contains no `inactive`,
+`deactivate_to_inactive_ns`, `activation_begin_ns`, `ready` or wake traffic.
+In `eval/perf.py::activation_cost`, that persisted state places the
+interruption between the park POST and completion of the wait for
+`retained`. The HTTP POST reply is discarded by that function, so the
+existing evidence cannot distinguish refusal from an unfinished transition.
+There is no completed park lifecycle record in the guest log.
+
+The follow-up retains that POST reply as `deactivation_response` in the
+existing sample, which is already saved on interruption by the function's
+`finally` block. It preserves the original command, transition wait and
+deadline. A host replay of refused and accepted-but-incomplete transitions
+confirms that interruption now preserves the reply with the original
+`before` snapshot; it does not establish which reply the old job received
+or correct the park transition itself.
+
+The suite records `Point time limit reached`, `censored=true` and
+294.036 s; the worker records SIGTERM. `eval/bench/suite.py::run_job`
+sends SIGTERM near the existing 300-second point cap. This elapsed value
+does not measure one 294-second forward, and the missing park observation
+does not establish a connection to the layer-0 NaN.
+
+The next existing failed-Flash observation needs the already available trace
+build, with its actual `cargo_features` retained, to read sites 0 through 18.
+The existing device-request record was updated accordingly. No additional
+device job was started, and the Image, requests, deadlines and benchmark
+settings were left as recorded. Extracted source identities, log line
+references, original output IDs and activation records are retained at
+`/workspaces/.agent-state/coordinator/pod-agents/t-20261208T2221Z-flash-nan-fix/evidence/findings.json`.

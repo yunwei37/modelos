@@ -217,7 +217,7 @@ def activation_cost(control,requests,target,resident_corpus,samples,storage,job,
             suffix='/'+quote(target) if model.get('instance') else ''
             row=dict(sample=index,before=active);result['samples'].append(row)
             offset=lifecycle_offset(job)
-            begin=time.monotonic_ns();control('POST','/modelos/control/'+verb+suffix)
+            begin=time.monotonic_ns();row['deactivation_response']=control('POST','/modelos/control/'+verb+suffix)
             row['inactive'],row['deactivation_completion_observation']=model_state(control,target,state,timeout)
             row['deactivate_to_inactive_ns']=time.monotonic_ns()-begin
             row['park_profile']=lifecycle_profile(job,model.get('instance'),'park',offset)
