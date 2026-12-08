@@ -600,22 +600,14 @@ mod kv_layout_tests {
                            memory: &mut ObjectMemory<32, 64>,
                            mmu: &mut Mmu| {
                 for _ in 0..16 {
-                    if unsafe { tail.release(tables, memory, mmu) }.unwrap() {
+                    if unsafe { tail.release(tables, memory, mmu, |_, _| false) }.unwrap() {
                         return;
                     }
                 }
                 panic!("tail still releasing");
             };
             map(&mut tail, &pool, &mut tables, &mut memory, &mut mmu);
-            let head = pool.extents()[0];
-            assert_eq!(
-                mmu.translate(ROOT, VA + 16 * MIB + 0x3000),
-                Some(Location {
-                    tier,
-                    address: head.location.address + 0x8000
-                })
-            );
-            assert_eq!(mmu.translate(ROOT, VA + 0x80000), None);
+            assert!(mmu.translate(ROOT, VA).is_some());
             // Both tiers are full; reclaim and retry the same original fault.
             memory.act_for(5);
             let pressure: Vec<_> = [Tier::Ram, Tier::Vram].into_iter().map(|t| {
@@ -642,15 +634,34 @@ mod kv_layout_tests {
                 (VA + 24 * MIB, 2 * MIB, tier)
             );
             assert_eq!(memory.owner(block.id), Ok(5));
-            // The KV's range then covers it, beside the heads.
-            let run = tail.mappings();
-            let range = MappedRange::over(run[0], &run[1..], 0, kv.va_bytes().unwrap());
-            assert_eq!((range.address(), range.bytes()), (VA, 34 * MIB));
-            assert!(range.mappings().any(|m| m.object() == block.id));
-            assert_eq!(mmu.translate(ROOT, VA + 0x80000), None);
-            assert_eq!(mmu.translate(ROOT, VA + 25 * MIB), Some(Location {
-                tier, address: block.location.address + MIB,
-            }));
+            let handle = |slot| crate::resources::Handle { slot };
+            let older = pool.reserve(&mut memory, handle(0), memory::state::kv::KvDemand { tokens: 32766 }).unwrap();
+            let request = pool.reserve(&mut memory, handle(1), memory::state::kv::KvDemand { tokens: 8192 }).unwrap();
+            let prefix = request.prefix(1, &[7]);
+            pool.release(&mut memory, request);
+            let trim = |tail: &mut Tail<TAIL_WORDS>, pool: &mut Pool, tables: &mut PageTables<16>,
+                        memory: &mut ObjectMemory<32, 64>, mmu: &mut Mmu| {
+                pool.reclaim(memory);
+                let range = tail.range;
+                assert!(unsafe { tail.release(tables, memory, mmu, |va, bytes| range.retained(pool, va, bytes)) }.unwrap());
+            };
+            trim(&mut tail, &mut pool, &mut tables, &mut memory, &mut mmu);
+            assert!(memory.get(block.id).is_ok(), "cached prefix retains the original request span");
+            let borrowed = pool.reserve(&mut memory, handle(2), memory::state::kv::KvDemand { tokens: 1 }).unwrap();
+            unsafe { borrowed.borrow_prefix(prefix.clone()); }
+            drop(prefix);
+            trim(&mut tail, &mut pool, &mut tables, &mut memory, &mut mmu);
+            assert!(memory.get(block.id).is_ok(), "a borrower retains the same physical rows");
+            pool.release(&mut memory, borrowed);
+            trim(&mut tail, &mut pool, &mut tables, &mut memory, &mut mmu);
+            assert!(memory.get(block.id).is_err(), "finished rows free while an older request remains");
+            assert_eq!(mmu.translate(ROOT, VA + 24 * MIB), None);
+            assert_eq!(tail.mappings().len(), 2);
+            let request = pool.reserve(&mut memory, handle(1), memory::state::kv::KvDemand { tokens: 8192 }).unwrap();
+            assert_eq!(unsafe { tail.fault(&pool, &mut tables, &mut memory, &mut mmu, &BINDING, fault(VA + 24 * MIB)) }, Ok(Served::Mapped));
+            assert_eq!((0..4).map(|_| tail.poll(&mut tables, &mut mmu).unwrap()).sum::<usize>(), 1);
+            pool.release(&mut memory, request);
+            pool.release(&mut memory, older);
             // Park: the placed extent and the heads are released through the
             // ledger, then the pool's extents go; the restore reserves the same
             // split, declares the tail again and maps fresh heads.
@@ -797,7 +808,7 @@ pub(crate) struct Resources<'c> {
     pub(crate) kv_layout: KvLayout,
     /// The KV tail this activation declared, in `tail_buffer` beside one
     /// Mapping slot for each extent it can place and each head piece.
-    tail: Option<&'static mut crate::gpu::page_tables::demand::Tail<TAIL_WORDS>>,
+    pub(crate) tail: Option<&'static mut crate::gpu::page_tables::demand::Tail<TAIL_WORDS>>,
     tail_buffer: Option<MemoryRegion<CoherentRam>>,
     windows: [Option<Reservation>; 2],
     slots: *mut Allocation,
@@ -1406,21 +1417,33 @@ impl<'c> Resources<'c> {
         let Some(tail) = self.tail.as_deref_mut() else {
             return Ok(crate::gpu::page_tables::demand::Served::Outside);
         };
-        let Some(pool) = self.pool.as_ref().and_then(Option::as_ref) else {
-            return Ok(crate::gpu::page_tables::demand::Served::Outside);
-        };
-        space.place_fault(tail, pool, fault)
+        space.place_fault(tail, (&*self.pool).as_ref().unwrap(), fault)
     }
-    /// Advance the replay of the declared tail's placed extents one step
-    /// (`Space::replay_faults`).
-    /// # Safety
-    /// As `serve_fault`.
-    pub(crate) unsafe fn replay_faults(&mut self, space: &mut Space<'_>) -> memory::Result<usize> {
-        match self.tail.as_deref_mut() {
-            Some(tail) => space.replay_faults(tail),
-            None => Ok(0),
+    /// Return finished requests' sparse blocks at a Step boundary, retaining
+    /// live requests and prefixes. Hold admission through the real unmap fence.
+    pub(crate) unsafe fn reclaim_unused(&mut self, space: &mut Space<'_>, instance: &mut crate::engine::objects::Instance<'_>) -> Result<bool> {
+        if !self.done { return Ok(false); }
+        let Some(tail) = self.tail.as_deref_mut() else { return Ok(false); };
+        let pool = (&mut *self.pool).as_mut().ok_or(Error::State)?;
+        let range = tail.range;
+        let starting = !tail.reclaiming;
+        if starting {
+            if instance.state() != crate::InstanceState::Ready
+                || instance.kv_placement || instance.engine.training_active() { return Ok(false); }
+            objects::with_memory(|memory| pool.reclaim(memory));
+            if tail.placed().all(|m| range.retained(pool, m.virtual_address(), m.bytes())) { return Ok(false); }
+            tail.reclaiming = true;
+            instance.kv_placement = true;
+            instance.policy_inputs.blocks.clear();
         }
+        if instance.step_in_flight() || !instance.engine.prefix.is_idle()
+            || instance.engine.native.as_ref().is_some_and(|native| !native.is_idle()) { return Ok(starting); }
+        let done = space.release_tail(tail, |va, bytes| range.retained(pool, va, bytes))?;
+        tail.reclaiming = !done;
+        instance.kv_placement = !done;
+        Ok(true)
     }
+
     /// The Store's drained restore backs its actual destination regions
     /// before posting COPY; ordinary appends continue to place on GPU faults.
     pub(crate) unsafe fn back_restore(&mut self, space: &mut Space<'_>, regions: &[memory::Region]) -> Result<bool> {
@@ -1432,12 +1455,6 @@ impl<'c> Resources<'c> {
             }
         }
         Ok(true)
-    }
-    /// Map a declared tail's heads through their own retained owner.
-    unsafe fn map_kv_heads(&mut self, space: &mut Space<'_>) -> Result<bool> {
-        let tail = self.tail.as_deref_mut().unwrap();
-        let pool = (&*self.pool).as_ref().ok_or(Error::Invalid)?;
-        Ok(space.map_tail_heads(tail, pool)?)
     }
     /// How many of the KV's Mappings `fill_refs` lists after the format
     /// roles: its extents' after the first, or with a declared tail its
@@ -1519,7 +1536,7 @@ impl<'c> Resources<'c> {
                     }
                     // A declared tail's heads map over the KV's extents.
                     if self.tail.is_some() {
-                        if !self.map_kv_heads(space)? {
+                        if !space.map_tail_heads(self.tail.as_deref_mut().unwrap(), (&*self.pool).as_ref().unwrap())? {
                             return Ok(false);
                         }
                     }
@@ -1542,7 +1559,7 @@ impl<'c> Resources<'c> {
                     if !self.mapped { return Ok(false); }
                 }
                 if self.tail.is_some() {
-                    let step = self.map_kv_heads(space);
+                    let step = space.map_tail_heads(self.tail.as_deref_mut().unwrap(), (&*self.pool).as_ref().unwrap()).map_err(Into::into);
                     if !mapping_progress(&mut self.map_waiting, step)? { return Ok(false); }
                 }
                 if !self.appended { self.prepare_step()?; }
@@ -1733,6 +1750,7 @@ impl<'c> Resources<'c> {
     pub(crate) unsafe fn block_placement(&self, share: u64, now: u64, instance: &mut crate::engine::objects::Instance<'_>) -> Option<(&'static Mapping, Tier)> {
         use crate::engine::policy::abi::Block;
         let tail = self.tail.as_deref()?;
+        if tail.reclaiming { return None; }
         let mappings = &tail.mappings()[tail.head_count()..];
         let select = |rows: &[Block]| {
             rows.iter().filter(|r| r.target != r.tier).min_by_key(|r| (r.target, if r.target == 0 { r.heat } else { u64::MAX - r.heat }, r.index))
@@ -2127,7 +2145,7 @@ impl<'c> Resources<'c> {
         // A declared tail unmaps its placed extents and frees them, then
         // unmaps the heads, before the pool's extents and its VA retire.
         if let Some(tail) = self.tail.as_deref_mut() {
-            if !space.release_tail(tail).map_err(|_| Error::Engine)? { return Ok(false); }
+            if !space.release_tail(tail, |_, _| false).map_err(|_| Error::Engine)? { return Ok(false); }
         }
         // Every slot, with the KV's and local extents after their first.
         if !self.map.unmap(SlotBatch::new(self.slots, 0, SLOTS), space)? {

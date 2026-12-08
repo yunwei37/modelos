@@ -927,21 +927,22 @@ impl<'a> Space<'a> {
         objects::with_memory(|memory| tail.back(pool, s.tables.as_mut().unwrap(), memory,
             s.mmu.as_mut().unwrap(), address, bytes))
     }
-    /// Unmap everything a declared tail maps and free the extents its
-    /// faults placed, in the one object memory (`demand::Tail::release`):
-    /// `Ok(true)` once nothing is mapped.
+    /// Unmap tail ranges not retained by `keep`, freeing placed extents only
+    /// after their MMU fence (`demand::Tail::release`); true once cleanup ends.
     /// # Safety
-    /// The serialized owner pass, once every user of the tail's VA drained.
+    /// All users of removed ranges and views of the tail's mapping run drained;
+    /// exclude new users until cleanup finishes. Retained request spans may live.
     pub unsafe fn release_tail<const W: usize>(
         &mut self,
         tail: &mut crate::gpu::page_tables::demand::Tail<W>,
+        keep: impl Fn(u64, u64) -> bool,
     ) -> memory::Result<bool> {
         let s = &mut *self.state;
         if !tail.is_empty() {
             s.counter = s.counter.on(CounterEvent::Remap);
         }
         objects::with_memory(|memory| {
-            tail.release(s.tables.as_mut().unwrap(), memory, s.mmu.as_mut().unwrap())
+            tail.release(s.tables.as_mut().unwrap(), memory, s.mmu.as_mut().unwrap(), keep)
         })
     }
     pub fn counter_armed(&self) -> bool {

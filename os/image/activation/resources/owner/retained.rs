@@ -298,7 +298,7 @@ impl<'c> Resources<'c> {
             return Ok(true);
         }
         if let Some(tail) = self.tail.as_deref_mut() {
-            if !space.release_tail(tail).map_err(|_| Error::Engine)? { return Ok(false); }
+            if !space.release_tail(tail, |_, _| false).map_err(|_| Error::Engine)? { return Ok(false); }
             self.tail = None;
             MemoryRegion::retire_slot(&mut self.tail_buffer).map_err(|_| Error::Engine)?;
         }

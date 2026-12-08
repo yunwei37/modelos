@@ -61,12 +61,6 @@ struct Extents {
     count: usize,
 }
 impl Extents {
-    fn one(object: Object) -> Self {
-        Self {
-            objects: [object; KV_EXTENTS],
-            count: 1,
-        }
-    }
     fn as_slice(&self) -> &[Object] {
         &self.objects[..self.count]
     }
@@ -97,28 +91,20 @@ impl Extents {
     ) -> Result<()> {
         let id = memory.allocate(kind, tier, bytes, alignment)?;
         let object = memory.get(id)?;
-        match extents {
-            Some(extents) => {
-                extents.objects[extents.count] = object;
-                extents.count += 1;
-            }
-            None => *extents = Some(Self::one(object)),
-        }
+        let extents = extents.get_or_insert_with(|| Self { objects: [object; KV_EXTENTS], count: 0 });
+        extents.objects[extents.count] = object;
+        extents.count += 1;
         Ok(())
     }
     /// A refused reservation returns every fresh, unpinned extent at once.
     fn finish<const O: usize, const A: usize>(
         extents: Option<Self>, memory: &mut ObjectMemory<O, A>, result: Result<()>,
     ) -> Result<Self> {
-        match (result, extents) {
-            (Ok(()), Some(extents)) => Ok(extents),
-            (result, extents) => {
-                if let Some(mut extents) = extents {
-                    let _ = extents.free(memory);
-                }
-                Err(result.err().unwrap_or(Error::Invalid))
-            }
+        if let Err(error) = result {
+            if let Some(mut extents) = extents { let _ = extents.free(memory); }
+            return Err(error);
         }
+        extents.ok_or(Error::Invalid)
     }
     /// `reserve` in `first`, else in RAM, which stays directly
     /// GPU-addressable: the one fallback a KV that may leave VRAM takes.
@@ -449,6 +435,14 @@ impl<const R: usize> KvPool<R> {
             self.ranges.release(span.range.ticket).unwrap();
             false
         });
+    }
+    /// Physical rows include sentinel zero; requests and borrowed prefixes keep
+    /// their original spans until their last fenced user releases them.
+    pub(crate) fn uses_rows(&self, first: u64, end: u64) -> bool {
+        self.spans.iter().any(|span| {
+            let range = span.range.range;
+            range.address + 1 < end && first < range.address + 1 + range.bytes
+        })
     }
     /// Retire after all logical users and all actual mappings have drained.
     /// Busy returns this owner with the entire backing.

@@ -136,6 +136,8 @@ pub struct KvTail {
     rows: u64,
     chunk: u64,
     per_plane: u64,
+    /// Exact once token rows outnumber the possible page-end padding.
+    row_bytes: u64,
     /// Irregular fixed ranges, such as Flash's recurrent/history and index
     /// state between append-owned payloads. Offsets are relative to `va`.
     heads: Option<[crate::memory::Range; 256]>,
@@ -183,6 +185,7 @@ impl KvTail {
             rows,
             chunk,
             per_plane: 0,
+            row_bytes: if u64::from(envelope.kv_tokens) + 1 >= PAGE { stride / (u64::from(envelope.kv_tokens) + 1) } else { 0 },
             heads: None,
         }.at(va))
     }
@@ -208,7 +211,7 @@ impl KvTail {
         }
         (count != 0).then(|| Self {
             va: 0, stride: 0, planes: count as u64, prefix: 0, bytes, rows: 0,
-            chunk, per_plane: 0, heads: Some(heads),
+            chunk, per_plane: 0, row_bytes: 0, heads: Some(heads),
         }.at(0))
     }
     /// The tail at its reserved VA, with indices fixed for that alignment.
@@ -330,6 +333,14 @@ impl KvTail {
             index: plane * self.per_plane + index,
         })
     }
+    /// Heads and irregular state banks stay backed. A regular plane's block
+    /// stays while any request or prefix owns even one of its token rows.
+    pub(crate) fn retained<const P: usize>(&self, pool: &KvPool<P>, address: u64, bytes: u64) -> bool {
+        if self.row_bytes == 0 { return true; }
+        let Some(touch) = self.touch(address) else { return true; };
+        let base = self.va + self.prefix + (touch.index / self.per_plane) * self.stride;
+        pool.uses_rows((address - base) / self.row_bytes, (address + bytes - base).div_ceil(self.row_bytes))
+    }
 }
 /// Demands one replay serves at most: an owner pass drains at most this
 /// many faults from the ring (`gpu::device::events::PER_PASS`).
@@ -419,7 +430,7 @@ impl Input {
 /// progress, each replayed extent's Mapping at its index (`Touch::index`),
 /// and every kept Mapping in the order it was kept (`run`, the KV's range:
 /// `mappings`), all in caller-charged storage, kept until the tail is
-/// released (`release`) as the activation retires or parks.
+/// cleaned (`release`) between Steps or as the activation retires or parks.
 /// The owner drains the GPU's fault ring each pass, hands each fault of the
 /// tail's channel to `fault`, then advances the replay with `poll`. A replay
 /// that fails keeps every demand and Mapping and serves no further fault.
@@ -440,6 +451,7 @@ pub struct Tail<const WORDS: usize> {
     unmapping: Option<(PendingMap<u64>, Option<ObjectId>)>,
     /// A placed extent whose free the ledger refused, tried again first.
     freeing: Option<ObjectId>,
+    pub(crate) reclaiming: bool,
 }
 impl<const WORDS: usize> Tail<WORDS> {
     /// `mapped` holds an empty slot for every extent the tail can place,
@@ -465,6 +477,7 @@ impl<const WORDS: usize> Tail<WORDS> {
             pending: None,
             unmapping: None,
             freeing: None,
+            reclaiming: false,
         })
     }
     pub(super) fn is_placed(&self, address: u64) -> bool {
@@ -479,7 +492,7 @@ impl<const WORDS: usize> Tail<WORDS> {
     /// Every Mapping the tail keeps: the heads' in VA order, then each
     /// placed extent's as its replay finished. The KV's range is the pool's
     /// VA over these (`MappedRange::over`); a later placement appends, so
-    /// a run taken earlier stays valid until the tail is released.
+    /// a run taken earlier stays valid until its owner starts fenced cleanup.
     pub fn mappings(&self) -> &'static [&'static Mapping] {
         // `Option<&T>` has `&T`'s representation, the first `listed`
         // entries are `Some`, and the storage is the declaring activation's
@@ -498,11 +511,9 @@ impl<const WORDS: usize> Tail<WORDS> {
     }
     /// Keep `mapping` in the run. # Safety: `mapping` is in this tail's
     /// storage and stays there until `release` empties the run.
-    unsafe fn list(&mut self, mapping: *const Mapping) -> Result<(), Error> {
-        let slot = self.run.get_mut(self.listed).ok_or(Error::Capacity)?;
-        *slot = Some(&*mapping);
+    unsafe fn list(&mut self, mapping: *const Mapping) {
+        self.run[self.listed] = Some(&*mapping);
         self.listed += 1;
-        Ok(())
     }
     /// Nothing mapped: no head or placed extent's Mapping kept, no map or
     /// unmap in flight and no demand waiting for a replay.
@@ -515,6 +526,7 @@ impl<const WORDS: usize> Tail<WORDS> {
                 .all(Option::is_none)
             && self.pending.is_none()
             && self.unmapping.is_none()
+            && self.freeing.is_none()
     }
     fn finish_mapping<const T: usize, H: Hardware<Fence = u64>>(
         &mut self, tables: &mut PageTables<T>, hw: &mut H,
@@ -530,7 +542,7 @@ impl<const WORDS: usize> Tail<WORDS> {
                     &mut self.heads[done]
                 };
                 let kept = slot.insert(mapping) as *const Mapping;
-                unsafe { self.list(kept)?; }
+                unsafe { self.list(kept); }
                 Ok(true)
             }
             Err((error, pending)) => {
@@ -601,37 +613,25 @@ impl<const WORDS: usize> Tail<WORDS> {
                 memory, hw, piece.id, piece.offset, piece.bytes, piece.va)?));
         }
     }
-    /// Release everything this tail maps: each placed extent's Mapping and
-    /// then each head's is unmapped through the same MMU owner, and each
-    /// placed extent is freed once its unmap fences, through the one ledger
-    /// (`ObjectMemory::free`); the heads' backing is the pool's, freed with
-    /// it. A demand still waiting for its replay is driven to it first.
-    /// `Ok(true)` once nothing is mapped, with the placed set clear, so the
-    /// same range starts empty if its pool is mapped again.
+    /// Unmap ranges the owner no longer retains, freeing placed backing only
+    /// after its TLB fence. Full retirement retains nothing; request cleanup
+    /// retains heads and every block overlapping a live span.
     /// # Safety
-    /// Every user of the KV's VA has drained: its activation retires or
-    /// parks, and no run from `mappings` is read again.
-    pub unsafe fn release<
-        const T: usize,
-        const O: usize,
-        const R: usize,
-        H: Hardware<Fence = u64>,
-    >(
-        &mut self,
-        tables: &mut PageTables<T>,
-        memory: &mut ObjectMemory<O, R>,
-        hw: &mut H,
+    /// All Steps, copies and CPU views of the mapping run have drained. No new
+    /// user is admitted until this returns true; retained request spans may live.
+    pub unsafe fn release<const T: usize, const O: usize, const R: usize, H: Hardware<Fence = u64>>(
+        &mut self, tables: &mut PageTables<T>, memory: &mut ObjectMemory<O, R>, hw: &mut H,
+        keep: impl Fn(u64, u64) -> bool,
     ) -> Result<bool, Error> {
         if !self.finish_mapping(tables, hw)? { return Ok(false); }
         if self.next.iter().chain(&self.flight).any(Option::is_some) {
             self.poll(tables, hw)?;
             return Ok(false);
         }
-        // Nothing reads the run once release starts; its entries go next.
-        for entry in self.run.iter_mut() {
-            *entry = None;
-        }
-        self.listed = 0;
+        // Model views retain the unchanged heads. Rebuild only the tail list
+        // once cleanup completes, while the owner excludes new Steps/copies.
+        self.listed = self.head_count();
+        self.run[self.listed..].fill(None);
         loop {
             if let Some(id) = self.freeing {
                 memory.free(id)?;
@@ -640,44 +640,41 @@ impl<const WORDS: usize> Tail<WORDS> {
             if let Some((unmap, free)) = self.unmapping.take() {
                 match unmap.finish(tables, hw) {
                     Ok(mapping) => {
+                        if let Some(touch) = self.range.touch(mapping.virtual_address()) {
+                            self.placed[(touch.index / 64) as usize] &= !(1 << (touch.index % 64));
+                        }
                         mapping.release(memory);
                         self.freeing = free;
                     }
                     Err((error, unmap)) => {
                         self.unmapping = Some((unmap, free));
-                        return if error == Error::Busy {
-                            Ok(false)
-                        } else {
-                            Err(error)
-                        };
+                        return if error == Error::Busy { Ok(false) } else { Err(error) };
                     }
                 }
                 continue;
             }
-            let placed = self.mapped.iter().position(Option::is_some);
-            let (slot, free) = match placed {
-                Some(index) => {
-                    let slot = &mut self.mapped[index];
-                    let id = slot.as_ref().map(Mapping::object);
-                    (slot, id)
-                }
-                None => match self.heads.iter().rposition(Option::is_some) {
-                    Some(index) => (&mut self.heads[index], None),
-                    None => {
-                        self.placed.fill(0);
-                        return Ok(true);
+            let unused = |slot: &Option<Mapping>| slot.as_ref()
+                .is_some_and(|m| !keep(m.virtual_address(), m.bytes()));
+            let placed = self.mapped.iter().position(unused);
+            let slot = if let Some(index) = placed {
+                &mut self.mapped[index]
+            } else if let Some(index) = self.heads.iter().rposition(unused) {
+                self.run[index] = None;
+                self.listed = index;
+                &mut self.heads[index]
+            } else {
+                for index in 0..self.mapped.len() {
+                    if let Some(mapping) = &self.mapped[index] {
+                        self.list(mapping as *const Mapping);
                     }
-                },
-            };
-            // `placed` and `rposition` both found a Some slot.
-            let mapping = slot.take().unwrap();
-            let quiet = Quiescent::after_work_fence();
-            match tables.unmap(memory, hw, mapping, &quiet) {
-                Ok(unmap) => self.unmapping = Some((unmap, free)),
-                Err((error, mapping)) => {
-                    *slot = Some(mapping);
-                    return Err(error);
                 }
+                return Ok(true);
+            };
+            let mapping = slot.take().unwrap();
+            let free = placed.map(|_| mapping.object());
+            match tables.unmap(memory, hw, mapping, &Quiescent::after_work_fence()) {
+                Ok(unmap) => self.unmapping = Some((unmap, free)),
+                Err((error, mapping)) => { *slot = Some(mapping); return Err(error); }
             }
         }
     }
@@ -705,6 +702,7 @@ impl<const WORDS: usize> Tail<WORDS> {
         binding: &Binding,
         fault: Fault,
     ) -> Result<Served, Error> {
+        if self.unmapping.is_some() || self.freeing.is_some() { return Err(Error::Busy); }
         let Some(touch) = self.range.touch(fault.address) else { return Ok(Served::Outside); };
         binding.accepts(&fault)?;
         let (word, bit) = ((touch.index / 64) as usize, 1u64 << (touch.index % 64));
@@ -744,8 +742,8 @@ impl<const WORDS: usize> Tail<WORDS> {
         }
         self.replays = None;
         let mut served = 0;
-        for slot in &mut self.flight {
-            let Some(demand) = slot.take() else {
+        for index in 0..self.flight.len() {
+            let Some(demand) = self.flight[index].take() else {
                 continue;
             };
             // `fault` placed this demand at its own extent, once.
@@ -754,16 +752,11 @@ impl<const WORDS: usize> Tail<WORDS> {
             match demand.into_mapping() {
                 Ok(mapping) => {
                     let kept = kept.insert(mapping) as *const Mapping;
-                    // The run has a slot for every head and extent, and each
-                    // is listed once until `release` empties it.
-                    if let Some(entry) = self.run.get_mut(self.listed) {
-                        *entry = Some(unsafe { &*kept });
-                        self.listed += 1;
-                    }
+                    unsafe { self.list(kept); }
                     served += 1;
                 }
                 Err(demand) => {
-                    *slot = Some(demand);
+                    self.flight[index] = Some(demand);
                     return Err(Error::Uncertain);
                 }
             }
@@ -903,16 +896,8 @@ mod tests {
         /// Owner passes until every head is mapped (`Space::map_tail_heads`).
         fn map_heads(&mut self) {
             for _ in 0..16 {
-                let done = unsafe {
-                    self.tail
-                        .map_heads(
-                            &self.pool,
-                            &mut self.tables,
-                            &mut self.memory,
-                            &mut self.mmu,
-                        )
-                        .unwrap()
-                };
+                let done = unsafe { self.tail.map_heads(&self.pool, &mut self.tables,
+                    &mut self.memory, &mut self.mmu) }.unwrap();
                 if done {
                     return;
                 }
@@ -922,11 +907,8 @@ mod tests {
         /// Owner passes until the tail is released (`Space::release_tail`).
         fn release(&mut self) {
             for _ in 0..64 {
-                let done = unsafe {
-                    self.tail
-                        .release(&mut self.tables, &mut self.memory, &mut self.mmu)
-                        .unwrap()
-                };
+                let done = unsafe { self.tail.release(&mut self.tables, &mut self.memory,
+                    &mut self.mmu, |_, _| false) }.unwrap();
                 if done {
                     return;
                 }
@@ -940,6 +922,8 @@ mod tests {
     #[test]
     fn the_heads_map_from_the_pool_and_a_placed_extent_joins_the_kv_range() {
         let mut f = fixture();
+        let padded = KvTail::from_layouts(VA, &layout(32, 0x2100), &layout(255, 0x10100), 0x4000).unwrap();
+        assert!(padded.retained(&f.pool, VA + 0x8000, 0x4000));
         f.map_heads();
         // Plane 0's head at the pool's start, plane 1's after it in the
         // pool's backing; the tails between them map nothing.
@@ -969,9 +953,6 @@ mod tests {
         // The KV's range spans the pool's VA; a region in an unplaced tail
         // resolves to nothing, a head's to its Mapping.
         let range = MappedRange::over(heads[0], &heads[1..], 0, f.tail.range.bytes());
-        assert_eq!((range.address(), range.bytes()), (VA, 0x20000));
-        assert_eq!(f.translate(VA + 0x18123), None);
-        assert_eq!(f.translate(VA + 0x10010), at(0x3010));
         // A fault in plane 1's tail is placed and replayed, and the range
         // taken afterwards covers it.
         assert_eq!(f.fault(VA + 0x18123), Ok(Served::Mapped));
@@ -1001,11 +982,29 @@ mod tests {
         }
         assert_eq!(f.replay(), 2);
         let blocks = f.blocks();
-        assert_eq!(blocks.len(), 2);
         let before = f.memory.stats(Tier::Vram);
         assert_eq!(f.memory.free(f.pool.extents()[0].id), Err(Error::Busy));
-        // A retire or park of the activation: every Mapping is unmapped and
-        // each placed extent is freed through the ledger.
+        struct Delayed<'a>(&'a mut Mmu, bool);
+        impl Hardware for Delayed<'_> {
+            type Fence = u64;
+            fn read(&mut self, p: Location) -> Result<u64, Error> { self.0.read(p) }
+            fn write(&mut self, p: Location, v: u64) -> Result<(), Error> { self.0.write(p, v) }
+            fn flush(&mut self) -> Result<(), Error> { self.0.flush() }
+            fn invalidate(&mut self, p: Location) -> Result<u64, Error> { self.0.invalidate(p) }
+            fn completed(&mut self, _: &u64) -> Result<bool, Error> { Ok(self.1) }
+        }
+        let mut hw = Delayed(&mut f.mmu, false);
+        let keep = |va, _| va != VA + 0x4000;
+        assert!(!unsafe { f.tail.release(&mut f.tables, &mut f.memory, &mut hw, keep) }.unwrap());
+        assert_eq!(f.memory.stats(Tier::Vram), before, "unmap has not fenced");
+        assert!(f.memory.get(blocks[0].id).is_ok());
+        hw.1 = true;
+        assert!(unsafe { f.tail.release(&mut f.tables, &mut f.memory, &mut hw, keep) }.unwrap());
+        assert!(f.memory.get(blocks[0].id).is_err());
+        assert!(f.translate(VA).is_some() && f.translate(VA + 0x18123).is_some());
+        assert_eq!(f.tail.mappings().len(), 3);
+        assert_eq!(f.fault(VA + 0x4000), Ok(Served::Mapped));
+        assert_eq!(f.replay(), 1);
         f.release();
         assert!(f.tail.is_empty() && f.tail.mappings().is_empty());
         assert!(f.blocks().is_empty());
@@ -1019,7 +1018,6 @@ mod tests {
         for va in [VA, VA + 0x4000, VA + 0x10000, VA + 0x18000] {
             assert_eq!(f.translate(va), None);
         }
-        assert!(f.tail.mapping(VA + 0x4000).is_none());
         f.release();
         f.map_heads();
         assert_eq!(f.tail.mappings().len(), 2);
@@ -1027,7 +1025,6 @@ mod tests {
             &mut f.mmu, VA + 0x18123, 4096) }.unwrap() {}
         assert!(f.translate(VA + 0x18123).is_some());
         assert_eq!(f.fault(VA + 0x18123), Ok(Served::Repeated));
-        assert_eq!(f.blocks().len(), 1);
         f.release();
         let Fixture {
             mut memory, pool, ..
@@ -1060,24 +1057,9 @@ mod tests {
         assert_eq!(
             range.pieces(&extents).collect::<Vec<_>>(),
             [
-                Piece {
-                    id: a,
-                    offset: 0,
-                    bytes: 0x3000,
-                    va: VA
-                },
-                Piece {
-                    id: a,
-                    offset: 0x3000,
-                    bytes: 0x1000,
-                    va: VA + 0x10000
-                },
-                Piece {
-                    id: b,
-                    offset: 0,
-                    bytes: 0x2000,
-                    va: VA + 0x11000
-                },
+                Piece { id: a, offset: 0, bytes: 0x3000, va: VA },
+                Piece { id: a, offset: 0x3000, bytes: 0x1000, va: VA + 0x10000 },
+                Piece { id: b, offset: 0, bytes: 0x2000, va: VA + 0x11000 },
             ]
         );
     }

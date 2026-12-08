@@ -184,15 +184,23 @@ impl Resident {
         // Same Image Space, same resource mappings, and the original model
         // Device service one prefix transfer between other owner Steps.
         let host = instance.accounting().host;
-        let progress = instance.service_prefix(
+        let progress = if instance.engine.prefix.is_idle()
+            && self.resources.as_ref().and_then(|r| r.tail.as_deref()).is_some_and(|tail| tail.reclaiming) {
+            false
+        } else { instance.service_prefix(
             space,
             matches!(self.down, Some(Down::Pressure(_) | Down::Evicting)) || instance.state() == crate::InstanceState::Retired,
             &mut |space, regions| match self.resources.as_mut() {
                 Some(resources) => resources.back_restore(space, regions),
                 None => Ok(true),
             },
-        )?;
+        )? };
         let mut budget = host != instance.accounting().host;
+        if self.shrinking.is_none() && self.operation.is_none() && !self.growing {
+            if let Some(resources) = self.resources.as_mut() {
+                if resources.reclaim_unused(space, instance)? { instance.engine.planned_slot = None; budget = true; }
+            }
+        }
         if instance.kv_placement { return Ok((progress, budget)); }
         if self.down == Some(Down::Draining) {
             if instance.state() == crate::InstanceState::Drained
@@ -660,7 +668,7 @@ pub struct Retained {
     pub(crate) slots: Vec<Resident>,
     claims: Vec<[crate::engine::policy::budget::Claim; 2]>,
     ram_shares: Vec<(u64, u64)>,
-    faults: Vec<(crate::gpu::fault::Fault, crate::gpu::fault::Binding)>,
+    faults: alloc::collections::VecDeque<(crate::gpu::fault::Fault, crate::gpu::fault::Binding)>,
 }
 impl Retained {
     /// # Safety
@@ -672,7 +680,7 @@ impl Retained {
             .map_err(|_| Error::Capacity)?;
         Ok(Self {
             slots,
-            claims: Vec::new(), ram_shares: Vec::new(), faults: Vec::new(),
+            claims: Vec::new(), ram_shares: Vec::new(), faults: Default::default(),
         })
     }
     /// Admit table growth before transferring any original stage owner.
@@ -852,7 +860,8 @@ impl Retained {
         }
     }
     /// Keep drained faults until placement succeeds. Reclaim peers through
-    /// the ordinary owner path while their park/unmap fences advance.
+    /// the ordinary owner path while their park/unmap fences advance. Retry
+    /// one ring-sized batch in FIFO order so pressure cannot monopolize a pass.
     /// # Safety
     /// Same serialized owner, Space and retained-stage table as poll.
     pub(crate) unsafe fn serve_faults(
@@ -863,16 +872,14 @@ impl Retained {
         use crate::{gpu::page_tables::demand::Served, memory::{Error as MemoryError, Tier}};
         for &(fault, binding) in faults.iter().flatten() {
             if !self.faults.iter().any(|(f, b)| b.channel == binding.channel && f.address == fault.address) {
-                self.faults.push((fault, binding));
+                self.faults.push_back((fault, binding));
             }
         }
         let mut placed = false;
-        let mut index = 0;
-        while index < self.faults.len() {
-            let (fault, binding) = self.faults[index];
+        for _ in 0..self.faults.len().min(crate::gpu::device::events::PER_PASS) {
+            let (fault, binding) = self.faults.pop_front().unwrap();
             let Some(owner) = self.slots.iter_mut().find(|o| o.suspended.is_none()
                 && o.resources.as_ref().is_some_and(|r| r.access_channel(&binding))) else {
-                self.faults.swap_remove(index);
                 continue;
             };
             let instance = owner.instance;
@@ -893,21 +900,18 @@ impl Retained {
                         &[(b"", code as u64), (b" instance=", instance), (b" address=", fault.address)],
                     );
                     if code == MemoryError::NoSpace {
-                        if self.shed_prefixes(instance) { continue; }
                         self.request_room(Tier::Ram, instance); self.request_room(Tier::Vram, instance);
                     }
                     if matches!(code, MemoryError::NoSpace | MemoryError::Capacity | MemoryError::Busy) {
-                        index += 1;
-                    } else { self.faults.swap_remove(index); }
-                    continue;
+                        self.faults.push_back((fault, binding));
+                    }
                 }
             }
-            self.faults.swap_remove(index);
         }
         for owner in self.slots.iter_mut().filter(|o| o.suspended.is_none()) {
             for (label, replay) in [
                 (b"ROLE_GPU_FAULT input_replay_refused code=".as_slice(), owner.acceptance.as_mut().map(|a| a.replay_faults(space))),
-                (b"ROLE_GPU_FAULT replay_refused code=".as_slice(), owner.resources.as_mut().map(|r| r.replay_faults(space))),
+                (b"ROLE_GPU_FAULT replay_refused code=".as_slice(), owner.resources.as_mut().and_then(|r| r.tail.as_deref_mut()).map(|tail| space.replay_faults(tail))),
             ] {
                 if let Some(Err(code)) = replay {
                     crate::log::note(label, &[(b"", code as u64), (b" instance=", owner.instance)]);

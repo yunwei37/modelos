@@ -98,6 +98,13 @@ Capacity growth keeps the original reserved-new-state path. The VRAM budget
 uses the full KV layout for one Request's floor, including unbacked demand
 tails; currently placed bytes only contribute to measured holdings.
 
+Regular sparse K/V planes with an exact row width reclaim finished requests' blocks.
+The owner holds new Steps and admission while accepted work and prefix copies
+drain, retains every block overlapping a request or saved/borrowed prefix span,
+and frees unused blocks only after their TLB invalidation completes. Heads and
+irregular state banks remain mapped until park or retirement. Retained GPU
+faults retry in FIFO batches of at most one hardware ring drain per owner pass.
+
 The RAM state Object and its mapping stay owned by the same Resources across
 repeated parks/wakes (also while Ready), and are overwritten only after the
 next idle detach. They are additional real RAM cost, reported by
