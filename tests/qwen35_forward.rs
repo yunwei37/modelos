@@ -438,7 +438,7 @@ fn build_modes(record: bool, cold: bool, verify: bool) {
             let hidden = state_layout.mtp_hidden(wave.state, 2, 0);
             assert_eq!(copies.iter().filter(|(_, destination, _)| *destination >= hidden.address()
                 && *destination < hidden.address() + 3 * state_layout.hidden_row_bytes()).collect::<Vec<_>>(),
-                [&(target.address(), hidden.address(), 3 * state_layout.hidden_row_bytes() as u32)]);
+                [&(wave.scratch.get(B::Hidden).address(), hidden.address(), 3 * state_layout.hidden_row_bytes() as u32)]);
         } else {
             let mut source: BTreeMap<String, usize> =
                 include_str!("fixtures/qwen35-wave-classes.txt")
@@ -473,7 +473,6 @@ fn build_modes(record: bool, cold: bool, verify: bool) {
                     } else {
                         0
                     })
-                    + usize::from(state_layout.has_mtp())
             );
         }
         let zeros = wave.scratch.get(B::Zeros);

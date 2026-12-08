@@ -330,14 +330,12 @@ impl<'a> Binding<'a> {
             let mut tokens = [0; ROWS];
             let mut previous = [None; ROWS];
             let mut rows = 0;
-            for i in 0..batch.len() {
-                if round.verify {
-                    for cell in round.known[i] {
-                        tokens[rows] = core::ptr::read_volatile(cell.get());
-                        rows += 1;
-                    }
-                    previous[i] = (round.states[i].previous != 0).then_some(round.states[i].previous);
+            for i in 0..if round.verify { batch.len() } else { 0 } {
+                for cell in round.known[i] {
+                    tokens[rows] = core::ptr::read_volatile(cell.get());
+                    rows += 1;
                 }
+                previous[i] = (round.states[i].previous != 0).then_some(round.states[i].previous);
             }
             let aliases = slot.aliases();
             let (source, cpu) = (aliases.storage.rows, &*aliases.rows);
@@ -372,7 +370,6 @@ impl<'a> Binding<'a> {
                 round.work[..batch.len()].iter().map(|w| w.position + w.count))
                 .chain((sinks != 0).then(|| CopyOperands { source: rounds.metadata.zeros.address(),
                     destination: index_destination + u64::from(real_indices) * 4, bytes: sinks * 4 }));
-            let target_hidden = if mtp { Some(target.scratch.get(Buffer::MtpTarget)) } else { None };
             let capacity = Flight::copy_ports(&rounds.layout, batch.len());
             let copy_cpu = extra_cpu.add(layout.bytes).cast::<CopyOperands>();
             let mut count = 0;
@@ -381,7 +378,7 @@ impl<'a> Binding<'a> {
                 count += 1;
             }
             let uploads = core::slice::from_raw_parts(copy_cpu, count);
-            let target_ports = target.copy_ports(round.sampled,
+            let target_ports = target.copy_ports(round.sampled, round.passes != 0,
                 core::slice::from_raw_parts_mut(copy_cpu.add(count).cast::<MaybeUninit<CopyOperands>>(), capacity - count))?;
             count += target_ports.operands.len();
             // Only declared pointer fields are resolved through the current owner's ranges.
@@ -468,7 +465,7 @@ impl<'a> Binding<'a> {
                     let row_bytes = rounds.layout.hidden_row_bytes();
                     if prime {
                         let first: u64 = round.work[..i].iter().map(|w| u64::from(w.count)).sum();
-                        copy_cpu.add(count).write(CopyOperands { source: target_hidden.unwrap().address() + first * row_bytes,
+                        copy_cpu.add(count).write(CopyOperands { source: target.scratch.get(Buffer::MtpTarget).address() + first * row_bytes,
                             destination: hidden.address(), bytes: (u64::from(input.count) * row_bytes) as u32 });
                     }
                     let handoffs = usize::from(prime) * (1 + usize::from(!round.verify && round.work[i].position + round.work[i].count >= round.prompt[i]));
@@ -478,7 +475,7 @@ impl<'a> Binding<'a> {
                             source: readback.address() + i as u64 * 8, destination, bytes: 4,
                         });
                     }
-                    let draft_ports = draft.copy_ports(round.prime_sample(i),
+                    let draft_ports = draft.copy_ports(round.prime_sample(i), false,
                         core::slice::from_raw_parts_mut(copy_cpu.add(count + handoffs).cast::<MaybeUninit<CopyOperands>>(),
                             capacity - count - handoffs))?;
                     let start = count;

@@ -544,7 +544,9 @@ of constructing unused runtime query objects.
 Metadata supplies physical rows for every target/draft scratch layout.
 Hybrid preparation retains each used scratch layout beside its installed
 Program. Target and draft passes reuse those layouts before binding the
-current Mapping and output cells. Clearing the existing Program cache releases
+current Mapping and output cells. Target hidden rows are saved directly into
+their Request state; only admitted draft passes retain a full workspace snapshot
+before reusing hidden scratch. Clearing the existing Program cache releases
 the layouts too. Attention tiles and GDN chunk/convolution sizes are selected
 once into the existing metadata layout at activation. Successfully parsed
 version-four schemas expose their Recipe, Program and MTP descriptor directly.

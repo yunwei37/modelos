@@ -180,12 +180,12 @@ impl<'a> Inputs<'a> {
     ) -> impl Iterator<Item = modelos_core::gpu::program::CopyOperands> + 's {
         let width = self.layout.index_width;
         let retained = work.len() == 1 && self.index_table.get() == Some((work[0].handle.slot, destination));
-        work.iter().zip(counts).filter(move |(w, _)| !retained || width == 4 && w.position >= self.prompt(**w).len() as u32).scan(0, move |offset, (w, count)| {
+        work.iter().zip(counts).filter(move |(w, count)| (work.len() == 1 || *count != 0) && (!retained || width == 4 && w.position >= self.prompt(**w).len() as u32)).scan(0, move |offset, (w, count)| {
             let start = if retained { u64::from(w.position) * u64::from(width) } else { 0 };
             let count = if work.len() == 1 { if retained { w.count } else { self.reservation(*w).capacity() } } else { count };
             let copy = modelos_core::gpu::program::CopyOperands {
                 source: self.range.address() + self.layout.ids as u64 + self.bank(*w) as u64 * u64::from(width) + start,
-                destination: destination + *offset + start, bytes: count.max(1) * width,
+                destination: destination + *offset + start, bytes: count * width,
             };
             *offset += u64::from(count * width);
             Some(copy)

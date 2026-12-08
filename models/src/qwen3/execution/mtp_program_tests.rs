@@ -81,7 +81,7 @@ fn bound_index_width_retains_prefill_tables_and_repairs_decode_sinks() {
                 assert_eq!(unsafe { core::slice::from_raw_parts(bank, 6 * width as usize) }, expected);
             }
             let copies: Vec<_> = inputs.index_copies(&batch, 0x800000000, batch.iter().map(|_| 2)).collect();
-            assert_eq!(copies.len(), size as usize);
+            assert_eq!((copies.len(), inputs.index_copies(&batch, 0x800000000, batch.iter().map(|_| 0)).count()), (size as usize, usize::from(size == 1)));
             for (i, copy) in copies.iter().enumerate() {
                 assert_eq!((copy.source, copy.destination, copy.bytes),
                     (map.virtual_address() + layout.ids as u64 + inputs.bank(batch[i]) as u64 * u64::from(width), 0x800000000 + i as u64 * 2 * u64::from(width), if size == 1 { 6 * width } else { 2 * width }));
