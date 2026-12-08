@@ -73,11 +73,17 @@ the unsubmitted lease; accepted work retains its slot through the actual fence.
 
 First binding reuses the registered policy object and installs its initial table;
 reactivation resets the same policy counters before installing the table.
-New Instances use deadline ordering for both initial and queued activation.
+New Instances use deadline ordering for initial and queued activation. A queued
+request ages after one measured wake of lateness; expired wake deadlines precede
+new in-share arrivals. An accepted Request ages after one measured Step of
+lateness. The oldest aged Instance stops yielding to shorter Steps and receives
+the high runlist; conflicting shared/captured channels drain before posting it.
 The earliest token deadline selects the batch phase before phase fairness;
 equal deadlines retain rotation, and explicitly selected round-robin keeps phase fairness.
-Urgent decode batches use the full Image batch bound; urgent prefill can still
-mix with decode rows, which precede prompt rows in native causal metadata.
+Overdue prompt work takes a prompt-only turn so decode cannot spend its physical
+pass budget first. Other mixed turns keep decode before prompt in causal metadata.
+The existing trace records accepted node tickets as TRACE_STEP_POST and actual
+completions as TRACE_STEP_DONE; neither record substitutes for a device fence.
 
 The default policy object and its private core build once per Cargo profile,
 shared by the host feature/test variants under the same Cargo build lock.

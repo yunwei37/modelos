@@ -58,38 +58,39 @@ impl Table {
 }
 
 impl Table {
-    /// Active latency work holds High, on-time token deadlines then id first.
-    /// A measured long Step yields to a shorter Step whose token it would
-    /// delay, or whose work is on time while all of its own work is late.
-    /// Unmeasured, equal-length and hardware-preemptible Steps run together.
+    /// Deadline aging gives the oldest overdue work a turn after one measured
+    /// Step of lateness. Its conflicting channels drain before new work posts.
     pub fn choose<I>(self, candidates: &mut [Candidate<I>], held: &Runlists, now: u64) -> Option<Runlists> {
+        let aged = candidates.iter().filter(|c| {
+            matches!(c.state, crate::InstanceState::Ready | crate::InstanceState::Quiescing)
+                && c.deadlines.0.is_some_and(|due| due < now && now - due >= c.step_ns)
+        }).min_by_key(|c| (c.deadlines.0, c.id)).map(|c| (c.id, c.channel));
         for at in 0..candidates.len() {
             let mine = &candidates[at];
             let held_back = candidates.iter().any(|other| {
-                    (other.id != mine.id && other.in_flight > 0
-                        && (mine.channel < 0 || other.channel < 0 || mine.channel == other.channel))
-                    || (mine.step_ns != 0 && other.step_ns != 0
-                        && other.step_ns < mine.step_ns
+                other.id != mine.id && other.in_flight > 0
+                    && (mine.channel < 0 || other.channel < 0 || mine.channel == other.channel)
+            }) || aged.is_some_and(|(id, channel)| id != mine.id
+                && (channel < 0 || mine.channel < 0 || channel == mine.channel))
+                || (aged.is_none_or(|(id, _)| id != mine.id) && candidates.iter().any(|other| {
+                    other.step_ns != 0 && other.step_ns < mine.step_ns
                         && !(self.priority && self.preemption
                             && held.get(other.channel as usize).zip(held.get(mine.channel as usize))
                                 .is_some_and(|(short, long)| short.preempts(&long)))
-                        && (other
-                            .deadlines
-                            .1
-                            .is_some_and(|due| due < now.saturating_add(mine.step_ns))
-                            || (mine.deadlines.1.is_none() && other.deadlines.1.is_some())))
-                });
+                        && (other.deadlines.1.is_some_and(|due| due < now.saturating_add(mine.step_ns))
+                            || (mine.deadlines.1.is_none() && other.deadlines.1.is_some()))
+                }));
             candidates[at].dispatch = !held_back;
         }
         let high = candidates
             .iter()
             .filter(|c| {
                 self.priority
-                    && c.class == Class::Latency
+                    && (c.class == Class::Latency || aged.is_some_and(|(id, _)| id == c.id))
                     && (c.deadlines.0.is_some() || c.in_flight != 0)
                     && held.get(c.channel as usize).is_some_and(|l| l.engine == Engine::Compute)
             })
-            .min_by_key(|c| (c.deadlines.1.is_none(), c.deadlines.1.or(c.deadlines.0).unwrap_or(u64::MAX), c.id));
+            .min_by_key(|c| (aged.is_none_or(|(id, _)| id != c.id), c.deadlines.1.is_none(), c.deadlines.1.or(c.deadlines.0).unwrap_or(u64::MAX), c.id));
         high.and_then(|high| {
             let at = high.channel as usize;
             let compute = |i| held.get(i).is_some_and(|l| l.engine == Engine::Compute);
@@ -207,6 +208,18 @@ mod tests {
         assert_eq!(pick(on_time, long), [true, true]);
         assert_eq!(pick(Candidate { deadlines: (Some(now - 1), None), ..short }, long), [true, true]);
         for other in [late, long] { assert_eq!(pick(Candidate { deadlines: (None, None), ..short }, other), [true, true]); }
+        let overdue = Candidate { state: crate::InstanceState::Ready, deadlines: (Some(now - 501), None), in_flight: 0, ..long };
+        let mut rows = [short, overdue];
+        assert_eq!(Table::DEFAULT.choose(&mut rows, &held, now).unwrap_or(held).get(1).unwrap().priority, Priority::High);
+        assert_eq!([rows[0].dispatch, rows[1].dispatch], [true, true], "aged work no longer yields to shorter work");
+        for channel in [-1, short.channel] {
+            let mut rows = [short, Candidate { channel, ..overdue }];
+            Table::DEFAULT.choose(&mut rows, &held, now);
+            assert_eq!([rows[0].dispatch, rows[1].dispatch], [false, false]);
+            rows[0].in_flight = 0;
+            Table::DEFAULT.choose(&mut rows, &held, now);
+            assert_eq!([rows[0].dispatch, rows[1].dispatch], [false, true], "drain, then post the older Step");
+        }
         let off = Table { priority: false, ..Table::DEFAULT };
         assert_eq!(dispatch(off, [short, long], &held), [true, false]);
         let live = held.with_priority(|at| if at == 0 { Priority::High } else { Priority::Low });

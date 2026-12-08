@@ -267,14 +267,8 @@ pub struct Waiting {
     pub deadline: Option<u64>,
 }
 
-/// Wake Instances within their published VRAM share before every one `over` it,
-/// then by on-time before late deadlines, posted order and Instance id.
-/// A request without a deadline follows every one that has one.
-/// Under the published share a wake over
-/// its share can wait for room the in-share Instances keep, and as the head
-/// it held the in-share wakes behind it: RQ1 count-6 on a3895d9d4, an 8B's
-/// wake stood first while the 0.6B Images' growth re-activations waited
-/// behind it, and the copy m03 completed nothing after 200 s (937 of 1800).
+/// Prefer in-share wakes until a deadline expires; overdue wakes then age by
+/// deadline ahead of new work. Feasibility and reclamation remain owner decisions.
 pub fn wake_next_within(
     now: u64,
     waiting: impl IntoIterator<Item = Waiting>,
@@ -282,9 +276,8 @@ pub fn wake_next_within(
 ) -> Option<Waiting> {
     waiting.into_iter().min_by_key(|w| {
         (
-            over(w.instance),
-            w.deadline.map_or(2, |due| u8::from(due < now)),
-            w.deadline,
+            over(w.instance) && w.deadline.is_none_or(|due| due >= now),
+            w.deadline.is_none(), w.deadline,
             w.posted,
             w.instance,
         )
@@ -296,22 +289,14 @@ mod tests {
     use super::*;
     #[test]
     fn the_oldest_resident_request_across_models_wakes_first() {
-        let w = |instance, posted| Waiting {
-            instance,
-            posted,
-            deadline: None,
-        };
+        let w = |instance, posted| Waiting { instance, posted, deadline: None };
         assert_eq!(wake_next_within(0, [w(1, 9), w(2, 4), w(3, 7)], |_| false), Some(w(2, 4)));
         assert_eq!(wake_next_within(0, [w(5, 3), w(4, 3)], |_| false), Some(w(4, 3)));
         assert_eq!(wake_next_within(0, core::iter::empty(), |_| false), None);
     }
     #[test]
     fn the_earliest_waiting_deadline_across_models_wakes_first() {
-        let w = |instance, posted, deadline| Waiting {
-            instance,
-            posted,
-            deadline,
-        };
+        let w = |instance, posted, deadline| Waiting { instance, posted, deadline };
         // Deadline first, whatever order the requests were posted in.
         assert_eq!(
             wake_next_within(0, [w(1, 1, Some(900)), w(2, 5, Some(300)), w(3, 2, Some(600))], |_| false),
@@ -592,7 +577,6 @@ mod tests {
         assert_eq!(c.map(|c| c.slot), [1, 2, 3, 0, 4]);
     }
 }
-
 #[cfg(test)]
 mod room_cover_tests {
     use super::*;
@@ -606,23 +590,16 @@ mod room_cover_tests {
     }
     #[test]
     fn an_in_share_wake_goes_before_an_over_share_one() {
-        let w = |instance, posted, deadline| Waiting {
-            instance,
-            posted,
-            deadline,
-        };
+        let w = |instance, posted, deadline| Waiting { instance, posted, deadline };
         // Instance 2 is over its share: due first, it still waits for 7.
         let over = |id| id == 2;
         let waiting = [w(2, 1, Some(10)), w(7, 5, Some(90))];
         assert_eq!(wake_next_within(0, waiting, over), Some(w(7, 5, Some(90))));
-        // Within a share class, on-time work precedes an expired deadline.
+        // Expired deadlines age ahead of on-time work, including across shares.
         let all = |_| true;
-        assert_eq!(
-            wake_next_within(50, [w(3, 4, Some(50)), w(2, 1, Some(10))], all),
-            Some(w(3, 4, Some(50)))
-        );
+        assert_eq!(wake_next_within(50, [w(3, 4, Some(50)), w(2, 1, Some(10))], all), Some(w(2, 1, Some(10))));
         assert_eq!(wake_next_within(50, [w(2, 1, Some(10)), w(3, 4, None)], all), Some(w(2, 1, Some(10))));
-        assert_eq!(wake_next_within(0, core::iter::empty(), over), None);
+        assert_eq!(wake_next_within(50, waiting, over), Some(w(2, 1, Some(10))));
     }
     #[test]
     fn ram_pressure_preserves_in_share_neighbours_before_park_and_eviction() {

@@ -262,6 +262,9 @@ impl<'a> Step<'a> {
                 return Err(error);
             }
             posted += 1;
+            crate::log::trace::positions(b"TRACE_STEP_POST step=", &[
+                (b"", self.id), (b" op=", i as u64), (b" device=", node.device as u64),
+            ]);
         }
         Ok(posted)
     }
@@ -289,6 +292,9 @@ impl<'a> Step<'a> {
             }
         };
         node.op.flags().1.publish();
+        crate::log::trace::positions(b"TRACE_STEP_DONE step=", &[
+            (b"", self.id), (b" op=", i as u64), (b" ok=", u64::from(completion.result.is_ok())),
+        ]);
         while self.states.get(self.complete_prefix) == Some(&State::Complete) {
             self.complete_prefix += 1;
         }

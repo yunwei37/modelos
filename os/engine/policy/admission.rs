@@ -47,7 +47,7 @@ pub struct Row {
     pub decision: Decision,
     /// Its deadline can no longer be met: it has passed for a resident
     /// request, or the measured wake ends after it for a parked one. A late
-    /// request is still served, after every request that can meet its own.
+    /// request is still served; aging moves it ahead of newer work.
     pub late: bool,
 }
 
@@ -75,34 +75,20 @@ pub fn late(now: u64, p: &Pending) -> bool {
         .is_some_and(|deadline| now.saturating_add(wake(p)) > deadline)
 }
 
-/// Fill the table at `now`: order `rows` and decide each one.
-///
-/// The order: requests that can still meet their deadline, by `start_by`
-/// (a parked model's request ranks by when its wake must start, so its wake
-/// time counts); then late ones, by deadline; then requests without a
-/// deadline. Ties go by key. This assigns the inter-Instance positions and
-/// wake decisions. Within those positions, each Instance tries its own
-/// earliest deadline first, including one already missed: a newly arriving
-/// on-time request must not keep taking a freed slot from an older waiter.
-///
-/// A resident model's request is admitted. A parked model's request wakes
-/// its Instance now unless a request ahead of it that can still meet its
-/// deadline is yet to be served by this pass: a resident one, or another
-/// model's wake. Then it defers. An on-time parked request has ahead of it
-/// only requests due no later than its own `start_by`, so deferring behind
-/// them leaves its wake time to start; a late one and one without a
-/// deadline wait behind every on-time one. Rows of one Instance take the
-/// decision of its first row, since one wake serves them all.
+/// Order aged work first, then feasible deadlines, projected misses and undated
+/// work. A Request ages after one measured wake of lateness (immediately when
+/// resident). One Instance's first row decides its shared wake; no row is dropped.
 pub fn table(now: u64, rows: &mut [Row]) {
     for row in rows.iter_mut() {
         row.late = late(now, &row.pending);
     }
     rows.sort_unstable_by_key(|row| {
         let p = &row.pending;
-        match (p.deadline, row.late) {
-            (Some(_), false) => (0u8, start_by(p).unwrap_or(0), p.key),
-            (Some(deadline), true) => (1, deadline, p.key),
-            (None, _) => (2, 0, p.key),
+        match p.deadline {
+            Some(due) if due < now && now - due >= wake(p) => (0u8, due, p.key),
+            Some(_) if !row.late => (1, start_by(p).unwrap_or(0), p.key),
+            Some(due) => (2, due, p.key),
+            None => (3, 0, p.key),
         }
     });
     // Whether an on-time request ahead is yet to be served by this pass.
@@ -124,23 +110,7 @@ pub fn table(now: u64, rows: &mut [Row]) {
         rows[at].decision = decision;
         ahead |= p.deadline.is_some() && !rows[at].late && decision != Decision::Defer;
     }
-    // On-time rows already have deadline order within each Instance.
-    if rows.iter().all(|row| !row.late) {
-        return;
-    }
-    // Preserve every Instance's positions in the cross-model order, and each
-    // row's already-decided wake/late observation; reorder only its own attempts.
-    for at in 0..rows.len() {
-        let instance = rows[at].pending.instance;
-        let oldest = (at..rows.len())
-            .filter(|&i| rows[i].pending.instance == instance)
-            .min_by_key(|&i| {
-                let p = &rows[i].pending;
-                (p.deadline.is_none(), p.deadline.unwrap_or(0), p.key)
-            })
-            .unwrap();
-        rows.swap(at, oldest);
-    }
+
 }
 
 #[cfg(test)]
@@ -170,11 +140,10 @@ mod tests {
             decided(100, rows),
             [(1, Admit, false), (2, Admit, false), (0, Admit, false)]
         );
-        // Model 1 keeps its cross-model positions, but its older missed
-        // deadline takes its own first slot before its newer on-time one.
+        // Missed resident deadlines age ahead of new on-time arrivals.
         assert_eq!(
             decided(700, rows),
-            [(2, Admit, true), (1, Admit, true), (0, Admit, false)]
+            [(1, Admit, true), (2, Admit, true), (0, Admit, false)]
         );
     }
     #[test]
@@ -222,7 +191,7 @@ mod tests {
         // Nor does it once its own deadline has passed unserved.
         assert_eq!(
             decided(1_400, [parked, earlier]),
-            [(0, Wake, false), (1, Admit, true)]
+            [(1, Admit, true), (0, Wake, false)]
         );
     }
     #[test]
@@ -234,8 +203,8 @@ mod tests {
         assert_eq!(
             decided(100, [resident, due, parked, overdue]),
             [
-                (1, Admit, false),
                 (3, Admit, true),
+                (1, Admit, false),
                 (0, Admit, false),
                 (2, Defer, false)
             ]
@@ -290,7 +259,7 @@ mod tests {
         assert_eq!(instance.state(), crate::InstanceState::Ready);
     }
     #[test]
-    fn local_deadline_order_keeps_cross_model_positions_and_original_wake_decisions() {
+    fn aging_orders_the_original_wake_and_late_observations_without_a_repair_pass() {
         let mut pending = [
             row(0, 1, Some(10), true, 50),
             row(1, 1, Some(500), true, 50),
@@ -298,15 +267,14 @@ mod tests {
             row(3, 3, None, true, 50),
         ];
         table(100, &mut pending);
-        // Global order before local repair is [2,1,0,3]. Model 1's earlier
-        // deadline takes its own first position; the on-time model 2 stays
-        // first, and both model-1 rows keep their common Defer decision.
+        // The overdue wake precedes new on-time work; its later row shares
+        // the same Wake decision, while each row keeps its own late fact.
         assert_eq!(
             pending.map(|r| (r.pending.key, r.decision, r.late)),
             [
+                (0, Wake, true),
                 (2, Admit, false),
-                (0, Defer, true),
-                (1, Defer, false),
+                (1, Wake, false),
                 (3, Defer, false)
             ]
         );

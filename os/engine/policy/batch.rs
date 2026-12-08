@@ -222,7 +222,6 @@ mod tests {
     use super::*;
     use crate::{Phase, Policy, StepBudget};
     use crate::engine::policy::loaded;
-
     #[test]
     fn full_candidates_reach_pass_planning_before_batch_limits() {
         let mut ready = [next_request(0), next_request(1), next_request(2)];
@@ -283,6 +282,15 @@ mod tests {
         assert!(policy.order(&mut ready[3..4], &mut work, RowPolicy {
             budget: StepBudget { prefill_tokens: 0, ..order.budget }, ..order
         }).unwrap().is_none());
+        for r in &mut ready { r.ready_tokens = 1; }
+        let mut batch = crate::engine::policy::abi::Batch { ready: ready.as_mut_ptr(), len: 0, first: 0,
+            order: RowPolicy { policy: Policy::Deadline as u32, ..order } };
+        let mut context = crate::engine::policy::abi::Context { batch: &mut batch,
+            queue: crate::engine::policy::abi::Queue { waiting: 5, ..Default::default() },
+            request: crate::engine::policy::abi::Request { deadline: 6, ..Default::default() }, ..Default::default() };
+        assert!(policy.plan(&mut context));
+        assert_eq!((batch.first, batch.len), (3, 2), "overdue prompt owns a turn without decode spending its pass budget");
+        assert!(ready[..2].iter().all(|r| r.work.position < r.work.count));
     }
     #[test]
     fn planner_storage_is_reused_and_intent_borrows_selected_allocations() {
@@ -330,11 +338,9 @@ mod tests {
             (intent.passes[0].target_rows, intent.passes[1].target_rows),
             (2, 9)
         );
-
         assert_eq!(intent.entries.as_ptr(), entry_storage);
         assert_eq!(intent.passes.as_ptr(), pass_storage);
         assert_eq!(intent.passes[0].pass, 2);
-
         let empty = planner
             .plan_next(
                 &ready,
@@ -350,7 +356,6 @@ mod tests {
         assert_eq!(planner.entries.as_ptr(), entry_storage, "entry arena");
         assert_eq!(planner.passes.as_ptr(), pass_storage, "pass arena");
     }
-
     fn next_request(slot: u32) -> ReadyRequest {
         ReadyRequest {
             work: Work { handle: Handle { slot }, request: slot + 10, count: 64, token: 7, ..Default::default() },
@@ -359,7 +364,6 @@ mod tests {
             ..ReadyRequest::default()
         }
     }
-
 
     #[test]
     fn every_pass_must_fit_before_a_request_is_selected() {
@@ -410,9 +414,7 @@ mod tests {
         assert_eq!(work[0].handle.slot, requests[1].work.handle.slot);
         assert_eq!(work[0].count, intent.entries[0].useful_tokens);
         assert_eq!((work[0].request, work[0].position, work[0].token), (11, 0, 7));
-
     }
-
     #[test]
     fn proposal_preferences_use_spare_pass_capacity_after_all_mandatory_rows() {
         // Each preference is a complete target/prime/second action, with the
@@ -454,7 +456,6 @@ mod tests {
             assert_eq!(storage, (planner.entries.as_ptr(), planner.passes.as_ptr()));
         }
     }
-
     #[test]
     fn request_policy_caps_preserve_targets_and_charge_proposals_once() {
         let mut requests = [next_request(0), next_request(1), next_request(2)];
@@ -472,7 +473,6 @@ mod tests {
             assert_eq!(intent.entries.iter().map(|r| r.useful_tokens).sum::<u32>(), 3);
         }
     }
-
     #[test]
     fn proposals_with_different_pass_counts_keep_request_order_and_storage() {
         let requests = [next_request(0), next_request(1), next_request(2)];
@@ -510,9 +510,7 @@ mod tests {
             assert_eq!(remaining.iter().map(|limit| (limit.physical_rows, limit.query_work))
                 .collect::<Vec<_>>(), [(0, 0), (2, 20), (0, 0)]);
         }
-
     }
-
     #[test]
     fn proposal_replacements_preserve_later_targets_and_return_removed_pass_budgets() {
         let mut requests = [next_request(0), next_request(1), next_request(2), next_request(3)];
@@ -550,7 +548,6 @@ mod tests {
             assert_eq!(storage, (planner.entries.as_ptr(), planner.passes.as_ptr()));
         }
     }
-
     #[test]
     fn skipped_requests_do_not_spend_pass_budgets_and_the_next_turn_reuses_storage() {
         let requests: Vec<_> = [0, 9, 1, 1, 1, 1, 2, 1, 1].into_iter().enumerate().map(|(slot, useful)| {
@@ -594,5 +591,4 @@ mod tests {
                 (planner.entries.as_ptr(), planner.passes.as_ptr()));
         }
     }
-
 }

@@ -331,6 +331,7 @@ impl Policy {
             first: 0,
         };
         let mut context = abi::Context { hooks: abi::HOOK_PLAN, batch: &mut batch,
+            request: abi::Request { deadline: crate::platform::envelope::now_ns(), ..Default::default() },
             queue: abi::Queue { waiting: ready.len() as u32, rows: ready.iter().map(|r| u64::from(r.ready_tokens)).sum(), capacity: order.max_batch as u64 },
             ..Default::default() };
         if !self.plan(&mut context) || batch.len == 0 {

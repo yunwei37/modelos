@@ -94,7 +94,7 @@ pub extern "C" fn mos_policy(context: *mut Context) -> i32 {
             batch.len = 0;
             if let Some(first) = first {
                 batch.first = first.work.handle.slot;
-                let mixing = order.mixed && (first.work.position < first.work.count || ready.iter().filter(|r| r.ready_tokens != 0 && r.work.position >= r.work.count).count().min(order.budget.decode_batch) < order.max_batch);
+                let mixing = order.mixed && !(first.work.position < first.work.count && first.deadline < context.request.deadline) && (first.work.position < first.work.count || ready.iter().filter(|r| r.ready_tokens != 0 && r.work.position >= r.work.count).count().min(order.budget.decode_batch) < order.max_batch);
                 // Causal native rows consume the decode prefix before prompt rows.
                 ready.sort_unstable_by_key(|r| {
                     (r.ready_tokens == 0 || !mixing && (r.work.position < r.work.count) != (first.work.position < first.work.count),
