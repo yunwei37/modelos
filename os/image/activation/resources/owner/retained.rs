@@ -124,14 +124,14 @@ impl Layout {
     }
 }
 impl<'c> Resources<'c> {
-    /// A VRAM KV laid out with a tail (`KvLayout`) parks without a Move:
+    /// A KV laid out with a tail (`KvLayout`) parks without a Move:
     /// no Request survives a park and a restore starts the pool's token
     /// range empty, so no row is read before a Step writes it again, the
     /// rule a placed extent already follows (`Tail::fault`). Its tail
     /// and heads are released and its extents freed (`park_tail`); the
     /// restore reserves its split again and maps fresh heads.
     fn kv_parks_unmoved(&self) -> bool {
-        self.kv_tier != Tier::Ram && self.kv_layout.tail().is_some()
+        self.kv_layout.tail().is_some()
     }
     pub(super) fn state_layout(&self) -> Result<Layout> {
         Layout::new_extents(
@@ -141,11 +141,7 @@ impl<'c> Resources<'c> {
             } else {
                 &self.kv_extents[..self.kv_count]
             },
-            if self.kv_layout.state.metadata_bytes == 0 {
-                0
-            } else {
-                self.kv_layout.state.metadata_bytes.checked_next_multiple_of(4096).ok_or(Error::Capacity)?
-            },
+            self.kv_layout.state.metadata_bytes.checked_next_multiple_of(4096).ok_or(Error::Capacity)?,
         )
     }
     pub(crate) fn parked_state(&self) -> bool {
@@ -154,13 +150,8 @@ impl<'c> Resources<'c> {
     pub(crate) fn restore_room_requests(
         &self,
     ) -> Result<impl Iterator<Item = (Tier, Ask)> + Clone + '_> {
-        let count = if self.kv_tier != Tier::Ram {
-            self.kv_count
-        } else {
-            0
-        };
         let metadata = self.kv_layout.state.metadata_bytes.checked_next_multiple_of(4096).ok_or(Error::Capacity)?;
-        Ok((0..count)
+        Ok((0..self.kv_count).filter(|_| self.kv_tier != Tier::Ram || self.kv_parks_unmoved())
             .map(move |k| {
                 (
                     self.kv_tiers[k],
@@ -267,9 +258,8 @@ impl<'c> Resources<'c> {
                 }
             }
             *channel = Some(self.take_channel()?);
-            // No Request survives park. End the old broker/pool and every
-            // current Program reference BEFORE retiring their physical VRAM.
-            if self.kv_tier != Tier::Ram {
+            // No Request survives park. Drop the broker before freeing its backing.
+            if self.kv_tier != Tier::Ram || self.kv_parks_unmoved() {
                 self.pool.write(None);
             }
             self.tensors = &[];
@@ -299,7 +289,7 @@ impl<'c> Resources<'c> {
     /// unmaps and frees its placed extents and unmaps its heads through the
     /// one ledger (`Space::release_tail`), then the pool's extents and VA
     /// retire as the KV's slots in one batch; `resume_state` declares a
-    /// fresh tail. A RAM KV and its tail stay mapped, as a RAM pool does.
+    /// fresh tail, including when its heads were backed in RAM.
     unsafe fn park_tail(
         &mut self,
         space: &mut Space<'_>,
@@ -308,11 +298,7 @@ impl<'c> Resources<'c> {
             return Ok(true);
         }
         if let Some(tail) = self.tail.as_deref_mut() {
-            match space.release_tail(tail) {
-                Ok(true) => {}
-                Ok(false) => return Ok(false),
-                Err(_) => return Err(Error::Engine),
-            }
+            if !space.release_tail(tail).map_err(|_| Error::Engine)? { return Ok(false); }
             self.tail = None;
             MemoryRegion::retire_slot(&mut self.tail_buffer).map_err(|_| Error::Engine)?;
         }
@@ -330,9 +316,7 @@ impl<'c> Resources<'c> {
         self.uploaded = code.uploaded()?;
         self.upstream = self.uploaded.code;
         self.tensors = code.operands;
-        if self.kv_tier == Tier::Ram {
-            // The quiesced RAM pool and its original Mappings survived park.
-        } else {
+        if self.kv_tier != Tier::Ram || self.kv_parks_unmoved() {
             // The KV comes back in the split it parked in: the extents
             // `restore_room_requests` counted, each first-fit.
             let sizes = &self.kv_extents[..self.kv_count];

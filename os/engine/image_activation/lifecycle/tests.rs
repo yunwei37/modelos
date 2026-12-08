@@ -7,7 +7,7 @@ impl Retained {
         for owner in &mut slots {
             owner.unbound = owner.channel.is_none();
         }
-        Self { slots, claims: Vec::new(), ram_shares: Vec::new() }
+        Self { slots, claims: Vec::new(), ram_shares: Vec::new(), faults: Vec::new() }
     }
 }
 mod vram_footprint_tests {

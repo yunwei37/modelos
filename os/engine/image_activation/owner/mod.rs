@@ -1743,6 +1743,11 @@ mod cold_tests {
                     });
                     crate::platform::objects::with_memory(|m| { m.replace_ram_shares(vec![(id, m.owned(id, Tier::Ram).1)]); });
                     let mut retained = super::super::Retained::evicted_fixture(vec![big, small]);
+                    registry::get(id).unwrap().engine.prefix.saved_fixture(id, 100, 1 << 20).unwrap();
+                    registry::get(small_id).unwrap().engine.prefix.saved_fixture(small_id, 102, 1 << 20).unwrap();
+                    assert!(retained.request_room(Tier::Ram, small_id));
+                    assert!(retained.request_room(Tier::Ram, small_id));
+                    assert_eq!(registry::get(small_id).unwrap().engine.prefix.ram_bytes(), 0);
                     let free = crate::platform::objects::with_memory(|m| m.stats(Tier::Ram).free_bytes);
                     retained.slots[1].wake_ram = free + crate::platform::objects::with_memory(|m| m.owned(id, Tier::Ram).1) + 1;
                     assert!(!retained.request_room(Tier::Ram, small_id));

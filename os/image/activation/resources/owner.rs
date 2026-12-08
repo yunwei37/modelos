@@ -539,173 +539,154 @@ mod kv_layout_tests {
             address: 0x80000,
         };
         const VA: u64 = 0x40000000;
-        let mut memory = ObjectMemory::<32, 64>::new(97);
         for tier in [Tier::Vram, Tier::Ram] {
-            memory
-                .add_range(
+            let mut memory = ObjectMemory::<32, 64>::new(97);
+            for tier in [Tier::Vram, Tier::Ram] {
+                memory.add_range(tier, Range { address: 2 * MIB, bytes: 16 * MIB }).unwrap();
+            }
+            let mut tables = PageTables::<16>::new(ROOT, Range { address: VA, bytes: 64 * MIB });
+            let mut mmu = Mmu::default();
+            let prefixed = |l: StateLayout| StateLayout {
+                kv_prefix: 0x100, kv_bytes: l.kv_bytes + 4096, ..l
+            };
+            let kv = KvLayout::within(prefixed(planes(63)), prefixed(planes(65535)));
+            let declare = |extents: usize| {
+                let range = kv.tail().unwrap().at(VA);
+                let slots = |count: u64| (0..count).map(|_| None).collect::<Vec<Option<Mapping>>>();
+                let mapped = slots(range.extents()).leak();
+                let heads = slots(range.head_pieces(extents)).leak();
+                let run = (0..mapped.len() + heads.len())
+                    .map(|_| None)
+                    .collect::<Vec<Option<&'static Mapping>>>()
+                    .leak();
+                Tail::<TAIL_WORDS>::new(range, mapped, heads, run).unwrap()
+            };
+            let fault = |address: u64| Fault {
+                address,
+                instance: BINDING.instance,
+                instance_aperture: BINDING.aperture,
+                info: 0xc0000082,
+                ..Fault::default()
+            };
+            let reserve = |memory: &mut ObjectMemory<32, 64>| {
+                let backing = KvBacking::reserve_from(
+                    memory,
                     tier,
-                    Range {
-                        address: 2 * MIB,
-                        bytes: 16 * MIB,
-                    },
+                    kv.backing().unwrap(),
+                    ZERO_BYTES,
+                    kv.state.kv_tokens,
+                    kv.state.page_tokens,
                 )
                 .unwrap();
-        }
-        let mut tables = PageTables::<16>::new(
-            ROOT,
-            Range {
-                address: VA,
-                bytes: 64 * MIB,
-            },
-        );
-        let mut mmu = Mmu::default();
-        let prefixed = |l: StateLayout| StateLayout {
-            kv_prefix: 0x100, kv_bytes: l.kv_bytes + 4096, ..l
-        };
-        let kv = KvLayout::within(prefixed(planes(63)), prefixed(planes(65535)));
-        let declare = |extents: usize| {
-            let range = kv.tail().unwrap().at(VA);
-            let slots = |count: u64| (0..count).map(|_| None).collect::<Vec<Option<Mapping>>>();
-            let mapped = slots(range.extents()).leak();
-            let heads = slots(range.head_pieces(extents)).leak();
-            let run = (0..mapped.len() + heads.len())
-                .map(|_| None)
-                .collect::<Vec<Option<&'static Mapping>>>()
-                .leak();
-            Tail::<TAIL_WORDS>::new(range, mapped, heads, run).unwrap()
-        };
-        let fault = |address: u64| Fault {
-            address,
-            instance: BINDING.instance,
-            instance_aperture: BINDING.aperture,
-            info: 0xc0000082,
-            ..Fault::default()
-        };
-        let reserve = |memory: &mut ObjectMemory<32, 64>| {
-            let backing = KvBacking::reserve_from(
-                memory,
-                Tier::Vram,
-                kv.backing().unwrap(),
+                Pool::from_backing(backing).ok().unwrap()
+            };
+            let mut pool = reserve(&mut memory);
+            assert_eq!((pool.bytes(), kv.zero_copies().unwrap()), (2 * MIB, 2));
+            let mut tail = declare(pool.extents().len());
+            let map = |tail: &mut Tail<TAIL_WORDS>,
+                       pool: &Pool,
+                       tables: &mut PageTables<16>,
+                       memory: &mut ObjectMemory<32, 64>,
+                       mmu: &mut Mmu| {
+                for _ in 0..8 {
+                    if unsafe { tail.map_heads(pool, tables, memory, mmu) }.unwrap() {
+                        return;
+                    }
+                }
+                panic!("heads still mapping");
+            };
+            let release = |tail: &mut Tail<TAIL_WORDS>,
+                           tables: &mut PageTables<16>,
+                           memory: &mut ObjectMemory<32, 64>,
+                           mmu: &mut Mmu| {
+                for _ in 0..16 {
+                    if unsafe { tail.release(tables, memory, mmu) }.unwrap() {
+                        return;
+                    }
+                }
+                panic!("tail still releasing");
+            };
+            map(&mut tail, &pool, &mut tables, &mut memory, &mut mmu);
+            let head = pool.extents()[0];
+            assert_eq!(
+                mmu.translate(ROOT, VA + 16 * MIB + 0x3000),
+                Some(Location {
+                    tier,
+                    address: head.location.address + 0x8000
+                })
+            );
+            assert_eq!(mmu.translate(ROOT, VA + 0x80000), None);
+            // Both tiers are full; reclaim and retry the same original fault.
+            memory.act_for(5);
+            let pressure: Vec<_> = [Tier::Ram, Tier::Vram].into_iter().map(|t| {
+                let free = memory.largest_free_aligned(t, ZERO_BYTES).unwrap();
+                memory.allocate(Kind::Tensor, t, free, ZERO_BYTES).unwrap()
+            }).collect();
+            let before = memory.occupancy();
+            assert_eq!(unsafe { tail.fault(&pool, &mut tables, &mut memory, &mut mmu,
+                &BINDING, fault(VA + 24 * MIB)) }, Err(memory::Error::NoSpace));
+            assert_eq!(memory.occupancy(), before);
+            assert_eq!(mmu.translate(ROOT, VA + 24 * MIB), None);
+            memory.free(pressure[tier as usize]).unwrap();
+            let served = unsafe { tail.fault(&pool, &mut tables, &mut memory, &mut mmu,
+                &BINDING, fault(VA + 24 * MIB)) };
+            assert_eq!(served, Ok(Served::Mapped));
+            let replayed: usize = (0..4)
+                .map(|_| tail.poll(&mut tables, &mut mmu).unwrap())
+                .sum();
+            assert_eq!(replayed, 1);
+            let placed = tail.placed().next().unwrap();
+            let block = memory.get(placed.object()).unwrap();
+            assert_eq!(
+                (placed.virtual_address(), placed.bytes(), block.location.tier),
+                (VA + 24 * MIB, 2 * MIB, tier)
+            );
+            assert_eq!(memory.owner(block.id), Ok(5));
+            // The KV's range then covers it, beside the heads.
+            let run = tail.mappings();
+            let range = MappedRange::over(run[0], &run[1..], 0, kv.va_bytes().unwrap());
+            assert_eq!((range.address(), range.bytes()), (VA, 34 * MIB));
+            assert!(range.mappings().any(|m| m.object() == block.id));
+            assert_eq!(mmu.translate(ROOT, VA + 0x80000), None);
+            assert_eq!(mmu.translate(ROOT, VA + 25 * MIB), Some(Location {
+                tier, address: block.location.address + MIB,
+            }));
+            // Park: the placed extent and the heads are released through the
+            // ledger, then the pool's extents go; the restore reserves the same
+            // split, declares the tail again and maps fresh heads.
+            let split: Vec<u64> = pool.extents().iter().map(|e| e.bytes).collect();
+            release(&mut tail, &mut tables, &mut memory, &mut mmu);
+            assert!(memory.get(block.id).is_err());
+            assert!(pool.retire(&mut memory).is_ok());
+            assert!(memory.objects().all(|o| o.kind != Kind::KvBlock));
+            let backing = KvBacking::reserve_split(
+                &mut memory,
+                &[tier; crate::memory::state::kv::KV_EXTENTS][..split.len()],
+                &split,
                 ZERO_BYTES,
                 kv.state.kv_tokens,
                 kv.state.page_tokens,
             )
             .unwrap();
-            Pool::from_backing(backing).ok().unwrap()
-        };
-        let mut pool = reserve(&mut memory);
-        assert_eq!((pool.bytes(), kv.zero_copies().unwrap()), (2 * MIB, 2));
-        let mut tail = declare(pool.extents().len());
-        let map = |tail: &mut Tail<TAIL_WORDS>,
-                   pool: &Pool,
-                   tables: &mut PageTables<16>,
-                   memory: &mut ObjectMemory<32, 64>,
-                   mmu: &mut Mmu| {
-            for _ in 0..8 {
-                if unsafe { tail.map_heads(pool, tables, memory, mmu) }.unwrap() {
-                    return;
-                }
-            }
-            panic!("heads still mapping");
-        };
-        let release = |tail: &mut Tail<TAIL_WORDS>,
-                       tables: &mut PageTables<16>,
-                       memory: &mut ObjectMemory<32, 64>,
-                       mmu: &mut Mmu| {
-            for _ in 0..16 {
-                if unsafe { tail.release(tables, memory, mmu) }.unwrap() {
-                    return;
-                }
-            }
-            panic!("tail still releasing");
-        };
-        map(&mut tail, &pool, &mut tables, &mut memory, &mut mmu);
-        let head = pool.extents()[0];
-        assert_eq!(
-            mmu.translate(ROOT, VA + 16 * MIB + 0x3000),
-            Some(Location {
-                tier: Tier::Vram,
-                address: head.location.address + 0x8000
-            })
-        );
-        assert_eq!(mmu.translate(ROOT, VA + 0x80000), None);
-        // A fault past plane 1's head places its extent in the Instance's VRAM.
-        memory.act_for(5);
-        let served = unsafe {
-            let context = &BINDING;
-            tail.fault(
-                &pool,
-                &mut tables,
-                &mut memory,
-                &mut mmu,
-                context,
-                fault(VA + 24 * MIB),
-            )
-        };
-        assert_eq!(served, Ok(Served::Mapped));
-        let replayed: usize = (0..4)
-            .map(|_| tail.poll(&mut tables, &mut mmu).unwrap())
-            .sum();
-        assert_eq!(replayed, 1);
-        let placed = tail.placed().next().unwrap();
-        let block = memory.get(placed.object()).unwrap();
-        assert_eq!(
-            (placed.virtual_address(), placed.bytes(), block.location.tier),
-            (VA + 24 * MIB, 2 * MIB, Tier::Vram)
-        );
-        assert_eq!(memory.owner(block.id), Ok(5));
-        // The KV's range then covers it, beside the heads.
-        let run = tail.mappings();
-        let range = MappedRange::over(run[0], &run[1..], 0, kv.va_bytes().unwrap());
-        assert_eq!((range.address(), range.bytes()), (VA, 34 * MIB));
-        assert!(range.mappings().any(|m| m.object() == block.id));
-        assert_eq!(mmu.translate(ROOT, VA + 0x80000), None);
-        assert_eq!(mmu.translate(ROOT, VA + 25 * MIB), Some(Location {
-            tier: Tier::Vram, address: block.location.address + MIB,
-        }));
-        // Park: the placed extent and the heads are released through the
-        // ledger, then the pool's extents go; the restore reserves the same
-        // split, declares the tail again and maps fresh heads.
-        let split: Vec<u64> = pool.extents().iter().map(|e| e.bytes).collect();
-        release(&mut tail, &mut tables, &mut memory, &mut mmu);
-        assert!(memory.get(block.id).is_err());
-        assert!(pool.retire(&mut memory).is_ok());
-        assert!(memory.objects().all(|o| o.kind != Kind::KvBlock));
-        let backing = KvBacking::reserve_split(
-            &mut memory,
-            &[Tier::Vram; crate::memory::state::kv::KV_EXTENTS][..split.len()],
-            &split,
-            ZERO_BYTES,
-            kv.state.kv_tokens,
-            kv.state.page_tokens,
-        )
-        .unwrap();
-        pool = Pool::from_backing(backing).ok().unwrap();
-        tail = declare(pool.extents().len());
-        map(&mut tail, &pool, &mut tables, &mut memory, &mut mmu);
-        assert_eq!(tail.mappings().len(), 2);
-        assert_eq!(mmu.translate(ROOT, VA + 24 * MIB), None);
-        let served = unsafe {
-            let context = &BINDING;
-            tail.fault(
-                &pool,
-                &mut tables,
-                &mut memory,
-                &mut mmu,
-                context,
-                fault(VA + 0x10000),
-            )
-        };
-        assert_eq!(served, Ok(Served::Mapped));
-        let replayed: usize = (0..4)
-            .map(|_| tail.poll(&mut tables, &mut mmu).unwrap())
-            .sum();
-        assert_eq!(replayed, 1);
-        // Retire: nothing is refused; every KV block goes back.
-        release(&mut tail, &mut tables, &mut memory, &mut mmu);
-        assert!(tail.is_empty());
-        assert!(pool.retire(&mut memory).is_ok());
-        assert!(memory.objects().all(|o| o.kind != Kind::KvBlock));
+            pool = Pool::from_backing(backing).ok().unwrap();
+            tail = declare(pool.extents().len());
+            map(&mut tail, &pool, &mut tables, &mut memory, &mut mmu);
+            assert_eq!(tail.mappings().len(), 2);
+            assert_eq!(mmu.translate(ROOT, VA + 24 * MIB), None);
+            let served = unsafe { tail.fault(&pool, &mut tables, &mut memory, &mut mmu,
+                &BINDING, fault(VA + 0x10000)) };
+            assert_eq!(served, Ok(Served::Mapped));
+            let replayed: usize = (0..4)
+                .map(|_| tail.poll(&mut tables, &mut mmu).unwrap())
+                .sum();
+            assert_eq!(replayed, 1);
+            // Retire: nothing is refused; every KV block goes back.
+            release(&mut tail, &mut tables, &mut memory, &mut mmu);
+            assert!(tail.is_empty());
+            assert!(pool.retire(&mut memory).is_ok());
+            assert!(memory.objects().all(|o| o.kind != Kind::KvBlock));
+            memory.free(pressure[1 - tier as usize]).unwrap();
+        }
     }
 }
 
@@ -1359,6 +1340,7 @@ impl<'c> Resources<'c> {
         let Some(laid) = self.kv_layout.tail() else {
             return Ok(());
         };
+        (&mut *self.pool).as_mut().unwrap().high_water = u64::from(self.kv_layout.backed_tokens());
         let va = (*self.slots.add(4))
             .reservation
             .as_ref()
@@ -1461,10 +1443,7 @@ impl<'c> Resources<'c> {
     /// roles: its extents' after the first, or with a declared tail its
     /// heads' after the first.
     fn kv_listed(&self) -> usize {
-        if let Some(tail) = self.tail.as_deref() {
-            return tail.head_count().saturating_sub(1);
-        }
-        self.kv_count.saturating_sub(1)
+        self.tail.as_deref().map_or(self.kv_count, |tail| tail.head_count()).saturating_sub(1)
     }
     /// The KV's one range over its Mappings, from its first: its extents' in
     /// VA order, or with a declared tail the KV's whole laid-out VA over the
@@ -2148,11 +2127,7 @@ impl<'c> Resources<'c> {
         // A declared tail unmaps its placed extents and frees them, then
         // unmaps the heads, before the pool's extents and its VA retire.
         if let Some(tail) = self.tail.as_deref_mut() {
-            match space.release_tail(tail) {
-                Ok(true) => {}
-                Ok(false) => return Ok(false),
-                Err(_) => return Err(Error::Engine),
-            }
+            if !space.release_tail(tail).map_err(|_| Error::Engine)? { return Ok(false); }
         }
         // Every slot, with the KV's and local extents after their first.
         if !self.map.unmap(SlotBatch::new(self.slots, 0, SLOTS), space)? {

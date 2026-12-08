@@ -16,6 +16,10 @@ reuse AddressReservations and retain the original extent pins. Dense radix entri
 and Request readers share these range leases through `KvPrefix`; each writer
 keeps its private append suffix. Slot projection binary-searches the ordered
 prefix endpoints and uses the private span for the append suffix.
+Sparse pools reuse their backed heads and the range previously needed by active
+work before extending into new tail blocks. An idle cached prefix that prevents
+reuse makes admission invalidate cached KV and retry the same reservation;
+active borrowers retain their original range leases through that invalidation.
 Source release and radix eviction cannot recycle
 slots held by another Request. The pool reclaims drained leases on its next
 reserve, release or retirement, and when Image detaches prefixes before park

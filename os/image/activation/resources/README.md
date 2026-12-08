@@ -89,7 +89,9 @@ copies the retained bytes back, then attaches fresh Model views after that
 actual restore Step. It neither rebuilds entries nor zero-initializes the pool.
 The logical broker starts empty because park permits no live Requests. After
 detach hides borrowed prefixes, both park and final retirement reclaim the
-original pool spans before unmapping KV. A cached prefix may have been the last
+original pool spans before unmapping KV. A sparse KV releases its heads and all
+fault-placed blocks on park in either RAM or VRAM; wake reserves those heads
+again in their original tiers. A cached prefix may have been the last
 reader after Request release; dropping that reader alone does not return its
 extent pins. Copied prefix Snapshots retain their own Versions independently.
 Capacity growth keeps the original reserved-new-state path. The VRAM budget

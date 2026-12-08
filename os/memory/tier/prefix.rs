@@ -84,6 +84,7 @@ impl Frame {
     /// Hide a ready entry, retaining its radix key while readers still hold it.
     /// Accepted saves and moves retain the invalidated entry until their fence.
     unsafe fn invalidate_entry(&mut self) {
+        if let Some(prefix) = &self.borrowed { prefix.uncache(); }
         if !self.entry.cache.is_null() {
             index::invalidate_entry(self.entry());
         }
@@ -96,7 +97,7 @@ impl Frame {
         }
         MemoryRegion::retire_slot(&mut self.buffer)?;
         self.snapshot = None;
-        self.borrowed = None;
+        if let Some(prefix) = self.borrowed.take() { prefix.uncache(); }
         self.planned = false;
         self.key.clear();
         self.regions.clear();
@@ -565,6 +566,9 @@ impl Store {
     /// A detached binding will retire its KV pool and mappings. Hide only
     /// entries borrowing those ranges; copied recurrent snapshots survive wake.
     pub(crate) fn invalidate_kv(&mut self) {
+        for p in &mut self.pending {
+            if p.kind == Kind::Save && self.frames[p.slot].borrowed.is_some() { p.cancelled = true; p.published = false; }
+        }
         for f in &mut self.frames {
             if f.borrowed.is_some() { unsafe { f.invalidate_entry() }; }
         }

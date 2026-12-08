@@ -329,6 +329,8 @@ pub struct KvPool<const R: usize> {
     granule: u32,
     ranges: AddressReservations<R>,
     spans: Vec<Rc<Span>>,
+    /// Backed heads, then the furthest row needed by admitted active work.
+    pub(crate) high_water: u64,
 }
 impl<const R: usize> KvPool<R> {
     /// Consume a pre-reserved backing without allocating or claiming Ready.
@@ -349,6 +351,7 @@ impl<const R: usize> KvPool<R> {
             granule: backing.granule,
             ranges,
             spans: Vec::new(),
+            high_water: u64::from(backing.tokens),
         })
     }
     /// The first extent's Object id, which names this pool: its
@@ -396,6 +399,13 @@ impl<const R: usize> KvPool<R> {
             .ok_or(Error::Capacity)?;
         // Live spans and released holes are granule multiples from zero.
         let span = self.ranges.reserve(rounded, 1)?;
+        let end = span.range.address + span.range.bytes;
+        // Reuse cached rows before placing new physical tail blocks. The
+        // admission caller invalidates idle prefixes and retries Capacity.
+        if end > self.high_water && self.spans.iter().any(|span| span.cached.get() != 0) {
+            self.ranges.release(span.ticket).unwrap();
+            return Err(Error::Capacity);
+        }
         let mut pins = [const { None }; KV_EXTENTS];
         for (k, object) in self.extents.as_slice().iter().enumerate() {
             match memory.pin(object.id) {
@@ -410,7 +420,8 @@ impl<const R: usize> KvPool<R> {
                 }
             }
         }
-        let span = Rc::new(Span { range: span, pins });
+        self.high_water = self.high_water.max(end);
+        let span = Rc::new(Span { range: span, pins, cached: Cell::new(0) });
         self.spans.push(span.clone());
         Ok(KvReservation {
             span,
@@ -458,17 +469,27 @@ impl<const R: usize> KvPool<R> {
 struct Span {
     range: AddressLease,
     pins: [Option<Lease>; KV_EXTENTS],
+    cached: Cell<usize>,
 }
 /// Immutable committed ranges. Their original extent pins and logical leases
 /// stay live with radix entries and every Request that borrows their slots.
 pub struct KvPrefix {
     ranges: Vec<(u32, Rc<Span>)>,
+    cached: Cell<bool>,
     pub version: Version,
 }
 impl KvPrefix {
+    pub(crate) fn uncache(&self) {
+        if self.cached.replace(false) {
+            for (_, span) in &self.ranges { span.cached.set(span.cached.get() - 1); }
+        }
+    }
     pub(crate) fn bytes(&self) -> u64 {
         (core::mem::size_of::<Self>() + self.ranges.capacity() * core::mem::size_of::<(u32, Rc<Span>)>()) as u64
     }
+}
+impl Drop for KvPrefix {
+    fn drop(&mut self) { self.uncache(); }
 }
 /// Non-Copy writer, canonical Version and shared original range leases.
 /// Return it after accepted users drain; cached/read-only ranges retain their
@@ -534,8 +555,9 @@ impl KvReservation {
         let mut ranges = Vec::with_capacity(count + 1);
         ranges.extend_from_slice(&held[..count]);
         ranges.push((tokens, held.get(count).map_or(&self.span, |(_, span)| span).clone()));
+        for (_, span) in &ranges { span.cached.set(span.cached.get() + 1); }
         let n = tokens as usize;
-        Rc::new(KvPrefix { ranges, version: Version {
+        Rc::new(KvPrefix { ranges, cached: Cell::new(true), version: Version {
             position: u64::from(tokens),
             history: [if n < 2 { -1 } else { consumed[n - 2] as i32 }, consumed[n - 1] as i32],
             ..self.version()
@@ -725,6 +747,7 @@ mod extent_tests {
             KvBacking::reserve(&mut memory, Tier::Vram, 40 * MIB, 2 * MIB, 8192, 1).unwrap();
         let shape = sizes(backing.extents());
         let mut pool = KvPool::<4>::from_backing(backing).ok().unwrap();
+        pool.high_water = 8;
         let reservation = pool.reserve(
             &mut memory, Handle { slot: 0 }, KvDemand { tokens: 7 + 1 },
         ).unwrap();
@@ -736,9 +759,25 @@ mod extent_tests {
         assert_eq!(error, Error::Busy);
         let prefix = reservation.prefix(1, &[7]);
         pool.release(&mut memory, reservation);
+        let demand = KvDemand { tokens: 8 };
+        assert!(matches!(pool.reserve(&mut memory, Handle { slot: 1 }, demand), Err(Error::Capacity)));
+        prefix.uncache(); // Invalidation preserves an active borrower of the same immutable prefix.
+        let next = pool.reserve(&mut memory, Handle { slot: 1 }, demand).unwrap();
+        assert_eq!(next.slot(0), 9, "the borrowed rows are still reserved");
+        pool.release(&mut memory, next);
         drop(prefix); // Image detach hides the last cached prefix after Request release.
         for extent in pool.extents() { assert_eq!(memory.free(extent.id), Err(Error::Busy)); }
         pool.reclaim(&mut memory); // Both park and final retirement do this before unmapping.
+        for _ in 0..32 {
+            let cached: Vec<_> = (0..2).map(|slot| {
+                let r = pool.reserve(&mut memory, Handle { slot }, demand).unwrap();
+                let p = r.prefix(1, &[7]); pool.release(&mut memory, r); p
+            }).collect();
+            assert!(matches!(pool.reserve(&mut memory, Handle { slot: 2 }, demand), Err(Error::Capacity)));
+            drop(cached);
+        }
+        pool.reclaim(&mut memory);
+        assert_eq!(pool.high_water, 16, "idle prefixes never extend the tail");
         for extent in pool.extents() {
             let movement = memory.begin_move(extent.id, Tier::Ram, 2 * MIB).unwrap();
             memory.abort_move(movement).ok().unwrap();
@@ -759,10 +798,7 @@ mod extent_tests {
             KvBacking::reserve_split(&mut memory, &[Tier::Vram; 3], &shape, 2 * MIB, 8192, 1)
                 .unwrap();
         assert_eq!(sizes(split.extents()), shape);
-        assert!(matches!(
-            KvBacking::reserve_split(&mut memory, &[Tier::Vram], &[16 * MIB], 2 * MIB, 8192, 1),
-            Err(Error::NoSpace)
-        ));
+        assert!(matches!(KvBacking::reserve_split(&mut memory, &[Tier::Vram], &[16 * MIB], 2 * MIB, 8192, 1), Err(Error::NoSpace)));
         split.retire(&mut memory).ok().unwrap();
         assert_eq!(memory.stats(Tier::Vram).free_bytes, 48 * MIB);
     }
