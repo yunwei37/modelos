@@ -21,8 +21,11 @@ use crate::resources::Range;
 /// records for the twelfth's 30-module code (records=0x19), and once all
 /// twelve served, 736 receipts showed none free while KV growths waited 148
 /// times (bench-rq1-count-12-modelos-1795874737219704220), about 60 Objects
-/// an Image.
-const OBJECT_RECORD_BYTES: usize = 32 * 4096;
+/// an Image. Thirty-two pages (1,365) ran out at RQ1 count-4: five
+/// Instances' demand-placed KV tails, one block or more a plane each, beside
+/// their Images and page-table pages (`goal1b-rq1-count-4-modelos`, 869
+/// faults refused Capacity).
+const OBJECT_RECORD_BYTES: usize = 64 * 4096;
 /// How many Objects that storage holds, from the Entry's full size.
 pub const OBJECTS: usize = crate::memory::object_capacity_for_metadata(OBJECT_RECORD_BYTES);
 /// Placement ranges: two per object of the sixteen-page table, a source and a
