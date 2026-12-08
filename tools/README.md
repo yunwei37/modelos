@@ -20,6 +20,8 @@ receipt, a report or an artifact.
 | `catalog_results.py`, `index_result.py` | `results/index.jsonl` management |
 | `capture_provenance.py`, `capture_timeline.py` | Trace a capture to its source |
 | `export_release.py` | A tagged tree without history |
+| `pack_image.py` | One-command native Image assembly, read-only directory verification and GPU boot-tape CRC32 checks |
+| `watchdog.py` | Bounded HTTP health probes, retained incident evidence and an explicit recovery command |
 
 ## Depends on
 
@@ -39,3 +41,79 @@ kernel for debugger observations. It preserves the release optimization level,
 creates no second image or symbol artifact, and records the flag in the build
 receipt. Changing the flag replaces that same build rather than reusing an
 artifact with different debug metadata.
+
+## Model Image packing and verification
+
+Run from the repository root with Python 3.11 or later. Packing delegates to
+the existing offline `kernels.capture image` producer, including its build
+leases and architecture-record publication. It consumes already prepared
+weights, ELF Programs, numerical policy and catalogue inputs; it does not
+capture a GPU, start a guest, or run inference. Use the Workspace's queued
+`cargo` on PATH with `CARGO_BUILD_JOBS=4`; do not set `CARGO_TARGET_DIR`.
+
+```bash
+python3 tools/pack_image.py pack --weights WEIGHTS_DIR --programs PROGRAMS_DIR \
+  --numerical NUMERICAL.json --catalog models/catalog/qwen3-0.6b.toml \
+  --output IMAGE_DIR --receipt /workspaces/modelos/jobs/PACK_JOB/pack.json
+python3 tools/pack_image.py verify IMAGE_DIR \
+  --receipt /workspaces/modelos/jobs/PACK_JOB/verify.json
+python3 tools/pack_image.py boot-tape-check /workspaces/core/mtp-build/image.json \
+  --receipt /workspaces/modelos/jobs/PACK_JOB/boot-tape.json
+```
+
+Create `PACK_JOB` first. `pack --dry-run` prints the producer argument vector
+without building or writing an Image. `--rotary ROTARY_DIR` selects an existing
+rotary input when required by the producer. The output directory must be new:
+this is initial assembly, not a backup of a deployed model. Follow `AGENTS.md`:
+keep one Image per model and one boot base; replace the existing model through
+the existing in-place publisher when updating its records. Never delete job
+outputs, measurements, captures or other raw evidence.
+
+Every command prints JSON (`pass_`, command, result or error), returns 0 on
+success and 1 on a failed check, and optionally creates a new receipt without
+overwriting one. `verify` uses the existing directory serializer to compare the
+header, file size and published metadata with `image.json`. It does not compare
+weight/ELF bodies or establish numerical correctness. `boot-tape-check` reads
+the current version-5 MOSGPU01 descriptor, checks its stored header CRC32 and
+streams each embedded kind-4 tape against its stored CRC32. It accepts the boot
+producer's `image.json` (including its UEFI payload offset), or a disk path with
+`--payload-offset BYTES`. It executes no operations and establishes no device
+readiness. No SHA digest is computed.
+
+## VM health watchdog
+
+The default routes are `/healthz` and `/readyz`; a round succeeds when both
+return HTTP 2xx. The current ModelOS server exposes `/modelos_stats` and
+`/server_info` instead. Select those explicitly for transport responsiveness;
+their success alone does not establish model readiness or inference progress.
+Deployments with actual health/readiness endpoints can keep the defaults.
+
+```bash
+python3 tools/watchdog.py http://127.0.0.1:PORT \
+  --health-path /modelos_stats --ready-path /server_info \
+  --flight-recorder /path/to/existing/flight-recorder.bin \
+  --restart-command '/path/to/existing-vm-restart --vm VM_NAME'
+```
+
+Each probe has a 0.5-second socket timeout; rounds start at least 0.5 seconds
+apart. Two consecutive failed rounds trigger one incident. A subsequent healthy
+round rearms recovery. On an incident, before recovery the tool creates
+`/workspaces/modelos/jobs/watchdog-TIMESTAMP/` and saves `health.json`, the
+`/modelos_stats` response/status in `modelos_stats.json`, and the last 1 MiB of
+the optional local flight recorder with its original size/offset. The final
+`incident.json` records the recovery argument vector, outcome and evidence
+collection errors. The source recorder is never modified. HTTP response bodies
+are limited to 4 MiB. Probe failures, including HTTP 404, count as failures;
+there is no automatic route substitution.
+
+Recovery is an explicitly supplied command, parsed as arguments without a
+shell and bounded by `--restart-timeout` (default 5 seconds). It runs once per
+incident; an unsuccessful command remains recorded until a healthy round
+rearms the tool. Without a command the watchdog only records evidence.
+`--dry-run` also records the intended command without executing it. Use a mock
+HTTP server and `--dry-run --samples 2 --evidence-root JOB_DIR` to exercise the
+failure path without launching or restarting a guest. Each round prints one
+JSON line. A finite run returns 0 when its final round is healthy, 1 otherwise;
+an interrupted watch returns 130. This is a foreground tool, not an installed
+scheduled audit. Quote 648 is respected: no unit tests are added; retain manual
+CLI and mock-run receipts under the job directory.

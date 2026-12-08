@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Probe a VM, retain failure evidence, and run an explicit recovery command."""
+import argparse
+from datetime import datetime, timezone
+from http.client import HTTPException
+import json
+import math
+from pathlib import Path
+import shlex
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+
+
+def fetch(url, timeout):
+    started = time.monotonic()
+    try:
+        try:
+            reply = urlopen(url, timeout=timeout)
+        except HTTPError as error:
+            reply = error
+        with reply:
+            body = reply.read((4 << 20) + 1)
+            result = dict(status=reply.status, body=body[:4 << 20].decode('utf-8', errors='replace'),
+                          truncated=len(body) > (4 << 20))
+    except (OSError, URLError, HTTPException, ValueError) as error:
+        result = dict(status=None, error=str(error))
+    return dict(result, elapsed_s=round(time.monotonic() - started, 6))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('url', help='VM HTTP base URL')
+    parser.add_argument('--health-path', default='/healthz')
+    parser.add_argument('--ready-path', default='/readyz')
+    parser.add_argument('--interval', type=float, default=0.5)
+    parser.add_argument('--timeout', type=float, default=0.5, help='Timeout per HTTP operation, seconds')
+    parser.add_argument('--failures', type=int, default=2, help='Consecutive failed rounds before recovery')
+    parser.add_argument('--samples', type=int, default=0, help='Stop after this many rounds; 0 watches continuously')
+    parser.add_argument('--evidence-root', type=Path, default=Path('/workspaces/modelos/jobs'))
+    parser.add_argument('--flight-recorder', type=Path, help='Existing local flight recorder; snapshot its last 1 MiB')
+    parser.add_argument('--restart-command', help='Explicit command with arguments, parsed without a shell')
+    parser.add_argument('--restart-timeout', type=float, default=5)
+    parser.add_argument('--dry-run', action='store_true', help='Probe and save evidence; record recovery without executing it')
+    args = parser.parse_args()
+    if (any(not math.isfinite(v) or v <= 0 for v in (args.interval, args.timeout, args.restart_timeout))
+            or args.failures < 1 or args.samples < 0):
+        parser.error('Intervals/timeouts/failures must be positive; samples must be nonnegative')
+    if urlsplit(args.url).scheme not in ('http', 'https') or not urlsplit(args.url).netloc:
+        parser.error('VM URL must use HTTP or HTTPS')
+    try:
+        command = shlex.split(args.restart_command) if args.restart_command else []
+    except ValueError as error:
+        parser.error(str(error))
+    args.evidence_root.mkdir(parents=True, exist_ok=True)
+    consecutive, incident, sample = 0, False, 0
+    started = time.monotonic()
+    try:
+        while args.samples == 0 or sample < args.samples:
+            round_start = time.monotonic()
+            probes = {name: fetch(args.url.rstrip('/') + path, args.timeout)
+                      for name, path in (('health', args.health_path), ('ready', args.ready_path))}
+            healthy = all(row['status'] is not None and 200 <= row['status'] < 300 for row in probes.values())
+            consecutive = 0 if healthy else consecutive + 1
+            sample += 1
+            row = dict(sample=sample, healthy=healthy, consecutive_failures=consecutive, probes=probes,
+                       elapsed_s=round(time.monotonic() - started, 6))
+            if healthy:
+                incident = False
+            elif consecutive >= args.failures and not incident:
+                incident = True
+                stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+                evidence = args.evidence_root / ('watchdog-' + stamp)
+                evidence.mkdir()
+                row.update(evidence=str(evidence), dry_run=args.dry_run, recovery_argv=command)
+                # Keep the probes even if later evidence collection fails.
+                (evidence / 'health.json').write_text(json.dumps(row, indent=2) + '\n')
+                stats = fetch(args.url.rstrip('/') + '/modelos_stats', args.timeout)
+                (evidence / 'modelos_stats.json').write_text(json.dumps(stats, indent=2) + '\n')
+                if args.flight_recorder:
+                    try:
+                        with args.flight_recorder.open('rb') as stream:
+                            stream.seek(0, 2)
+                            size = stream.tell()
+                            stream.seek(max(0, size - (1 << 20)))
+                            (evidence / 'flight-recorder.bin').write_bytes(stream.read(1 << 20))
+                        row['flight_recorder'] = dict(path=str(args.flight_recorder), bytes=size,
+                                                     offset=max(0, size - (1 << 20)))
+                    except OSError as error:
+                        row['flight_recorder'] = dict(error=str(error))
+                if command and not args.dry_run:
+                    try:
+                        with (evidence / 'recovery.log').open('xb') as log:
+                            run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
+                                                 timeout=args.restart_timeout, check=False)
+                        row['recovery_returncode'] = run.returncode
+                    except (OSError, subprocess.TimeoutExpired) as error:
+                        row['recovery_error'] = str(error)
+                (evidence / 'incident.json').write_text(json.dumps(row, indent=2) + '\n')
+            print(json.dumps(row), flush=True)
+            if args.samples == 0 or sample < args.samples:
+                time.sleep(max(0, args.interval - (time.monotonic() - round_start)))
+    except KeyboardInterrupt:
+        return 130
+    return 0 if healthy else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
