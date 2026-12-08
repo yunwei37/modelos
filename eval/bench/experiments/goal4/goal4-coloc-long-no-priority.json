@@ -1,0 +1,81 @@
+{
+ "engine": "modelos",
+ "inputs": "kernels/capture/image/inputs-qwen3-0.6b-and-8b.json",
+ "profile": "small",
+ "build_options": [
+  "--disable-runlist-priority"
+ ],
+ "ready_timeout_s": 900,
+ "request_timeout_ms": 300000,
+ "corpus": "bench/corpora/goal4-coloc-06b-8b-long.jsonl",
+ "scene": {
+  "model": "Qwen3-0.6B",
+  "closed_clients": true,
+  "think_s": 0,
+  "replay_time_scale": 1.0,
+  "model_names": {
+   "coloc-chat": "Qwen3-0.6B",
+   "coloc-agent": "Qwen3-8B"
+  },
+  "source_copies": {
+   "coloc-chat": 1,
+   "coloc-agent": 2
+  },
+  "instance_classes": {
+   "coloc-chat": "latency",
+   "coloc-agent": "batch"
+  },
+  "slo": {
+   "scale": 1.0,
+   "source": "Existing chat TTFT 2 s / TPOT 100 ms; agent TTFT 6 s / TPOT 175 ms (rq3 values)",
+   "models": {
+    "coloc-chat": {
+     "ttft_ms": 2000,
+     "tpot_ms": 100
+    },
+    "coloc-agent": {
+     "ttft_ms": 6000,
+     "tpot_ms": 175
+    }
+   }
+  }
+ },
+ "artifacts": [
+  {
+   "path": "bench/corpora/goal4-coloc-06b-8b-long.jsonl",
+   "immutable": true
+  }
+ ],
+ "measurement_policy": "Per-model completion counts, TTFT/TPOT for latency chat (0.6B) and batch agent (8B) on one GPU.",
+ "boundary": "Bidirectional two-Image colocation on one RTX 5090: Qwen3-0.6B latency chat (5 ShareGPT, arrivals 0/10/20/30/40 s, 128 out) beside a closed-loop Qwen3-8B batch agent (16 SWE-smith prompts 2.5-6.5k tokens, closed loop spanning all chat arrivals). Arm: no-priority. 300 s per-request cap. Diagnostic.",
+ "oracle_provenance": {
+  "engine": "modelos",
+  "diagnostic": true,
+  "boundary": "no reference; completion and timing only"
+ },
+ "expected_model": {
+  "catalog": {
+   "architecture": "qwen3",
+   "key": 1,
+   "name": "Qwen3-0.6B",
+   "source": "Qwen/Qwen3-0.6B"
+  },
+  "configuration": {
+   "hidden_size": 1024
+  }
+ },
+ "expected_models": [
+  {
+   "catalog": {
+    "architecture": "qwen3",
+    "key": 3,
+    "name": "Qwen3-8B",
+    "source": "Qwen/Qwen3-8B"
+   },
+   "configuration": {
+    "hidden_size": 4096
+   },
+   "device": "vdb"
+  }
+ ]
+}

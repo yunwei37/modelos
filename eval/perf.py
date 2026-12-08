@@ -125,6 +125,78 @@ def parked_cost(control, requests, target, samples, job, timeout, corpus):
         save(job/'parking.json',result)
 
 
+def gap_cost(control, requests, target, spec, job, timeout):
+    """Multi-turn tool-gap sessions on one Instance.
+
+    Each session sends turn 1, then one of: stays resident for the gap
+    (`resident`), parks to RAM, waits the gap and wakes (`park`), posts
+    prefix-flush and waits the gap (`flush`), or skips turn 1 entirely
+    (`cold`, full prefill of turn 2). Turn 2 extends turn 1 by a tool call and
+    observation. Host wall clocks bracket control POST to the polled state."""
+    from urllib.parse import quote
+    result = dict(diagnostic=True, gap_s=spec['gap_s'], sessions=[],
+        boundary='Host wall: control POST to polled state (1 ms poll); TTFT from the compiled client per turn; '
+                 'object-tier bytes from owner stats snapshots before park, while retained and after wake.')
+    def snap():
+        stats = control('GET', '/modelos/control/stats')
+        row = dict(next(row for row in stats['models'] if row['id'] == target))
+        row['owner_bytes'] = stats.get('bytes')
+        return row, stats
+    def idle():
+        due = time.monotonic() + timeout
+        while True:
+            row, _ = snap()
+            if row['state'] == 'ready' and row.get('live') == 0:
+                return row
+            if time.monotonic() >= due:
+                raise RuntimeError('Instance did not drain: ' + json.dumps(row))
+            time.sleep(.001)
+    def post(verb, suffix):
+        due = time.monotonic() + timeout; replies = []
+        while True:
+            reply = control('POST', '/modelos/control/' + verb + suffix); replies.append(reply)
+            if reply.get('accepted') is not False or time.monotonic() >= due:
+                return reply, replies
+            time.sleep(.001)
+    try:
+        for session in spec['sessions']:
+            mode = session['mode']; name = 'gap-%s-%d' % (mode, session['index'])
+            row = dict(mode=mode, index=session['index']); result['sessions'].append(row)
+            model_state(control, target, 'ready', timeout)
+            model, _ = snap(); suffix = '/' + quote(target) if model.get('instance') else ''
+            if mode != 'cold':
+                row['turn1'] = requests(name + '-t1', session['turn1'])
+            row['before'] = idle()
+            if mode == 'park':
+                offset = lifecycle_offset(job)
+                begin = time.monotonic_ns(); row['park_reply'], row['park_replies'] = post('park', suffix)
+                row['parked_stats'], row['park_observation'] = model_state(control, target, 'retained', timeout)
+                row['park_to_retained_ns'] = time.monotonic_ns() - begin
+                row['park_profile'] = lifecycle_profile(job, model.get('instance'), 'park', offset)
+                row['parked'], _ = snap()
+            elif mode == 'flush':
+                begin = time.monotonic_ns()
+                try:
+                    row['flush_reply'] = control('POST', '/modelos/control/prefix-flush' + suffix)
+                except RuntimeError as error:
+                    row['flush_error'] = repr(error)
+                row['flush_ns'] = time.monotonic_ns() - begin
+            time.sleep(spec['gap_s'])
+            if mode == 'park':
+                offset = lifecycle_offset(job)
+                begin = time.monotonic_ns(); row['wake_reply'], row['wake_replies'] = post('load', suffix)
+                _, row['wake_observation'] = model_state(control, target, 'ready', timeout)
+                row['wake_to_ready_ns'] = time.monotonic_ns() - begin
+                row['wake_profile'] = lifecycle_profile(job, model.get('instance'), 'wake', offset)
+                row['woken'], _ = snap()
+            row['turn2'] = requests(name + '-t2', session['turn2'])
+            row['after'], _ = snap()
+            save(job/'gap-sessions.json', result)
+        return result
+    finally:
+        save(job/'gap-sessions.json', result)
+
+
 def activation_cost(control,requests,target,resident_corpus,samples,storage,job,timeout,activation_corpus=None):
     """Activate one Instance, after another Model has served over HTTP when
     resident_corpus names that Model's requests; without one the Model is alone."""
@@ -835,6 +907,9 @@ def scene(job, inputs, cfg):
                     raise ValueError('A parking scene needs park_corpus: the traffic a wake must complete')
                 parking=parked_cost(control,requests,target,cfg['scene']['park_samples'],job,
                     cfg.get('ready_timeout_s',600),corpus)
+            gap=None
+            if cfg['scene'].get('gap_sessions'):
+                gap=gap_cost(control,requests,target,cfg['scene']['gap_sessions'],job,cfg.get('ready_timeout_s',600))
             activation=None
             if cfg['scene'].get('activation_samples'):
                 activation=activation_cost(control,requests,target,cfg['scene'].get('resident_corpus'),
@@ -878,6 +953,7 @@ def scene(job, inputs, cfg):
                 # then failed to forward still has a `bound_image`, and that is the fact the images table reports.
                 copies=json.loads((job/'copies.json').read_text()) if (job/'copies.json').is_file() else None,
                 prefix_function=prefix_result,
+                gap_sessions=gap,
                 closed=closed,
                 boundary=('Original replay and separate post-replay prefix disk function probe; '
                     'profile includes probe work, no performance qualification' if prefix_result is not None else

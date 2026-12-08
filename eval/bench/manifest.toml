@@ -2663,3 +2663,66 @@ case = "activation-27b-sglang"
 runtime = "existing RQ2 hourly slot; full 1740 second cap"
 tolerance = "report original request completion and measured restart/first-token boundaries"
 backs = "docs/osdi/experiments.md RQ2"
+
+[experiment.goal4-gap-27b]
+claim = "Motivation: idle KV across tool-call gaps"
+kind = "perf"
+case = "goal4-gap-27b"
+runtime = "~10 min including boot"
+tolerance = "diagnostic; report per-session TTFT and park/wake wall"
+backs = "docs/osdi/experiments.md"
+note = "Turn-2 TTFT after an 8 s tool gap: KV resident, parked to RAM and woken, prefix-flushed, or cold full prefill."
+
+[experiment.goal4-coloc-06b-8b-on]
+claim = "RQ3: bidirectional dual-model colocation"
+kind = "perf"
+case = "goal4-coloc-06b-8b-on"
+runtime = "~10 min including boot"
+tolerance = "diagnostic; per-model completion and TTFT/TPOT"
+backs = "docs/osdi/experiments.md"
+note = "0.6B latency chat beside 8B batch agent, arm on."
+
+[experiment.goal4-coloc-06b-8b-no-priority]
+claim = "RQ3: bidirectional dual-model colocation"
+kind = "perf"
+case = "goal4-coloc-06b-8b-no-priority"
+runtime = "~10 min including boot"
+tolerance = "diagnostic; per-model completion and TTFT/TPOT"
+backs = "docs/osdi/experiments.md"
+note = "0.6B latency chat beside 8B batch agent, arm no-priority."
+
+[experiment.goal4-coloc-06b-8b-no-preemption]
+claim = "RQ3: bidirectional dual-model colocation"
+kind = "perf"
+case = "goal4-coloc-06b-8b-no-preemption"
+runtime = "~10 min including boot"
+tolerance = "diagnostic; per-model completion and TTFT/TPOT"
+backs = "docs/osdi/experiments.md"
+note = "0.6B latency chat beside 8B batch agent, arm no-preemption."
+
+[experiment.goal4-coloc-long-on]
+claim = "RQ3: bidirectional dual-model colocation"
+kind = "perf"
+case = "goal4-coloc-long-on"
+runtime = "~3 min including boot"
+tolerance = "diagnostic; per-model completion and TTFT/TPOT"
+backs = "docs/osdi/experiments.md"
+note = "0.6B latency chat beside a 16-request 8B batch agent, arm on."
+
+[experiment.goal4-coloc-long-no-priority]
+claim = "RQ3: bidirectional dual-model colocation"
+kind = "perf"
+case = "goal4-coloc-long-no-priority"
+runtime = "~3 min including boot"
+tolerance = "diagnostic; per-model completion and TTFT/TPOT"
+backs = "docs/osdi/experiments.md"
+note = "0.6B latency chat beside a 16-request 8B batch agent, arm no-priority."
+
+[experiment.goal4-coloc-long-no-preemption]
+claim = "RQ3: bidirectional dual-model colocation"
+kind = "perf"
+case = "goal4-coloc-long-no-preemption"
+runtime = "~3 min including boot"
+tolerance = "diagnostic; per-model completion and TTFT/TPOT"
+backs = "docs/osdi/experiments.md"
+note = "0.6B latency chat beside a 16-request 8B batch agent, arm no-preemption."
