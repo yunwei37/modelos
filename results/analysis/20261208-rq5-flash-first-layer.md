@@ -151,3 +151,99 @@ device job was started, and the Image, requests, deadlines and benchmark
 settings were left as recorded. Extracted source identities, log line
 references, original output IDs and activation records are retained at
 `/workspaces/.agent-state/coordinator/pod-agents/t-20261208T2221Z-flash-nan-fix/evidence/findings.json`.
+
+## Static history review from cd30193d0 to 2071172d0
+
+The detached investigation checkout was fetched at `2071172d0`; its preceding
+commits were `9b7929874` and `21a44f2cd`. The shared checkout was left intact.
+The scoped history contains 258 commits touching `models/src/flash/`.
+This review does not identify an introducing commit or supply a numerical fix.
+
+The retained output boundary is tied to these original jobs:
+
+| Runtime | Original job | Observation |
+| --- | --- | --- |
+| `cd30193d0` | `bench-flash-sharegpt-1client-function-1796274895903470137` | Five completed requests with English/code output; first request is 158/128. |
+| `df48f2784` | `bench-agentx-flash-modelos-sample20-1796285239932310758` | No retained observed-request file. |
+| `805483294` | `bench-agentx-flash-modelos-sample20-1796306949314045836` | First 448/24 request times out without an output token. |
+| `997b47eb0` | `bench-agentx-flash-modelos-sample20-1796385612520374521` | First 448/24 request completes with 24 IDs equal to zero. |
+| `cee83b45a` | `bench-agentx-flash-modelos-sample20-1796743346506002813` | Existing position-0, 91-row trace has finite layer-0 attention input and NaN FFN input. |
+
+The first and fourth jobs use different request shapes. The intervening
+absence of output does not locate the numerical transition. `997b47eb0`
+remains an observed runtime, rather than an identified introducing change.
+The fifth job includes diagnostic `89b4d2f25`; its layer-0 record is at
+`guest/eval-boot.log:124` under that job. All original records are retained.
+
+The exact first-layer dependency interval is attention HC read, QKV/Z/alpha/
+beta projections, GDN gates/convolution/L2/recurrence/output normalization,
+attention output projection, HC residual write plus FFN RMSNorm, and FFN HC
+read. Layer-0 routed/shared Experts and their combine consume the FFN HC
+result afterward. A later-layer or later-round failure remains separate from
+the already observed layer-0, position-0 value.
+
+The parameter migrations received a source comparison and a host-only byte
+comparison. A standalone analysis script translates the launch contracts in
+`cd30193d0:models/src/flash/{hc,gdn,linear}.rs` and independently decodes the
+current generated recipe. It checks complete parameter bytes, kernel ordinal,
+grid, block and shared bytes for rows 1, 32, 33, 45, 64, 65, 91, 127, 128,
+129, 158, 448 and 512. HC cases include both normalization flags and presence
+or absence of injection. All 65 cases, covering 294 launches, match. The
+script executes no GPU arithmetic and is not an execution of the old runtime.
+It uses separated symbolic addresses, so it does not establish actual binding,
+buffer contents, transfer visibility or absence of aliasing on the device.
+
+Specific reviewed changes and their limits are:
+
+- `55adea34f` changes the scalar argument writer. HC residual-write/RMSNorm
+  retains the pointer/scalar order, epsilon, injection stride 8, BF16 output
+  mode and `rows * hc` grid from `cd30193d0`.
+- `ac25f957c` moves GDN launches into Image recipes. The byte comparison
+  retains the 64-row convolution and 128-row recurrence switches, state and
+  history operands, L2 epsilon, chunk planes and output-normalization ABI.
+  Alpha/beta still occupy adjacent `hv` halves with output stride `2 * hv`.
+- `ea1266cff` moves HC reads into recipes. Both the small-row up-plus-mix
+  and wide-row fused up/mix launches match the old launch contracts, including
+  the FFN read that consumes the preceding normalization.
+- `e340ea94a`, `34ebaaa57`, `6c6d47b66`, `fe1833151` and `dbb02a3d2`
+  change state/reset storage and publication. Source review preserves the
+  intended recurrence/history reset, but the existing trace contains neither
+  its starting device values nor the intermediate producer values. The byte
+  comparison above does not establish reset contents or COPY completion.
+- `50ac5e518` retains native-window layouts. The observed failing 91-row
+  interval is in prompt composition; its first-layer samples precede native
+  window replay and MTP. The existing prompt recorder computes its prompt
+  offsets from the active rows. No specific offset error was established.
+
+These matches do not exclude the named commits as a whole. Their recording,
+mapping and publication changes extend beyond the compared launch contracts.
+No sampler substitution, nonfinite masking or speculative arithmetic change
+was made. The missing observation remains the original producer values at
+sites 2 through 18 already described above, especially starting state/history,
+GDN output, written residual and normalization. No additional device job,
+guest, test case or benchmark-setting change was introduced by this review.
+
+The analysis script, its full comparison, the scoped history and extracted
+job records are retained at
+`/workspaces/.agent-state/coordinator/pod-agents/t-20261208T2319Z-flash-l0-bisect/evidence/`.
+
+### Local NVMe cache inspection
+
+Before building, `/local-nvme/lane-targets` occupied 376,832 allocated bytes
+(about 368 KiB), with only `slot-1` present. The filesystem had
+128,394,452,992 available bytes. The guard reads `df -BG` and kills build
+processes below its existing 120G threshold in that command's units; its
+configuration was unchanged. That available byte count rounds up to 120G,
+leaving less than one GiB above the point where the command reports 119G.
+There was no GB-scale cache to reclaim in that directory, so this inspection
+reclaimed zero GB. Subsequent host checks use the canonical Cargo wrapper and
+its existing shared-slot cleanup, without a task-specific target directory.
+Models, model disks, assets, timing data and all job outputs were retained.
+
+The `os` host/kernel and `models` host lib/tests compilation checks completed.
+At 23:26:23Z the guard recorded killing the `models` kernel-feature build for
+disk space, before a compiler result. A subsequent reading was 117G. The
+remaining arch/role builds and focused Rust test execution were not completed.
+The standalone launch comparison completed as recorded above. This follow-up
+changes only this analysis document; production and test sources match its
+parent exactly. It delivers findings, without claiming a build-validated fix.
