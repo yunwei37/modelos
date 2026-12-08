@@ -43,6 +43,7 @@ pub struct Connection {
     pub instance: u64,
     /// The SSE head for THIS request has been written.
     pub head_sent: bool,
+    pub streaming: bool,
     /// Bytes of head buffered, and of body.
     pub have: usize,
     /// Retained next-request bytes that have not reached HTTP framing yet.
@@ -66,7 +67,7 @@ pub struct Connection {
     pub admitted_rows: u32,
     pub ended: u32,
     pub released: u32,
-    /// Events read back from the queue, and output bytes owed to the peer.
+    /// No further input: peer EOF, or a framing refusal that closes after its reply.
     pub read_eof: bool,
     /// The peer finished or reset this connection while it streamed: nothing more is written to
     /// it, and `cancelled` once its Requests were asked to stop (`serve::cancel_gone`).
@@ -104,6 +105,9 @@ pub enum Refusal {
     /// Its Instance refused it for good for another reason
     /// (`Error::Invalid`): 400.
     Invalid,
+    Busy,
+    Unavailable,
+    Model,
 }
 
 impl Connection {
@@ -124,6 +128,7 @@ impl Connection {
         token_interval: 0,
         instance: 0,
         head_sent: false,
+        streaming: true,
         have: 0,
         buffered_head: false,
         length: 0,
@@ -352,12 +357,26 @@ fn serve(live: &mut Live, now: u64) -> bool {
                     ordinal
                 }
             }
+            crate::server::http::Route::OpenAi(_) => {
+                match crate::server::serve::openai_target(&mut connections[index]) {
+                    Ok(id) => id,
+                    Err(refusal) => {
+                        connections[index].refusal = Some(refusal);
+                        connections[index].phase = Phase::Adopt;
+                        continue;
+                    }
+                }
+            }
             // Not a serving route: no body to admit.
             _ => continue,
         };
         // Safety: the registry is the same `'static` set `pass` borrows, and
         // this borrow ends before `pass` runs.
         let Ok(instance) = (unsafe { crate::engine::owner::registry::get(id) }) else {
+            if matches!(connections[index].route, crate::server::http::Route::OpenAi(_)) {
+                connections[index].refusal = Some(Refusal::Unavailable);
+                connections[index].phase = Phase::Adopt;
+            }
             continue;
         };
         let parked = match instance.state() {
@@ -387,6 +406,10 @@ fn serve(live: &mut Live, now: u64) -> bool {
         let (index, id) = (row.pending.key, row.pending.instance);
         // Safety: as above; this borrow too ends before `pass` runs.
         let Ok(instance) = (unsafe { crate::engine::owner::registry::get(id) }) else {
+            if matches!(connections[index].route, crate::server::http::Route::OpenAi(_)) {
+                connections[index].refusal = Some(Refusal::Unavailable);
+                connections[index].phase = Phase::Adopt;
+            }
             continue;
         };
         // A parked model is activated by this existing request's demand when the table says
@@ -409,7 +432,19 @@ fn serve(live: &mut Live, now: u64) -> bool {
             words,
         );
         admitted_any |= connections[index].admitted_rows != before;
-        // A refused admission leaves the body buffered, so a later pass retries it.
+        if matches!(connections[index].route, crate::server::http::Route::OpenAi(_))
+            && connections[index].admitted_rows == 0 && connections[index].refusal.is_none()
+        {
+            connections[index].refusal = match outcome {
+                Err(crate::Error::Invalid) => Some(Refusal::Invalid),
+                Err(crate::Error::Capacity) => Some(Refusal::Busy),
+                Err(_) => Some(Refusal::Unavailable),
+                Ok((0, _)) => Some(Refusal::Busy),
+                _ => None,
+            };
+            if connections[index].refusal.is_some() { connections[index].phase = Phase::Adopt; }
+        }
+        // Legacy batches retain a refused suffix for a later owner pass.
         if let Ok((admitted, _)) = outcome {
             moved += admitted;
         }

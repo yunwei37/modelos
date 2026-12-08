@@ -24,6 +24,7 @@ time = { version = "=0.3.44", default-features = false }
 atoi = { version = "=2.0.0", default-features = false }
 elf_loader = { version = "=0.9.3", default-features = false }
 modelos-policy-abi = { path = "policy-abi" }
+serde_json = { version = "=1.0.154", default-features = false, features = ["alloc"] }
 [features]
 linux-vendor = []
 no-large-pages = []

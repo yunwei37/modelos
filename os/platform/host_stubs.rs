@@ -57,10 +57,6 @@ pub extern "C" fn mos_text_http_prepare(
     -1
 }
 #[no_mangle]
-pub extern "C" fn mos_text_http_adopt(_wire: *mut u8, _bytes: usize, _binding: usize) -> i32 {
-    -1
-}
-#[no_mangle]
 pub extern "C" fn mos_text_http_event(
     _id: u32,
     _op: u32,

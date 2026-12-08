@@ -3,6 +3,9 @@
 extern crate std;
 
 use super::*;
+fn routes(cases: &[(&str, http::Route)]) {
+    for (line, expected) in cases { assert_eq!(http::route(line.as_bytes()), *expected, "{line}"); }
+}
 
 fn head(text: &str) -> (std::vec::Vec<u8>, usize) {
     let bytes = text.as_bytes().to_vec();
@@ -56,16 +59,6 @@ fn transfer_encoding_is_a_framing_conflict_for_the_owner() {
 }
 
 #[test]
-fn a_json_response_states_its_own_length() {
-    let mut out = [0u8; 128];
-    let n = http::content_length(http::OK, 5, &mut out).unwrap();
-    let text = std::str::from_utf8(&out[..n]).unwrap();
-    assert!(text.starts_with("HTTP/1.1 200 OK\r\n"));
-    assert!(text.contains("Content-Length: 5\r\n"));
-    assert!(text.ends_with("\r\n\r\n"));
-}
-
-#[test]
 fn an_sse_frame_is_one_chunk_with_its_size_in_hex() {
     let mut out = [0u8; 128];
     out[http::CHUNK_HEAD..http::CHUNK_HEAD + 9].copy_from_slice(b"data: x\n\n");
@@ -112,14 +105,8 @@ fn every_lifecycle_route_names_its_verb_and_its_instance() {
         let get = std::format!("GET /modelos/control/{text}/7 HTTP/1.1");
         assert_eq!(http::route(get.as_bytes()), Route::Unknown);
     }
-    assert_eq!(
-        http::route(b"GET /modelos/control/state/7 HTTP/1.1"),
-        Route::Lifecycle(Verb::State, Name::Id(7))
-    );
-    assert_eq!(
-        http::route(b"POST /modelos/control/state/7 HTTP/1.1"),
-        Route::Unknown
-    );
+    routes(&[("GET /modelos/control/state/7 HTTP/1.1", Route::Lifecycle(Verb::State, Name::Id(7))),
+        ("POST /modelos/control/state/7 HTTP/1.1", Route::Unknown)]);
 }
 
 #[test]
@@ -131,18 +118,9 @@ fn policy_class_and_control_routes_parse_their_operands() {
         assert_eq!(http::route(std::format!("{method} /modelos/control/training/7 HTTP/1.1").as_bytes()), route);
         assert_eq!(http::route(std::format!("{method} /modelos/control/training/0 HTTP/1.1").as_bytes()), Route::Unknown);
     }
-    assert_eq!(
-        http::route(b"POST /modelos/control/policy/3/deadline HTTP/1.1"),
-        Route::Policy { instance: 3, policy: Policy::Deadline }
-    );
-    assert_eq!(
-        http::route(b"POST /modelos/control/policy/3/round-robin HTTP/1.1"),
-        Route::Policy { instance: 3, policy: Policy::RoundRobin }
-    );
-    assert_eq!(
-        http::route(b"POST /modelos/control/policy-object/5 HTTP/1.1"),
-        Route::PolicyObject { instance: 5 }
-    );
+    routes(&[("POST /modelos/control/policy/3/deadline HTTP/1.1", Route::Policy { instance: 3, policy: Policy::Deadline }),
+        ("POST /modelos/control/policy/3/round-robin HTTP/1.1", Route::Policy { instance: 3, policy: Policy::RoundRobin }),
+        ("POST /modelos/control/policy-object/5 HTTP/1.1", Route::PolicyObject { instance: 5 })]);
     for line in [
         b"POST /modelos/control/policy/3/fastest HTTP/1.1".as_slice(),
         b"POST /modelos/control/policy/0/deadline HTTP/1.1",
@@ -152,14 +130,8 @@ fn policy_class_and_control_routes_parse_their_operands() {
     ] {
         assert_eq!(http::route(line), Route::Unknown);
     }
-    assert_eq!(
-        http::route(b"POST /modelos/control/class/4/batch HTTP/1.1"),
-        Route::Class { instance: 4, class: Some(Class::Batch) }
-    );
-    assert_eq!(
-        http::route(b"GET /modelos/control/class/4 HTTP/1.1"),
-        Route::Class { instance: 4, class: None }
-    );
+    routes(&[("POST /modelos/control/class/4/batch HTTP/1.1", Route::Class { instance: 4, class: Some(Class::Batch) }),
+        ("GET /modelos/control/class/4 HTTP/1.1", Route::Class { instance: 4, class: None })]);
     for line in [
         b"POST /modelos/control/class/4/fast HTTP/1.1".as_slice(),
         b"POST /modelos/control/class/4 HTTP/1.1",
@@ -168,24 +140,26 @@ fn policy_class_and_control_routes_parse_their_operands() {
     ] {
         assert_eq!(http::route(line), Route::Unknown);
     }
-    assert_eq!(
-        http::route(b"GET /modelos/control/stats HTTP/1.1"),
-        Route::ControlStats
-    );
-    assert_eq!(
-        http::route(b"GET /modelos/control/native-images HTTP/1.1"),
-        Route::NativeImages
-    );
+    routes(&[("GET /modelos/control/stats HTTP/1.1", Route::ControlStats),
+        ("GET /modelos/control/native-images HTTP/1.1", Route::NativeImages)]);
 }
 
 #[test]
 fn the_harness_routes_and_unknown_paths() {
     use http::Route;
-    assert_eq!(http::route(b"GET /server_info HTTP/1.1"), Route::ServerInfo);
-    assert_eq!(http::route(b"POST /flush_cache HTTP/1.1"), Route::FlushCache);
-    assert_eq!(http::route(b"GET /modelos_stats HTTP/1.1"), Route::Stats);
-    assert_eq!(http::route(b"POST /generate HTTP/1.1"), Route::Generate(0));
-    assert_eq!(http::route(b"POST /generate/5 HTTP/1.1"), Route::Generate(5));
+    routes(&[
+        ("GET /server_info HTTP/1.1", Route::ServerInfo),
+        ("POST /flush_cache HTTP/1.1", Route::FlushCache),
+        ("GET /modelos_stats HTTP/1.1", Route::Stats),
+        ("POST /generate HTTP/1.1", Route::Generate(0)),
+        ("POST /generate/5 HTTP/1.1", Route::Generate(5)),
+        ("POST /v1/completions HTTP/1.1", Route::OpenAi(false)),
+        ("POST /v1/chat/completions HTTP/1.1", Route::OpenAi(true)),
+        ("GET /v1/models HTTP/1.1", Route::Models),
+        ("GET /healthz HTTP/1.1", Route::Health),
+        ("GET /readyz HTTP/1.1", Route::Ready),
+        ("GET /metrics HTTP/1.1", Route::Metrics),
+    ]);
     // The wrong method, a bad operand and a path nobody serves are Unknown,
     // which the owner answers 404 to.
     for line in [
@@ -204,33 +178,17 @@ fn the_harness_routes_and_unknown_paths() {
     ] {
         let route = http::route(line);
         assert_eq!(route, Route::Unknown);
-        assert_eq!(route, Route::Unknown);
     }
     assert!(http::NOT_FOUND.starts_with(b"HTTP/1.1 404 "));
 }
 
 #[test]
 fn runtime_creation_routes_separate_source_tokens_from_operation_ids() {
-    assert_eq!(
-        http::route(b"POST /modelos/control/copies/post HTTP/1.1"),
-        http::Route::Copy {
-            source: None,
-            class: None,
-            vram_share: None
-        }
-    );
-    assert_eq!(
-        http::route(b"POST /modelos/control/copies/post/7 HTTP/1.1"),
-        http::Route::Copy {
-            source: Some(7),
-            class: None,
-            vram_share: None
-        }
-    );
-    assert_eq!(
-        http::route(b"GET /modelos/control/loads/19 HTTP/1.1"),
-        http::Route::LoadOperation(19)
-    );
+    routes(&[
+        ("POST /modelos/control/copies/post HTTP/1.1", http::Route::Copy { source: None, class: None, vram_share: None }),
+        ("POST /modelos/control/copies/post/7 HTTP/1.1", http::Route::Copy { source: Some(7), class: None, vram_share: None }),
+        ("GET /modelos/control/loads/19 HTTP/1.1", http::Route::LoadOperation(19)),
+    ]);
     for line in [
         b"POST /modelos/control/copies/post/0 HTTP/1.1".as_slice(),
         b"POST /modelos/control/copies/post/model HTTP/1.1",
@@ -245,40 +203,13 @@ fn runtime_creation_routes_separate_source_tokens_from_operation_ids() {
 fn vram_shares_use_u64_bytes_and_creation_keeps_class_with_share() {
     use crate::engine::policy::schedule::Class;
     for bytes in [0, 2147483648, u64::MAX] {
-        let line = std::format!("POST /modelos/control/vram-share/17/{bytes} HTTP/1.1");
-        assert_eq!(
-            http::route(line.as_bytes()),
-            http::Route::VramShare {
-                instance: 17,
-                bytes: Some(bytes)
-            }
-        );
-        let line = std::format!("POST /modelos/control/copies/post/9/batch/{bytes} HTTP/1.1");
-        assert_eq!(
-            http::route(line.as_bytes()),
-            http::Route::Copy {
-                source: Some(9),
-                class: Some(Class::Batch),
-                vram_share: Some(bytes)
-            }
-        );
-        let line = std::format!("POST /modelos/control/copies/post/class/latency/{bytes} HTTP/1.1");
-        assert_eq!(
-            http::route(line.as_bytes()),
-            http::Route::Copy {
-                source: None,
-                class: Some(Class::Latency),
-                vram_share: Some(bytes)
-            }
-        );
+        for (path, expected) in [
+            (std::format!("vram-share/17/{bytes}"), http::Route::VramShare { instance: 17, bytes: Some(bytes) }),
+            (std::format!("copies/post/9/batch/{bytes}"), http::Route::Copy { source: Some(9), class: Some(Class::Batch), vram_share: Some(bytes) }),
+            (std::format!("copies/post/class/latency/{bytes}"), http::Route::Copy { source: None, class: Some(Class::Latency), vram_share: Some(bytes) }),
+        ] { routes(&[(&std::format!("POST /modelos/control/{path} HTTP/1.1"), expected)]); }
     }
-    assert_eq!(
-        http::route(b"GET /modelos/control/vram-share/17 HTTP/1.1"),
-        http::Route::VramShare {
-            instance: 17,
-            bytes: None
-        }
-    );
+    routes(&[("GET /modelos/control/vram-share/17 HTTP/1.1", http::Route::VramShare { instance: 17, bytes: None })]);
     for line in [
         b"POST /modelos/control/vram-share/0/0 HTTP/1.1".as_slice(),
         b"POST /modelos/control/vram-share/17/-1 HTTP/1.1",
@@ -356,12 +287,12 @@ fn ordinals_are_whole_decimal_u64s() {
 #[test]
 fn a_json_head_needs_room_for_its_whole_text_and_the_end_event_is_fixed() {
     let mut out = [0u8; 256];
-    let n = http::content_length(http::NOT_FOUND, 1234, &mut out).unwrap();
+    let n = http::content_length(http::NOT_FOUND, 1234, "application/json", &mut out).unwrap();
     let text = std::str::from_utf8(&out[..n]).unwrap();
     assert!(text.starts_with("HTTP/1.1 404 Not Found\r\n"));
-    assert!(text.contains("Content-Length: 1234\r\n"));
-    assert!(http::content_length(http::OK, 1234, &mut out[..n]).is_some());
-    assert!(http::content_length(http::NOT_FOUND, 1234, &mut out[..n - 1]).is_none());
+    assert!(text.contains("Content-Length: 1234\r\n") && text.ends_with("\r\n\r\n"));
+    assert!(http::content_length(http::OK, 1234, "application/json", &mut out[..n]).is_some());
+    assert!(http::content_length(http::NOT_FOUND, 1234, "application/json", &mut out[..n - 1]).is_none());
 
     assert_eq!(http::SSE_END, b"e\r\ndata: [DONE]\n\n\r\n0\r\n\r\n");
 }

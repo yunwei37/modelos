@@ -193,6 +193,7 @@ dependencies = [
  "itoa",
  "modelos-policy-abi",
  "object",
+ "serde_json",
  "smoltcp",
  "time",
 ]

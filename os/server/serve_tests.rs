@@ -101,17 +101,7 @@ fn cumulative_decoder_frames_grow_the_same_buffer_and_release_after_terminal_flu
     c.text_id = 101;
     c.count = 1;
     c.live = 1;
-    let event = Event {
-        handle: Handle {
-            slot: 0,
-        },
-        request: 101,
-        session: 7,
-        token: 42,
-        sequence: 1,
-        terminal: true,
-        cancelled: false,
-    };
+    let event = Event { handle: Handle { slot: 0 }, token: 42, ..token(7, 101, 1, 1) };
     let finish = std::format!(
         "data: {{\"text\":\"{}\",\"finish\":true}}\n\n",
         "x".repeat(12000)
@@ -189,7 +179,7 @@ fn control_plane_reply_survives_a_full_send_buffer_and_short_writes_without_a_mo
     }
     let body = b"{\"cpu_cycles\":null,\"cpu_cycle_mask\":null,\"threads\":null,\"interrupts\":null}";
     let mut expected = [0u8; 256];
-    let n = crate::server::http::content_length(crate::server::http::OK, body.len(), &mut expected)
+    let n = crate::server::http::content_length(crate::server::http::OK, body.len(), "application/json", &mut expected)
         .unwrap();
     expected[n..n + body.len()].copy_from_slice(body);
     assert_eq!(p.received(client)[filler..], expected[..n + body.len()]);
@@ -257,17 +247,7 @@ fn fragmented_body_admits_without_consuming_the_pipelined_request() {
 
 #[test]
 fn terminal_request_releases_only_after_flush_and_retries_the_same_handle() {
-    let event = Event {
-        handle: Handle {
-            slot: 4,
-        },
-        request: 9,
-        session: 7,
-        token: 3,
-        sequence: 128,
-        terminal: true,
-        cancelled: false,
-    };
+    let event = Event { handle: Handle { slot: 4 }, token: 3, ..token(7, 9, 128, 128) };
     let mut connections = [Connection::EMPTY];
     connections[0].used = true;
     connections[0].phase = Phase::Stream;
@@ -392,17 +372,8 @@ fn one_http_batch_routes_sixteen_decoders_and_finishes_after_every_row_ack() {
             if row == 0 && step != 0 {
                 continue;
             }
-            let event = Event {
-                handle: Handle {
-                    slot: row,
-                },
-                request: 101 + row,
-                session: 77,
-                token: row,
-                sequence: step + 1,
-                terminal: row == 0 || step == 127,
-                cancelled: false,
-            };
+            let event = Event { handle: Handle { slot: row }, token: row,
+                terminal: row == 0 || step == 127, ..token(77, 101 + row, step + 1, 128) };
             if row == 0 {
                 duplicate = Some(event);
             }
@@ -652,6 +623,17 @@ fn a_posted_policy_object_attaches_to_the_instance_it_names() {
     let after = unsafe { registry::get(id).unwrap().policy_table() };
     assert!(after.lru != 0);
     assert_eq!(after.pcie_num, 3);
+    let json = b"{\"model\":\"posted-policy\",\"prompt\":\"hello\",\"stream\":false}";
+    let mut input = std::vec![0]; input.extend_from_slice(json);
+    let mut api = Connection { used: true, phase: Phase::Body, route: http::Route::OpenAi(false),
+        length: 1, body: json.len(), have: input.len(), input, ..Connection::EMPTY };
+    assert_eq!(openai_target(&mut api), Err(Refusal::Unavailable));
+    unsafe { registry::get(id).unwrap().complete_activation(); }
+    assert_eq!(openai_target(&mut api), Ok(id)); assert!(!api.streaming);
+    assert!(control_body("GET /v1/models HTTP/1.1").contains("\"id\":\"posted-policy\""));
+    connections[0].route = http::Route::Ready; connections[0].phase = Phase::Body;
+    reply(&mut connections, &mut out).unwrap();
+    assert!(p.received(client).starts_with(http::OK));
     unsafe {
         registry::get(id).unwrap().quiesce().unwrap();
         registry::get(id).unwrap().retire().unwrap();
@@ -673,17 +655,7 @@ fn streaming(session: u64) -> Connection {
 
 #[test]
 fn a_reset_peer_gets_no_frames_and_its_cancelled_row_still_releases() {
-    let event = Event {
-        handle: Handle {
-            slot: 4,
-        },
-        request: 9,
-        session: 7,
-        token: 0,
-        sequence: 3,
-        terminal: true,
-        cancelled: true,
-    };
+    let event = Event { handle: Handle { slot: 4 }, token: 0, cancelled: true, ..token(7, 9, 3, 3) };
     let mut connections = [streaming(7)];
     let mut p = Peer::new(4);
     let (client, _) = p.connect();
@@ -909,7 +881,7 @@ fn control_body(line: &str) -> std::string::String {
         bytes: &mut out,
         used: 0,
     };
-    write_control(&mut json, &c).unwrap();
+    write_control(&mut json, &c, 1).unwrap();
     let used = json.used;
     std::string::String::from_utf8(out[..used].to_vec()).unwrap()
 }
@@ -967,32 +939,16 @@ fn control_commands_for_an_instance_nobody_holds_are_refused_in_their_own_shape(
             "{verb}: {body}"
         );
     }
-    let body = control_body(&std::format!("GET /modelos/control/state/{none} HTTP/1.1"));
-    assert!(body.starts_with("{\"accepted\":false,"), "{body}");
-    let body = control_body(&std::format!(
-        "POST /modelos/control/class/{none}/batch HTTP/1.1"
-    ));
-    assert!(
-        body.contains("\"accepted\":false")
-            && body.contains("\"class\":null")
-            && body.contains("\"applies\":\"new-channel\""),
-        "{body}"
-    );
-    let body = control_body(&std::format!(
-        "POST /modelos/control/vram-share/{none}/0 HTTP/1.1"
-    ));
-    assert!(
-        body.contains("\"accepted\":false") && body.contains("\"applies\":\"placement\""),
-        "{body}"
-    );
-    // A policy for no instance echoes what was asked and applies nothing.
-    let body = control_body(&std::format!(
-        "POST /modelos/control/policy/{none}/deadline HTTP/1.1"
-    ));
-    assert!(
-        body.contains("\"accepted\":false") && body.contains("\"policy\":\"deadline\""),
-        "{body}"
-    );
+    for (path, fields) in [
+        (std::format!("state/{none}"), &[][..]),
+        (std::format!("class/{none}/batch"), &["\"class\":null", "\"applies\":\"new-channel\""][..]),
+        (std::format!("vram-share/{none}/0"), &["\"applies\":\"placement\""][..]),
+        (std::format!("policy/{none}/deadline"), &["\"policy\":\"deadline\""][..]),
+    ] {
+        let method = if path.starts_with("state/") { "GET" } else { "POST" };
+        let body = control_body(&std::format!("{method} /modelos/control/{path} HTTP/1.1"));
+        assert!(body.contains("\"accepted\":false") && fields.iter().all(|s| body.contains(s)), "{body}");
+    }
 }
 
 #[test]
@@ -1011,4 +967,72 @@ fn training_control_waits_for_its_complete_body_before_admission() {
     read(&mut connections, 2).unwrap();
     assert_eq!(reply(&mut connections, &mut out), Ok(1));
     assert!(p.received(client).ends_with(b"{\"accepted\":false,\"error\":0}"));
+}
+
+#[test]
+fn probes_metrics_and_api_errors_use_the_original_transport() {
+    let _serial = crate::platform::objects::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let mut p = Peer::new(4);
+    let (client, _) = p.connect();
+    let mut c = [Connection { used: true, phase: Phase::Body, ..Connection::EMPTY }];
+    let mut out = [0; 2048];
+    for (route, refusal, status, body) in [
+        (http::Route::Health, None, "200 OK", "{}"),
+        (http::Route::Ready, None, "503 Service Unavailable", "{}"),
+        (http::Route::Models, None, "200 OK", "\"object\":\"list\""),
+        (http::Route::Metrics, None, "200 OK", "modelos_active_connections 1\n"),
+        (http::Route::OpenAi(false), Some(Refusal::Busy), "429 Too Many Requests", "capacity_exceeded"),
+        (http::Route::OpenAi(true), Some(Refusal::Unavailable), "503 Service Unavailable", "model_unavailable"),
+        (http::Route::OpenAi(true), Some(Refusal::Invalid), "400 Bad Request", "invalid_request_error"),
+        (http::Route::OpenAi(false), Some(Refusal::Model), "404 Not Found", "model_not_found"),
+    ] {
+        c[0].route = route; c[0].refusal = refusal;
+        c[0].phase = if refusal.is_some() { Phase::Adopt } else { Phase::Body };
+        reply(&mut c, &mut out).unwrap();
+        let wire = std::string::String::from_utf8(p.received(client)).unwrap();
+        assert!(wire.starts_with(&std::format!("HTTP/1.1 {status}\r\n")), "{wire}");
+        assert!(wire.contains(body), "{wire}");
+        if route == http::Route::Metrics {
+            assert!(wire.contains("Content-Type: text/plain; version=0.0.4"));
+            for name in ["cpu_cycles_total", "interrupts_total", "requests_admitted_total", "requests_rejected_total"] {
+                assert!(wire.contains(&std::format!("# TYPE modelos_{name} counter\n")));
+            }
+        }
+    }
+}
+#[test]
+fn disconnected_waiters_retire_and_stream_cancellation_retries_once() {
+    let mut p = Peer::new(4);
+    let (client, _) = p.connect();
+    let mut c = [streaming(7)];
+    c[0].count = 2; c[0].text_id = 101;
+    c[0].input = [102u32, 1, 5, 42].into_iter().flat_map(u32::to_le_bytes).collect();
+    c[0].body = c[0].input.len(); c[0].have = c[0].body;
+    p.abort(client);
+    assert_eq!(cancel_gone(&mut c, |_, _| Err(Error::State)), 0);
+    assert!(!c[0].cancelled); assert_eq!((c[0].count, c[0].body), (1, 0));
+    assert_eq!(cancel_gone(&mut c, |instance, session| { assert_eq!((instance, session), (2, 7)); Ok(1) }), 1);
+    assert_eq!(cancel_gone(&mut c, |_, _| panic!("already cancelled")), 0);
+    c[0] = Connection { used: true, phase: Phase::Adopt, route: http::Route::Generate(0), state_tokens: 8, ..Connection::EMPTY };
+    assert_eq!(cancel_gone(&mut c, |_, _| panic!("unadmitted")), 0);
+    assert_eq!((c[0].phase, c[0].state_tokens), (Phase::Lost, 0));
+}
+#[test]
+fn nonstreaming_completion_waits_and_returns_one_json_body() {
+    let mut p = Peer::new(4);
+    let (client, _) = p.connect();
+    let mut c = streaming(7); c.streaming = false; c.text_id = 101; c.route = http::Route::OpenAi(false);
+    let mut c = [c]; let mut out = std::vec![0; 1024];
+    for sequence in 1..=2 {
+        drain(p.now, &mut c, &[Some(token(7, 101, sequence, 2))], &mut out,
+            |_, _| Ok(()), |_, op, sequence, _, output| {
+                assert_eq!(op, if sequence == 2 { 22 } else { 16 });
+                if sequence != 2 { return Ok(Some(0)); }
+                output[..2].copy_from_slice(b"{}"); Ok(Some(2))
+            }, |_| {}).unwrap();
+        let wire = p.received(client);
+        if sequence == 1 { assert!(wire.is_empty()); }
+        else { assert!(wire.starts_with(http::OK)); assert!(wire.ends_with(b"\r\n\r\n{}")); assert!(!wire.windows(5).any(|s| s == b"data:")); }
+    }
+    assert_eq!(c[0].phase, Phase::Head);
 }

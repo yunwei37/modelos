@@ -21,11 +21,8 @@ unsafe extern "C" {
         capacity: usize,
         binding: usize,
     ) -> i32;
-    /// Adopt a prepared wire, giving each row its decoder slot; the slot is
-    /// written back into the row's first word, one based.
-    fn mos_text_http_adopt(wire: *mut u8, bytes: usize, binding: usize) -> i32;
     /// One decoder slot's next frame: `op` 16 is a token, 17 the terminator
-    /// with `value` 0 for length and 1 for an abort.
+    /// with `value` 1 for abort; 20 queries stop and 22 consumes a terminal token.
     fn mos_text_http_event(
         id: u32,
         op: u32,
@@ -76,9 +73,9 @@ pub fn init(part: &[u8], binding: u64) -> Result<()> {
     }
 }
 
-/// A body's wire, prepared for this tokenizer and adopted with a decoder slot per row.
+/// Encode a body and give each row its decoder slot in one serialized call.
 pub fn open(body: &[u8], wire: &mut [u32], binding: usize) -> Result<u32> {
-    let mut bytes = wire.len() * 4;
+    let bytes = wire.len() * 4;
     // Safety: `body` is readable for its length and `wire` is writable for
     // `bytes`, which is what both entries state.
     let prepared = unsafe {
@@ -93,13 +90,7 @@ pub fn open(body: &[u8], wire: &mut [u32], binding: usize) -> Result<u32> {
     if prepared < 0 {
         return Err(status_of(prepared));
     }
-    bytes = prepared as usize;
-    // Safety: as above; the prepared length is what the component wrote.
-    let adopted = unsafe { mos_text_http_adopt(wire.as_mut_ptr().cast(), bytes, binding) };
-    if adopted < 0 {
-        return Err(status_of(adopted));
-    }
-    // Adoption places the first decoder ID after the four-word header.
+    // Preparation also gives each row its original decoder credit.
     Ok(wire[4])
 }
 

@@ -12,6 +12,33 @@ use crate::server::stage::{Connection, Phase, Refusal};
 use crate::{Error, Result};
 use alloc::vec::Vec;
 use core::fmt::{self, Write};
+use core::sync::atomic::{AtomicU64, Ordering};
+static ADMITTED: AtomicU64 = AtomicU64::new(0);
+static REJECTED: AtomicU64 = AtomicU64::new(0);
+
+/// Resolve the externally supplied model once, before tokenization or admission.
+pub fn openai_target(c: &mut Connection) -> core::result::Result<u64, Refusal> {
+    if c.instance != 0 { return Ok(c.instance); }
+    let range = body_range(c).ok_or(Refusal::Invalid)?;
+    let body: serde_json::Value = serde_json::from_slice(&c.input[range]).map_err(|_| Refusal::Invalid)?;
+    let model = body["model"].as_str().filter(|s| !s.is_empty()).ok_or(Refusal::Invalid)?;
+    c.streaming = match body.get("stream") {
+        None | Some(serde_json::Value::Null) => false,
+        Some(value) => value.as_bool().ok_or(Refusal::Invalid)?,
+    };
+    let chat = matches!(c.route, http::Route::OpenAi(true));
+    if chat != body.get("messages").is_some() || (!chat && body.get("prompt").is_none()) {
+        return Err(Refusal::Invalid);
+    }
+    if unsafe { crate::engine::first_instance() }.is_none() { return Err(Refusal::Unavailable); }
+    let id = unsafe { crate::engine::owner::registry::id_by_name(model.as_bytes()) }.map_err(|_| Refusal::Model)?;
+    let instance = unsafe { crate::engine::owner::registry::get(id) }.map_err(|_| Refusal::Unavailable)?;
+    if !matches!(instance.state(), crate::InstanceState::Ready | crate::InstanceState::Retained) {
+        return Err(Refusal::Unavailable);
+    }
+    c.instance = id;
+    Ok(id)
+}
 
 /// Grow only this request's storage. A refused allocation is retryable;
 /// callers have not consumed the socket bytes that need this extra room.
@@ -73,7 +100,7 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
         }
         if connection.phase == Phase::Head {
             connection.buffered_head = false;
-            match http::head(&own[..connection.have], connection.have, INPUT_BYTES) {
+            match http::head(&own[..connection.have], connection.have, http::HEAD_BYTES) {
                 Progress::Complete {
                     route,
                     body,
@@ -95,14 +122,22 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
                         token_interval_ms.unwrap_or(0).saturating_mul(1_000_000);
                     connection.name[..name.len()].copy_from_slice(name);
                     connection.named = name.len();
-                    connection.phase = Phase::Body;
+                    connection.phase = if body > http::BODY_BYTES {
+                        connection.refusal = Some(Refusal::Invalid);
+                        connection.read_eof = true;
+                        Phase::Adopt
+                    } else { Phase::Body };
                     // Keep already-read pipelined bytes, but do not reserve a
                     // maximum body for a small Content-Length.
                     let _ = input_resize(own, (used + body).max(connection.have));
                     moved += 1;
                 }
                 Progress::Invalid => {
-                    connection.phase = Phase::Lost;
+                    connection.read_eof = true;
+                    connection.length = connection.have;
+                    connection.body = 0;
+                    connection.refusal = Some(Refusal::Invalid);
+                    connection.phase = Phase::Adopt;
                     moved += 1;
                 }
                 Progress::Pending => {}
@@ -120,14 +155,32 @@ pub fn cancel_gone(
 ) -> usize {
     let mut cancelled = 0;
     for (index, c) in connections.iter_mut().enumerate() {
-        if !c.used || c.phase != Phase::Stream || c.live == 0 || c.cancelled {
-            continue;
+        if !c.used || c.cancelled || (c.live == 0 && c.phase != Phase::Head
+            && !matches!(c.route, http::Route::Generate(_) | http::Route::OpenAi(_))) { continue; }
+        let lost = c.gone || unsafe { stack::eof(index as u32) };
+        let stopped = matches!(c.route, http::Route::OpenAi(_)) && c.text_id != 0
+            && crate::server::text_binding::event(c.text_id, 20, 0, 0, &mut []).ok().flatten() == Some(1);
+        if !lost && !stopped { continue; }
+        c.gone |= lost;
+        // A prepared suffix owns decoder credits but no engine Requests.
+        if c.text_id != 0 && c.admitted_rows < c.count {
+            let mut at = c.length;
+            for _ in c.admitted_rows..c.count {
+                let id = u32::from_le_bytes(c.input[at..at + 4].try_into().unwrap());
+                let tokens = u32::from_le_bytes(c.input[at + 4..at + 8].try_into().unwrap());
+                crate::server::text_binding::drop(id);
+                at += (body::REQUEST_WORDS + tokens as usize) * 4;
+            }
         }
-        if !c.gone && !unsafe { stack::eof(index as u32) } {
-            continue;
-        }
-        c.gone = true;
-        if cancel(c.instance, c.session).is_ok() {
+        c.length += c.body;
+        c.body = 0;
+        c.state_tokens = 0;
+        c.count = c.admitted_rows;
+        if c.live == 0 {
+            c.text_id = 0;
+            c.phase = Phase::Lost;
+            c.cancelled = true;
+        } else if cancel(c.instance, c.session).is_ok() {
             c.cancelled = true;
             cancelled += 1;
         }
@@ -318,6 +371,12 @@ pub fn admit_body(
             });
         }
     }
+    ADMITTED.fetch_add(admitted as u64, Ordering::Relaxed);
+    if admitted == 0 && connection.admitted_rows == 0
+        && matches!(connection.route, http::Route::OpenAi(_)) && connection.refusal.is_none()
+    {
+        connection.refusal = refused.map(|error| if error == Error::Capacity { Refusal::Busy } else { Refusal::Unavailable });
+    }
     connection.live += admitted as u32;
     connection.admitted_rows += admitted as u32;
     if admitted != 0 {
@@ -431,7 +490,7 @@ pub fn drain(
         if connection.phase != Phase::Stream {
             continue;
         }
-        if !connection.head_sent {
+        if !connection.head_sent && connection.streaming {
             written += send(index, connection, http::SSE_HEAD);
             connection.head_sent = true;
         }
@@ -451,7 +510,9 @@ pub fn drain(
                     if connection.text_id != 0 {
                         // The decoder knows the output budget: its final token already
                         // returns the completed frame. Cancellation consumes no token.
-                        let op = if event.cancelled { 17 } else { 16 };
+                        let op = if event.cancelled { 17 }
+                            else if event.terminal && matches!(connection.route, http::Route::OpenAi(_)) { 22 }
+                            else { 16 };
                         let mut render = op;
                         loop {
                             let room = output.len() - http::CHUNK_HEAD - 2 - http::SSE_END.len();
@@ -465,14 +526,24 @@ pub fn drain(
                                 output.resize(required, 0);
                             }
                             if bytes <= room {
-                                frame = http::chunk(bytes, output).ok_or(Error::Capacity)?;
+                                if bytes != 0 {
+                                    if connection.streaming {
+                                        frame = http::chunk(bytes, output).ok_or(Error::Capacity)?;
+                                    } else {
+                                        let mut head = [0; 128];
+                                        let n = http::content_length(http::OK, bytes, "application/json", &mut head).ok_or(Error::Capacity)?;
+                                        written += send(index, connection, &head[..n]);
+                                        frame = http::CHUNK_HEAD..http::CHUNK_HEAD + bytes;
+                                        connection.head_sent = true;
+                                    }
+                                }
                                 break;
                             }
-                            render = if op == 16 { 18 } else { 19 };
+                            render = if matches!(op, 16 | 22) { 18 } else { 19 };
                         }
                     }
                     // A missing decoder still closes the body's final terminal.
-                    if last {
+                    if last && connection.streaming {
                         output.get_mut(frame.end..frame.end + http::SSE_END.len()).ok_or(Error::Capacity)?
                             .copy_from_slice(http::SSE_END);
                         frame.end += http::SSE_END.len();
@@ -579,7 +650,7 @@ fn write_operation(
     }
 }
 
-fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result {
+fn write_control(json: &mut Buffer<'_>, connection: &Connection, active: usize) -> fmt::Result {
     use crate::engine::{self, Management};
     use http::{Name, Route, Verb};
     let route = connection.route;
@@ -765,6 +836,39 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
             }
             json.write_str("]}")
         }
+        Route::Health | Route::Ready => json.write_str("{}"),
+        Route::Metrics => {
+            let cycles = crate::platform::processor::owner_cycles();
+            // Extend the owner's fixed-width PMU counter over successive scrapes.
+            static mut CYCLES: (u64, u64) = (0, 0);
+            let cycles = cycles.map(|(value, mask)| unsafe {
+                let state = &mut *core::ptr::addr_of_mut!(CYCLES);
+                state.1 = state.1.saturating_add(value.wrapping_sub(state.0) & mask);
+                state.0 = value;
+                state.1
+            });
+            for (name, kind, value) in [
+                ("cpu_cycles_total", "counter", cycles),
+                ("interrupts_total", "counter", crate::platform::processor::execution_counts().1),
+                ("active_connections", "gauge", Some(active as u64)),
+                ("requests_admitted_total", "counter", Some(ADMITTED.load(Ordering::Relaxed))),
+                ("requests_rejected_total", "counter", Some(REJECTED.load(Ordering::Relaxed))),
+            ] {
+                write!(json, "# TYPE modelos_{name} {kind}\nmodelos_{name} ")?;
+                if let Some(value) = value { writeln!(json, "{value}")?; } else { json.write_str("NaN\n")?; }
+            }
+            Ok(())
+        }
+        Route::Models => {
+            json.write_str("{\"object\":\"list\",\"data\":[")?;
+            for (index, (info, _, instance)) in unsafe { engine::owner::registry::entries() }.filter(|(_, _, i)| i.is_some()).enumerate() {
+                if index != 0 { json.write_char(',')?; }
+                let id = if info.copy { alloc::format!("native-copy-{}", info.id) }
+                    else { core::str::from_utf8(instance.unwrap().image().name()).unwrap_or("unknown").into() };
+                write!(json, "{{\"id\":{},\"object\":\"model\",\"created\":0,\"owned_by\":\"modelos\"}}", serde_json::to_string(&id).map_err(|_| fmt::Error)?)?;
+            }
+            json.write_str("]}")
+        }
         Route::ServerInfo => json.write_str("{\"internal_states\":[]}"),
         Route::Stats => {
             let cycles = crate::platform::processor::owner_cycles();
@@ -788,12 +892,11 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection) -> fmt::Result 
 /// Frame and send one control or refusal response per connection.
 pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
     let mut moved = 0;
+    let active = connections.iter().filter(|c| c.used).count();
     for (index, c) in connections.iter_mut().enumerate() {
         let control = c.phase == Phase::Body
-            && !matches!(c.route, http::Route::Generate(_))
-            && (c.body == 0
-                || matches!(c.route, http::Route::PolicyObject { .. } | http::Route::Train(_))
-                    && c.have >= c.length.saturating_add(c.body));
+            && !matches!(c.route, http::Route::Generate(_) | http::Route::OpenAi(_))
+            && c.have >= c.length.saturating_add(c.body);
         let refusal = (c.phase == Phase::Adopt).then_some(c.refusal).flatten();
         if !c.used || (!control && refusal.is_none()) {
             continue;
@@ -804,7 +907,17 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                 used: 0,
             };
             let instance = c.instance;
+            if refusal.is_some() { REJECTED.fetch_add(1, Ordering::Relaxed); }
             let (status, written) = match refusal {
+                Some(refusal) if matches!(c.route, http::Route::OpenAi(_)) => {
+                    let (status, kind, code, message) = match refusal {
+                        Refusal::Busy | Refusal::KvState { .. } => (http::TOO_MANY, "rate_limit_error", "capacity_exceeded", "Request capacity is exhausted"),
+                        Refusal::Unavailable => (http::UNAVAILABLE, "server_error", "model_unavailable", "Model is unavailable"),
+                        Refusal::Model => (http::NOT_FOUND, "invalid_request_error", "model_not_found", "Unknown model"),
+                        _ => (http::BAD_REQUEST, "invalid_request_error", "invalid_request", "Malformed request, unsupported parameters or context exceeded"),
+                    };
+                    (status, write!(json, "{{\"error\":{{\"message\":\"{message}\",\"type\":\"{kind}\",\"param\":null,\"code\":\"{code}\"}}}}"))
+                }
                 Some(Refusal::KvState { tokens }) => (
                     http::INSUFFICIENT_STORAGE,
                     write!(&mut json, "{{\"error\":\"kv_state_refused\",\"instance\":{instance},\"state_tokens\":{tokens}}}"),
@@ -813,15 +926,20 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                     http::BAD_REQUEST,
                     write!(&mut json, "{{\"error\":\"context_exceeded\",\"instance\":{instance},\"state_tokens\":{tokens},\"max_state_tokens\":{ceiling}}}"),
                 ),
-                Some(Refusal::Invalid) => (
+                Some(Refusal::Invalid | Refusal::Busy | Refusal::Unavailable | Refusal::Model) => (
                     http::BAD_REQUEST,
                     write!(&mut json, "{{\"error\":\"request_refused\",\"instance\":{instance}}}"),
                 ),
-                None if c.route != http::Route::Unknown => (http::OK, write_control(&mut json, c)),
+                None if c.route != http::Route::Unknown => {
+                    let ready = c.route != http::Route::Ready || unsafe { crate::engine::owner::registry::entries() }
+                        .any(|(_, _, i)| i.is_some_and(|i| i.state() == crate::InstanceState::Ready));
+                    (if ready { http::OK } else { http::UNAVAILABLE }, write_control(&mut json, c, active))
+                }
                 None => (http::NOT_FOUND, Ok(())),
             };
             let mut head = [0; 128];
-            let count = http::content_length(status, json.used, &mut head).unwrap();
+            let mime = if c.route == http::Route::Metrics { "text/plain; version=0.0.4; charset=utf-8" } else { "application/json" };
+            let count = http::content_length(status, json.used, mime, &mut head).ok_or(Error::Capacity)?;
             if written.is_err() || c.unsent.try_reserve(count + json.used).is_err() {
                 lose_reply(c);
                 return Err(Error::Capacity);
@@ -839,6 +957,11 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                 crate::server::text_binding::drop(c.text_id);
             }
             c.served = true;
+            if c.have < c.length.saturating_add(c.body) {
+                c.length = c.have;
+                c.body = 0;
+                c.read_eof = true;
+            }
             c.restart();
         }
         moved += usize::from(count != 0);

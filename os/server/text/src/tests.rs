@@ -28,7 +28,6 @@ fn open(binding: usize, prompt: &str, output: u32) -> Vec<u32> {
                               wire.len() * 4, binding)
     };
     assert!(bytes > 0);
-    assert_eq!(unsafe { mos_text_http_adopt(wire.as_mut_ptr().cast(), bytes as usize, binding) }, bytes);
     wire.truncate(bytes as usize / 4);
     wire
 }
@@ -51,6 +50,7 @@ fn identical_owned_bytes_share_a_tokenizer_without_truncating_live_slots() {
         let mut wire=[0u32;64];
         assert_eq!(unsafe { mos_text_http_prepare(body.as_ptr(),body.len(),
             wire.as_mut_ptr().cast(),wire.len()*4,1) },expected);
+        if expected > 0 { let mut at=4; for _ in 0..wire[3] { mos_text_http_drop(wire[at]); at+=3+wire[at+1] as usize; } }
     }
     let first=tokenizer(1);
     let held=unsafe { (&*std::ptr::addr_of!(TOKENIZERS))[0].unwrap() };
@@ -154,19 +154,6 @@ fn cumulative_frames_report_actual_size_and_retries_keep_one_publication() {
         assert_eq!(row["meta_info"]["finish_reason"].is_null(), sequence != 1148);
     }
     assert!(grew);
-    let required = unsafe {
-        mos_text_http_event(id, 18, 1148, 1, output.as_mut_ptr(), output.len())
-    };
-    assert!(required > 0);
-    output.resize(required as usize, 0);
-    let bytes = unsafe {
-        mos_text_http_event(id, 18, 1148, 1, output.as_mut_ptr(), output.len())
-    };
-    assert_eq!(bytes, required);
-    let row: serde_json::Value =
-        serde_json::from_slice(&output[6..bytes as usize - 2]).unwrap();
-    assert_eq!(row["meta_info"]["finish_reason"]["length"], 1148);
-    assert_eq!(row["output_ids"].as_array().unwrap().len(), 1148);
     mos_text_http_drop(id);
 }
 
@@ -207,4 +194,59 @@ fn final_token_decodes_complete_utf8_and_render_retries_keep_length_or_abort() {
         assert_eq!(row["meta_info"]["finish_reason"], serde_json::json!({"type":"abort"}));
     }
     mos_text_http_drop(id);
+}
+
+#[test]
+fn api_streams_json_stops_and_parameter_refusals_share_decoder_ownership() {
+    let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let mut json: serde_json::Value = serde_json::from_slice(&input("same")).unwrap();
+    json["model"]["vocab"] = serde_json::json!({"<unk>":0,"same":1,"<|im_start|>":2});
+    bind(&serde_json::to_vec(&json).unwrap(), 1, 4);
+    let prepare = |body: serde_json::Value| {
+        let body = serde_json::to_vec(&body).unwrap(); let mut wire = [0u32; 256];
+        let bytes = unsafe { mos_text_http_prepare(body.as_ptr(), body.len(), wire.as_mut_ptr().cast(), wire.len()*4, 1) };
+        (bytes, wire)
+    };
+    for chat in [false, true] { for streaming in [false, true] {
+        let mut body = serde_json::json!({"model":"fixture","stream":streaming,"max_tokens":2,"stream_options":{"include_usage":true}});
+        if chat { body["messages"] = serde_json::json!([{"role":"user","content":"same"}]); }
+        else { body["prompt"] = "same".into(); }
+        let (n, wire) = prepare(body.clone()); assert!(n > 0); let id = wire[4];
+        let mut out = [0u8; 2048];
+        for sequence in 1..=2 {
+            let n = unsafe { mos_text_http_event(id, 16, sequence, 1, out.as_mut_ptr(), 1) };
+            if !streaming && sequence == 1 { assert_eq!(n, 0); continue; }
+            assert!(n > 1);
+            let n = unsafe { mos_text_http_event(id, 18, sequence, 1, out.as_mut_ptr(), out.len()) } as usize;
+            let data: serde_json::Value = if streaming {
+                serde_json::from_slice(out[..n].split(|b| *b == b'\n').next().unwrap().strip_prefix(b"data: ").unwrap()).unwrap()
+            } else { serde_json::from_slice(&out[..n]).unwrap() };
+            assert_eq!(data["choices"][0]["finish_reason"], if sequence == 2 { serde_json::json!("length") } else { serde_json::Value::Null });
+            if streaming && sequence == 2 { assert!(std::str::from_utf8(&out[..n]).unwrap().contains("\"choices\":[]")); }
+            if !streaming { assert_eq!(data["usage"]["completion_tokens"], 2); }
+            let saved = out[..n].to_vec();
+            assert_eq!(unsafe { mos_text_http_event(id, 16, sequence, 1, out.as_mut_ptr(), out.len()) }, n as i32);
+            assert_eq!(&out[..n], saved);
+        }
+        mos_text_http_drop(id);
+        for (key, value) in [("temperature", serde_json::json!(0.5)), ("top_p", serde_json::json!(0.9)), ("stream", serde_json::json!(1)),
+            ("max_tokens", serde_json::json!(0)), ("stop", serde_json::json!([""])), ("n", serde_json::json!(2))] {
+            let mut invalid = body.clone(); invalid[key] = value; assert_eq!(prepare(invalid).0, -1);
+        }
+    }}
+    let (_, wire) = prepare(serde_json::json!({"model":"fixture","prompt":"same","stream":true,"max_tokens":8,"stop":"same same"}));
+    let id=wire[4]; let mut out=[0u8;2048];
+    let n=unsafe {mos_text_http_event(id,16,1,1,out.as_mut_ptr(),out.len())};
+    assert!(n>0); assert!(!std::str::from_utf8(&out[..n as usize]).unwrap().contains("same"));
+    assert_eq!(unsafe {mos_text_http_event(id,16,2,1,out.as_mut_ptr(),out.len())},0);
+    assert_eq!(unsafe {mos_text_http_event(id,20,0,0,out.as_mut_ptr(),out.len())},1);
+    let n=unsafe {mos_text_http_event(id,17,2,1,out.as_mut_ptr(),out.len())};
+    let row:serde_json::Value=serde_json::from_slice(&out[6..n as usize-2]).unwrap();
+    assert_eq!(row["choices"][0]["finish_reason"],"stop"); assert_eq!(row["choices"][0]["text"],"");
+    mos_text_http_drop(id);
+    let (_, wire) = prepare(serde_json::json!({"model":"fixture","prompt":"same","max_tokens":8}));
+    let n=unsafe {mos_text_http_event(wire[4],22,1,1,out.as_mut_ptr(),out.len())};
+    let row:serde_json::Value=serde_json::from_slice(&out[..n as usize]).unwrap();
+    assert_eq!(row["choices"][0]["finish_reason"],"length"); assert_eq!(row["usage"]["completion_tokens"],1);
+    mos_text_http_drop(wire[4]);
 }

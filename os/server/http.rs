@@ -61,6 +61,12 @@ pub enum Verb {
 pub enum Route {
     /// `POST /generate` and `POST /generate/<instance>`; carries the ordinal.
     Generate(u64),
+    /// OpenAI completions; true selects chat messages.
+    OpenAi(bool),
+    Models,
+    Health,
+    Ready,
+    Metrics,
     /// `GET /modelos/control/native-images`: the catalogue's Image list.
     NativeImages,
     /// `GET /modelos/control/stats`: the Instance snapshot every scene
@@ -168,6 +174,12 @@ fn route_of(method: &str, path: &str) -> Option<Route> {
     let Some(control) = path.strip_prefix("/modelos/control/") else {
         return Some(match (method, path) {
             ("POST", "/generate") => Route::Generate(0),
+            ("POST", "/v1/completions") => Route::OpenAi(false),
+            ("POST", "/v1/chat/completions") => Route::OpenAi(true),
+            ("GET", "/v1/models") => Route::Models,
+            ("GET", "/healthz") => Route::Health,
+            ("GET", "/readyz") => Route::Ready,
+            ("GET", "/metrics") => Route::Metrics,
             ("POST", "/flush_cache") => Route::FlushCache,
             ("GET", "/modelos_stats") => Route::Stats,
             ("GET", "/server_info") => Route::ServerInfo,
@@ -292,6 +304,7 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
     let mut request = httparse::Request::new(&mut headers);
     match request.parse(buffered) {
         Ok(httparse::Status::Complete(used)) => {
+            if used > capacity { return Progress::Invalid; }
             let (Some(method), Some(path)) = (request.method, request.path) else {
                 return Progress::Invalid;
             };
@@ -353,15 +366,16 @@ pub const NOT_FOUND: &[u8] = b"HTTP/1.1 404 Not Found\r\n";
 /// A `/generate` whose KV growth no reclaimable memory could back
 /// (`serve::reply`).
 pub const INSUFFICIENT_STORAGE: &[u8] = b"HTTP/1.1 507 Insufficient Storage\r\n";
-/// A `/generate` its Instance refuses for good, its context exceeded among
-/// them (`serve::reply`).
+/// An API request that exceeds current admission capacity.
+pub const TOO_MANY: &[u8] = b"HTTP/1.1 429 Too Many Requests\r\n";
+pub const UNAVAILABLE: &[u8] = b"HTTP/1.1 503 Service Unavailable\r\n";
 pub const BAD_REQUEST: &[u8] = b"HTTP/1.1 400 Bad Request\r\n";
 
-/// A complete JSON response with its `Content-Length`, under `status`.
-pub fn content_length(status: &[u8], value: usize, out: &mut [u8]) -> Option<usize> {
+/// A complete response head with the payload's type and length.
+pub fn content_length(status: &[u8], value: usize, mime: &str, out: &mut [u8]) -> Option<usize> {
     out.get_mut(..status.len())?.copy_from_slice(status);
     let mut buffer = Buffer { bytes: out, used: status.len() };
-    write!(buffer, "Content-Type: application/json\r\nContent-Length: {value}\r\nConnection: keep-alive\r\n\r\n").ok()?;
+    write!(buffer, "Content-Type: {mime}\r\nContent-Length: {value}\r\nConnection: keep-alive\r\n\r\n").ok()?;
     Some(buffer.used)
 }
 

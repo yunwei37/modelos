@@ -15,9 +15,22 @@ struct Request {
     text: String,
     index: usize,
     budget: usize,
+    api: Option<Api>,
     /// Exact immutable tokenizer borrowed by this stream. A later Image
     /// rebind cannot change the vocabulary used to finish this Request.
     tokenizer: &'static Tokenizer,
+}
+struct Api {
+    id: u64,
+    chat: bool,
+    streaming: bool,
+    model: String,
+    prompt_tokens: usize,
+    stops: Vec<String>,
+    stopped: bool,
+    emitted: usize,
+    frame_start: usize,
+    include_usage: bool,
 }
 /// One owned immutable input and the upstream tokenizer it produced.
 #[derive(Clone, Copy)]
@@ -28,6 +41,7 @@ struct BoundTokenizer {
 // The host serializes all entry points; no table borrow survives a call.
 static mut TOKENIZERS: Vec<Option<BoundTokenizer>> = Vec::new();
 static mut REQUESTS: Vec<Option<Request>> = Vec::new();
+static mut NEXT_COMPLETION: u64 = 1;
 
 // The host library keeps its normal OS backend. Only the role staticlib
 // provides std's libc entropy call through the same upstream hardware backend.
@@ -89,12 +103,67 @@ pub unsafe extern "C" fn mos_text_http_prepare(
             Ok(value) => value,
             Err(_) => return -1,
         };
-    let params = &body["sampling_params"];
-    let Some(budget) = params["max_new_tokens"].as_u64()
+    let api = body.get("prompt").is_some() || body.get("messages").is_some();
+    let params = if api { &body } else { &body["sampling_params"] };
+    let Some(budget) = params[if api { "max_tokens" } else { "max_new_tokens" }].as_u64()
+        .or_else(|| (api && params.get("max_tokens").is_none()).then_some(16))
         .and_then(|n| u32::try_from(n).ok()).filter(|n| *n != 0)
     else { return -1; };
-    if body["stream"] != true || params["temperature"].as_f64().unwrap_or(0.0) != 0.0 {
-        return -1;
+    // The original runner is greedy. Refuse unsupported sampling rather than ignore it.
+    if params.get("temperature").is_some_and(|v| !v.is_null() && v.as_f64() != Some(0.0))
+        || params.get("top_p").is_some_and(|v| !v.is_null() && v.as_f64() != Some(1.0))
+        || (!api && body["stream"] != true)
+    { return -1; }
+    let mut config = None;
+    if api {
+        let Some(model) = body["model"].as_str().filter(|s| !s.is_empty()) else { return -1; };
+        let streaming = match body.get("stream") {
+            None | Some(serde_json::Value::Null) => false,
+            Some(v) => match v.as_bool() { Some(v) => v, None => return -1 },
+        };
+        if body.get("n").is_some_and(|v| !v.is_null() && v.as_u64() != Some(1))
+            || ["tools", "tool_choice", "functions", "function_call", "response_format", "logprobs", "best_of", "suffix", "max_completion_tokens"]
+                .iter().any(|k| body.get(*k).is_some_and(|v| !v.is_null()))
+            || ["frequency_penalty", "presence_penalty"].iter().any(|k| body.get(*k).is_some_and(|v| !v.is_null() && v.as_f64() != Some(0.0)))
+            || body.get("echo").is_some_and(|v| !v.is_null() && v != false)
+        { return -1; }
+        let stops = match body.get("stop") {
+            None | Some(serde_json::Value::Null) => Vec::new(),
+            Some(serde_json::Value::String(s)) if !s.is_empty() => vec![s.clone()],
+            Some(v) => match serde_json::from_value::<Vec<String>>(v.clone()) {
+                Ok(v) if v.len() <= 4 && v.iter().all(|s| !s.is_empty()) => v,
+                _ => return -1,
+            },
+        };
+        let include_usage = match body.get("stream_options") {
+            None | Some(serde_json::Value::Null) => false,
+            Some(v) if v.is_object() => match v.get("include_usage") {
+                None | Some(serde_json::Value::Null) => false,
+                Some(v) => match v.as_bool() { Some(v) => v, None => return -1 },
+            },
+            _ => return -1,
+        };
+        config = Some(Api { id: 0, chat: body.get("messages").is_some(), streaming, model: model.into(),
+            prompt_tokens: 0, stops, stopped: false, emitted: 0, frame_start: 0, include_usage });
+        let prompt = if let Some(messages) = body.get("messages") {
+            // All currently served Qwen Images use the same ChatML transcript.
+            if tokenizer.token_to_id("<|im_start|>").is_none()
+                || body["chat_template_kwargs"]["enable_thinking"] == true
+            { return -1; }
+            let Some(messages) = messages.as_array().filter(|v| !v.is_empty()) else { return -1; };
+            let mut prompt = String::new();
+            for message in messages {
+                let (Some(role @ ("system" | "user" | "assistant")), Some(content)) =
+                    (message["role"].as_str(), message["content"].as_str()) else { return -1; };
+                prompt.push_str(&format!("<|im_start|>{role}\n{content}<|im_end|>\n"));
+            }
+            prompt.push_str("<|im_start|>assistant\n<think>\n\n</think>\n\n");
+            prompt
+        } else {
+            let Some(prompt) = body["prompt"].as_str().filter(|s| !s.is_empty()) else { return -1; };
+            prompt.into()
+        };
+        body["text"] = prompt.into();
     }
     let (encodings, ids) = if !body["text"].is_null() {
         let texts = match body["text"].take() {
@@ -131,7 +200,7 @@ pub unsafe extern "C" fn mos_text_http_prepare(
     };
 
     let encoded = encodings.iter().map(|value| value.get_ids()).chain(ids.iter().map(Vec::as_slice));
-    if encoded.clone().any(|e| e.is_empty()) {
+    if encoded.clone().any(|e| e.is_empty()) || encodings.len() + ids.len() > 128 {
         return -7;
     }
     let words = 4 + encoded.clone().map(|e| 3 + e.len()).sum::<usize>();
@@ -139,6 +208,10 @@ pub unsafe extern "C" fn mos_text_http_prepare(
     if bytes > capacity || bytes > i32::MAX as usize {
         return -5;
     }
+    let requests = unsafe { &mut *std::ptr::addr_of_mut!(REQUESTS) };
+    let count = encodings.len() + ids.len();
+    if requests.iter().filter(|r| r.is_none()).take(count).count() != count { return -11; }
+    let mut slots = requests.iter_mut().enumerate().filter(|(_, r)| r.is_none());
     let mut at = 0;
     let mut write = |word: u32| {
         let raw = word.to_le_bytes();
@@ -148,9 +221,18 @@ pub unsafe extern "C" fn mos_text_http_prepare(
     for word in [0x31534f4d, 9, (words as u32 - 4) * 4, (encodings.len() + ids.len()) as u32] {
         write(word);
     }
-    // The owner assigns decoder IDs when it adopts the encoder's wire.
-    for encoding in encoded {
-        for word in [0, encoding.len() as u32, budget as u32] {
+    // Encode and adopt in this serialized call; no second table or prepared config survives it.
+    for (index, encoding) in encoded.enumerate() {
+        let (slot, request) = slots.next().unwrap();
+        let mut api = config.take();
+        if let Some(api) = &mut api {
+            api.prompt_tokens = encoding.len();
+            api.id = NEXT_COMPLETION;
+            NEXT_COMPLETION += 1;
+        }
+        *request = Some(Request { stream: tokenizer.decode_stream(true), ids: Vec::new(),
+            text: String::new(), index, budget: budget as usize, api, tokenizer });
+        for word in [slot as u32 + 1, encoding.len() as u32, budget as u32] {
             write(word);
         }
         for &word in encoding {
@@ -178,33 +260,6 @@ pub extern "C" fn mos_text_http_available() -> usize {
     unsafe { &mut *std::ptr::addr_of_mut!(REQUESTS) }.iter().filter(|entry| entry.is_none()).count()
 }
 
-/// # Safety
-/// `wire` must be writable for `bytes` bytes during this serialized owner call.
-/// It contains the fenced result of `mos_text_http_prepare`, not live IDs.
-#[no_mangle]
-pub unsafe extern "C" fn mos_text_http_adopt(wire: *mut u8, bytes: usize, binding: usize) -> i32 {
-
-    let tokenizer = tokenizer(binding);
-    let wire = std::slice::from_raw_parts_mut(wire, bytes).as_chunks_mut::<4>().0;
-    let count = u32::from_le_bytes(wire[3]) as usize;
-    let requests = unsafe { &mut *std::ptr::addr_of_mut!(REQUESTS) };
-    if requests.iter().filter(|request| request.is_none()).take(count).count() != count {
-        return -11; // EAGAIN: no owner table or prepared wire changed.
-    }
-    let mut at = 4;
-    for (index, (slot, request)) in requests.iter_mut().enumerate()
-        .filter(|(_, request)| request.is_none()).take(count).enumerate() {
-        let tokens = u32::from_le_bytes(wire[at + 1]) as usize;
-        let budget = u32::from_le_bytes(wire[at + 2]) as usize;
-        wire[at] = (slot as u32 + 1).to_le_bytes();
-        *request = Some(Request {
-            stream: tokenizer.decode_stream(true), ids: Vec::new(), text: String::new(),
-            index, budget, tokenizer,
-        });
-        at += 3 + tokens;
-    }
-    bytes as i32
-}
 #[derive(Serialize)]
 struct SseFinish {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -229,7 +284,7 @@ struct SseEvent<'a> {
 
 /// Counts above capacity request buffer growth, not copied bytes. Op 16
 /// consumes a token and finishes at the budget; 17 aborts without a token.
-/// Ops 18/19 render the same token/abort frame without consuming again.
+/// Ops 18/19 retry rendering; 20 queries a matched stop; 22 marks the engine's final token.
 /// # Safety
 /// `output` must be writable for `capacity` bytes during this serialized call.
 #[no_mangle]
@@ -250,12 +305,15 @@ pub unsafe extern "C" fn mos_text_http_event(
         Some(value) => value,
         None => return -7,
     };
-    if op == 16 {
+    if op == 20 { return i32::from(request.api.as_ref().is_some_and(|api| api.stopped)); }
+    if op == 22 { request.budget = sequence as usize; }
+    if matches!(op, 16 | 22) && !request.api.as_ref().is_some_and(|api| api.stopped) {
         let sequence = sequence as usize;
         if sequence == request.ids.len() && request.ids.last() == Some(&value) {
             // Same publication retried after an allocation/framing refusal.
         } else if sequence == request.ids.len() + 1 && request.ids.len() < request.budget {
 
+            if let Some(api) = &mut request.api { api.frame_start = api.emitted; }
             request.ids.push(value);
             if request.ids.len() == request.budget {
                 request.text = match request.tokenizer.decode(&request.ids, true) {
@@ -273,11 +331,62 @@ pub unsafe extern "C" fn mos_text_http_event(
         } else {
             return -6;
         }
-    } else if !matches!(op, 17 | 18 | 19) {
+    } else if !matches!(op, 16 | 17 | 18 | 19 | 22) {
         return -6;
     }
 
     let aborted = matches!(op, 17 | 19);
+    if op == 17 { if let Some(api) = &mut request.api { api.frame_start = api.emitted; } }
+    let mut writer = Cursor::new(std::slice::from_raw_parts_mut(output, capacity));
+    let rendered = if let Some(api) = &mut request.api {
+        if matches!(op, 16 | 22) && !api.stopped {
+            let stop = api.stops.iter().filter_map(|s| request.text.find(s)).min();
+            let eos = ["<|im_end|>", "<|endoftext|>"].iter()
+                .any(|s| request.tokenizer.token_to_id(s) == Some(value));
+            if let Some(at) = stop { request.text.truncate(at); }
+            api.stopped = stop.is_some() || eos;
+        }
+        let terminal = aborted || request.ids.len() == request.budget;
+        if (api.stopped && !terminal) || (!api.streaming && !terminal) { return 0; }
+        let finish = if api.stopped || aborted { Some("stop") }
+            else if terminal { Some("length") } else { None };
+        // Hold a possible stop prefix until the next token, so split stops never leak.
+        let mut end = request.text.len();
+        if !terminal {
+            let held = api.stops.iter().flat_map(|s| s.char_indices().skip(1).map(move |(n, _)| &s[..n]))
+                .filter(|prefix| request.text.ends_with(prefix)).map(str::len).max().unwrap_or(0);
+            end -= held;
+        }
+        let delta = &request.text[api.frame_start.min(end)..end];
+        let choice = if api.chat {
+            if api.streaming { serde_json::json!({"index":0,"delta":{"role":"assistant","content":delta},"finish_reason":finish}) }
+            else { serde_json::json!({"index":0,"message":{"role":"assistant","content":request.text},"finish_reason":finish,"logprobs":null}) }
+        } else { serde_json::json!({"index":0,"text":if api.streaming { delta } else { &request.text },"finish_reason":finish,"logprobs":null}) };
+        let usage = serde_json::json!({"prompt_tokens":api.prompt_tokens,"completion_tokens":request.ids.len(),
+            "total_tokens":api.prompt_tokens + request.ids.len()});
+        let mut data = serde_json::json!({"id":format!("{}-{}", if api.chat { "chatcmpl" } else { "cmpl" }, api.id),"object":if api.chat {
+            if api.streaming { "chat.completion.chunk" } else { "chat.completion" }
+        } else { "text_completion" },"created":0,"model":api.model,"choices":[choice]});
+        if !api.streaming { data["usage"] = usage.clone(); }
+        else if api.include_usage { data["usage"] = serde_json::Value::Null; }
+        let result = (|| -> std::io::Result<()> {
+            if api.streaming { writer.write_all(b"data: ")?; }
+            serde_json::to_writer(&mut writer, &data)?;
+            if api.streaming {
+                writer.write_all(b"\n\n")?;
+                if terminal && api.include_usage {
+                    data["choices"] = serde_json::json!([]);
+                    data["usage"] = usage;
+                    writer.write_all(b"data: ")?;
+                    serde_json::to_writer(&mut writer, &data)?;
+                    writer.write_all(b"\n\n")?;
+                }
+            }
+            Ok(())
+        })();
+        if result.is_ok() { api.emitted = end; }
+        result
+    } else {
     let finish_reason = if aborted || request.ids.len() == request.budget {
         Some(SseFinish {
             length: (!aborted).then_some(request.ids.len()),
@@ -295,12 +404,13 @@ pub unsafe extern "C" fn mos_text_http_event(
         output_ids: &request.ids,
         text: &request.text,
     };
-    // Serialize borrowed state straight into the bridge's reusable buffer.
-    let mut writer = Cursor::new(std::slice::from_raw_parts_mut(output, capacity));
-    if writer.write_all(b"data: ").is_err()
-        || serde_json::to_writer(&mut writer, &data).is_err()
-        || writer.write_all(b"\n\n").is_err()
-    {
+        (|| -> std::io::Result<()> {
+            writer.write_all(b"data: ")?;
+            serde_json::to_writer(&mut writer, &data)?;
+            writer.write_all(b"\n\n")
+        })()
+    };
+    if rendered.is_err() {
         return i32::try_from(capacity.saturating_mul(2).saturating_add(1)).unwrap_or(-5);
     }
     // The HTTP owner still has to publish this terminal event and run cleanup.

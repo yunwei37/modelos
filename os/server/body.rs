@@ -16,8 +16,7 @@
 //! ```
 //!
 //! Validate the complete wire layout before admitting its rows. A refused
-//! admission retains its suffix. Zero IDs belong to prepared text wires;
-//! adoption assigns decoder IDs before Core reads them.
+//! admission retains its suffix. Text encoding assigns decoder IDs before Core reads the wire.
 
 use crate::{Error, Result};
 

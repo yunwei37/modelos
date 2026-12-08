@@ -27,7 +27,7 @@ request order or transforming host and guest clocks.
 - Serving calls the one `net::stack` directly, polling with the owner's
   round time. Tests supply the NIC ABI under a real client, so they run
   the same admission over real TCP.
-- The kernel prepares/adopts JSON through the original text component before
+- The kernel encodes/adopts JSON in one call to the original text component before
   Core decodes that exact wire and owns its prompts. An explicit generate
   ordinal selects that Instance, not the next registry entry. Admission pairs
   the resolved registry ID with that Instance and retains the ID in its
@@ -136,3 +136,38 @@ Training control uses `POST`, `GET` and `DELETE` on
 body, then delegates to the original engine owner; replying never drives a GPU.
 The retained Program and operand ABI, exclusive Instance lifetime and training
 scope are documented in [the engine interface](../engine/README.md).
+
+`POST /v1/completions` accepts a string `prompt`; `POST /v1/chat/completions`
+accepts nonempty `messages` with string content and system/user/assistant roles.
+Both select the registry's model name (or `native-copy-<id>`), as listed by
+`GET /v1/models`. Chat uses the existing Qwen ChatML transcript with thinking
+disabled; tokenizers without its markers are refused. Tool calls and structured
+output are refused. The original engine is greedy: omitted/null temperature or
+`temperature: 0` and omitted/null `top_p` or `top_p: 1` are supported; other
+sampling values return a 400 error rather than being ignored. `max_tokens` is a
+positive u32 (default 16); one choice is served per request. Completion prompt
+batches, token-ID prompts and non-string message content return 400.
+
+The API defaults to one JSON response with prompt/completion/total usage.
+`stream: true` selects SSE deltas and the original `[DONE]` terminator;
+`stream_options.include_usage` adds a terminal usage chunk. `finish_reason` is
+`length` at the budget or `stop` for an EOS/stop sequence. Up to four nonempty
+stop strings are supported, including sequences split across token boundaries;
+possible stop prefixes are withheld. A matched stop cancels the existing engine
+Request and the final reply follows its terminal cancellation event. Response
+IDs are unique within this boot; creation times are zero because this component
+has no wall-clock input. Invalid input returns an error object; missing models
+return 404, exhausted admission capacity 429, and unavailable models 503.
+Legacy `/generate` retains its original waiting/admission and SSE dialect.
+
+`GET /healthz` returns 200 while the owner serves HTTP. `GET /readyz` returns
+200 when a registered Instance is Ready, otherwise 503. Neither drives work.
+`GET /metrics` uses Prometheus text 0.0.4 and exposes owner CPU cycles and
+interrupts, currently accepted connections, successfully admitted engine rows
+and final rejected HTTP requests. Admission retries do not count as rejections.
+Missing hardware observations are NaN. The cycle counter extends its hardware
+mask at each scrape, so it must be sampled before a full hardware wrap.
+`/modelos_stats` keeps its existing JSON fields, sampling and diagnostic drain.
+Disconnected waiters release their decoder credits; a partially admitted batch
+also drops its pending suffix before cancelling only that connection's session.
+Accepted engine work retains the original Step/fence and terminal release path.
