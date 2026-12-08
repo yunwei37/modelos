@@ -102,7 +102,9 @@ Regular sparse K/V planes with an exact row width reclaim finished requests' blo
 The owner holds new Steps and admission while accepted work and prefix copies
 drain, retains every block overlapping a request or saved/borrowed prefix span,
 and frees unused blocks only after their TLB invalidation completes. Heads and
-irregular state banks remain mapped until park or retirement. Retained GPU
+fixed state banks remain mapped until park or retirement. Irregular tail blocks
+are reclaimed once the last request and saved/borrowed prefix release their span;
+no per-row geometry is inferred for a live irregular span. Retained GPU
 faults retry in FIFO batches of at most one hardware ring drain per owner pass.
 
 The RAM state Object and its mapping stay owned by the same Resources across

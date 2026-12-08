@@ -333,11 +333,11 @@ impl KvTail {
             index: plane * self.per_plane + index,
         })
     }
-    /// Heads and irregular state banks stay backed. A regular plane's block
-    /// stays while any request or prefix owns even one of its token rows.
+    /// Heads stay backed. Irregular tails stay while any span is live; regular
+    /// blocks stay while a request or prefix owns any of their token rows.
     pub(crate) fn retained<const P: usize>(&self, pool: &KvPool<P>, address: u64, bytes: u64) -> bool {
-        if self.row_bytes == 0 { return true; }
         let Some(touch) = self.touch(address) else { return true; };
+        if self.row_bytes == 0 { return pool.uses_rows(0, u64::MAX); }
         let base = self.va + self.prefix + (touch.index / self.per_plane) * self.stride;
         pool.uses_rows((address - base) / self.row_bytes, (address + bytes - base).div_ceil(self.row_bytes))
     }
@@ -923,6 +923,8 @@ mod tests {
     fn the_heads_map_from_the_pool_and_a_placed_extent_joins_the_kv_range() {
         let mut f = fixture();
         let padded = KvTail::from_layouts(VA, &layout(32, 0x2100), &layout(255, 0x10100), 0x4000).unwrap();
+        let request = f.pool.reserve(&mut f.memory, crate::Handle { slot: 0 }, crate::memory::state::kv::KvDemand { tokens: 16 }).unwrap();
+        let prefix = request.prefix(1, &[7]);
         assert!(padded.retained(&f.pool, VA + 0x8000, 0x4000));
         f.map_heads();
         // Plane 0's head at the pool's start, plane 1's after it in the
@@ -943,13 +945,8 @@ mod tests {
         }
         assert_eq!(f.memory.free(pool.id), Err(Error::Busy));
         let heads = f.tail.mappings();
-        assert_eq!(
-            heads
-                .iter()
-                .map(|m| (m.virtual_address(), m.object_offset(), m.bytes()))
-                .collect::<Vec<_>>(),
-            [(VA, 0, 0x3000), (VA + 0x10000, 0x3000, 0x3000)]
-        );
+        assert_eq!(heads.iter().map(|m| (m.virtual_address(), m.object_offset(), m.bytes())).collect::<Vec<_>>(),
+            [(VA, 0, 0x3000), (VA + 0x10000, 0x3000, 0x3000)]);
         // The KV's range spans the pool's VA; a region in an unplaced tail
         // resolves to nothing, a head's to its Mapping.
         let range = MappedRange::over(heads[0], &heads[1..], 0, f.tail.range.bytes());
@@ -964,13 +961,18 @@ mod tests {
         assert_eq!(run.len(), 3);
         let range = MappedRange::over(run[0], &run[1..], 0, f.tail.range.bytes());
         let placed = range.mappings().find(|m| m.object() == block.id).unwrap();
-        assert_eq!(
-            (placed.object(), placed.virtual_address(), placed.bytes()),
-            (block.id, VA + 0x18000, 0x4000)
-        );
+        assert_eq!((placed.object(), placed.virtual_address(), placed.bytes()), (block.id, VA + 0x18000, 0x4000));
         // The run taken before the fault still names the heads.
         assert_eq!(heads.len(), 2);
         assert_eq!(heads[1].virtual_address(), VA + 0x10000);
+        f.pool.release(&mut f.memory, request);
+        assert!(f.tail.range.retained(&f.pool, placed.virtual_address(), placed.bytes()));
+        drop(prefix);
+        f.pool.reclaim(&mut f.memory);
+        let declaration = f.tail.range;
+        assert!(!padded.retained(&f.pool, VA + 0x8000, 0x4000));
+        assert!(unsafe { f.tail.release(&mut f.tables, &mut f.memory, &mut f.mmu, |va, bytes| declaration.retained(&f.pool, va, bytes)) }.unwrap());
+        assert!(f.blocks().is_empty() && f.tail.mappings().len() == 2 && f.translate(VA).is_some());
     }
     #[test]
     fn a_released_tail_frees_its_placed_extents_and_unmaps_its_heads() {
@@ -1011,10 +1013,7 @@ mod tests {
         for block in &blocks {
             assert!(f.memory.get(block.id).is_err());
         }
-        assert_eq!(
-            f.memory.stats(Tier::Vram).free_bytes,
-            before.free_bytes + 0x8000
-        );
+        assert_eq!(f.memory.stats(Tier::Vram).free_bytes, before.free_bytes + 0x8000);
         for va in [VA, VA + 0x4000, VA + 0x10000, VA + 0x18000] {
             assert_eq!(f.translate(va), None);
         }
