@@ -396,7 +396,7 @@ impl<'a> FlashSlot<'a> {
                 .map(|batch| layout(&draft_graph.unwrap(), batch.rows)).collect::<Result<Vec<_>>>()?;
             let mtp_offsets = round.fronts.iter().flatten().next().map(|front| &front.0)
                 .or_else(|| round.native_tail.as_ref().and_then(|tail| tail.parts.iter().flatten().next()))
-                .map(|frame| layout(frame.graph(), 1)).transpose()?;
+                .map(|frame| layout(&frame.graph, 1)).transpose()?;
             let mut sequence = if vendor_image.is_some() {
                 #[cfg(target_os = "linux")]
                 { modelos_core::gpu::program::Sequence::on_stream(self.vendor.as_mut().unwrap(), workers) }
@@ -432,13 +432,13 @@ impl<'a> FlashSlot<'a> {
                                 .filter_map(|(row, front)| front.as_ref().map(|front| (row, front))).nth(index) else { return Ok(false) };
                             group = Some([BankGroup::new(*bank, row as u32, 1)]);
                             mtp = frame.places(tensors.as_ref().unwrap(), *input);
-                            (Some(*frame.graph()), (frame.arena().address(), &mtp_offsets.as_ref().unwrap()[..]),
+                            (Some(frame.graph), (frame.arena().address(), &mtp_offsets.as_ref().unwrap()[..]),
                                 1, PlanPlaces::new(&mtp))
                         }
                         "tail" => {
                             let Some(frame) = round.native_tail.as_ref().and_then(|tail| tail.parts.iter().flatten().nth(index)) else { return Ok(false) };
                             mtp = frame.places(tensors.as_ref().unwrap(), frame.chain_input());
-                            (Some(*frame.graph()), (frame.arena().address(), &mtp_offsets.as_ref().unwrap()[..]),
+                            (Some(frame.graph), (frame.arena().address(), &mtp_offsets.as_ref().unwrap()[..]),
                                 1, PlanPlaces::new(&mtp))
                         }
                         _ => {
@@ -451,12 +451,12 @@ impl<'a> FlashSlot<'a> {
                                     (Some(*frame.graph(window.self_commit)), (frame.arena().address(), frame.offsets(window.self_commit)), Stage::Body { ids: (roles.ids.va, roles.ids.bytes) })
                                 }
                                 "ple" => (Some(*window.ple()), (window.ple_arena.address(), window.ple_offsets()), Stage::Head),
-                                "head" => (Some(*window.head()), (window.head_arena.address(), &window.layout.offsets[1][..]), Stage::Head),
+                                "head" => (Some(window.layout.graphs[1]), (window.head_arena.address(), &window.layout.offsets[1][..]), Stage::Head),
                                 "acceptance" => (None, (0, &[][..]), Stage::Head),
                                 "commit" if !window.self_commit => {
                                     let banked = round.native_tail.is_none();
                                     if banked { selected_banks.commit_stride = Some(window.layout.capacity + 2); }
-                                    (Some(*window.commit()), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked })
+                                    (Some(window.layout.graphs[2]), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked })
                                 }
                                 "commit" => return Ok(false),
                                 _ => return Err(modelos_core::gpu::Error::Unsupported),
@@ -480,6 +480,12 @@ impl<'a> FlashSlot<'a> {
                     }
                 },
             )?;
+            if modelos_core::log::trace::ON && round.captured.is_none() {
+                if let Some(window) = round.window {
+                    // Known-token seeds have drained; reuse their cell for the original head's first logit.
+                    sequence.copy(window.head_arena.address() + window.layout.offsets[1][crate::flash::arch::decode_head_buffer::LOGITS as usize], window.target_host.address() + u64::from(window.layout.capacity) * 4, 4, None, None)?;
+                }
+            }
             unsafe { preparation.template.finish_recording(sequence, &compiled[..copies.len()], &mut vendor_image, key) }?
         };
         if vendor_image.is_some() {

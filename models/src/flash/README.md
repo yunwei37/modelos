@@ -569,7 +569,12 @@ word per capacity row. The next layer resets those words after every preceding
 source batch and helper drains.
 
 Ordinary serving records the existing `ROLE_ROUND_PROFILE` fields at the first
-and final output of each Request; `trace` records every round. These are sampled
+and final output of each Request; `trace` records every round. Composed Flash
+windows also report the original head's first logit as `logit0_bits`, copied
+after the recorded operations into the drained known-token seed cell and read
+after the same Step fence. Trace builds seed target outputs with -1 so the
+existing device-output check reports a missing sampler write.
+These are sampled
 Step intervals, including overlapping GPU/CPU/fill/COPY time, not an additive
 TPOT partition or a whole-Request total. The default performance counter wire
 still has no per-stage producer; the raw boot log retains these endpoint samples.

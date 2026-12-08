@@ -15,7 +15,7 @@ use modelos_core::{
 };
 pub struct NativeWindowLayout<'a> {
     layer_layouts: super::alloc::vec::Vec<NativeLayerLayout<'a>>,
-    graphs: [Graph<'a>; 3],
+    pub(super) graphs: [Graph<'a>; 3],
     pub(super) offsets: [[u64; MAX_BUFFERS]; 2],
     pub capacity: u32,
     pub banks: u32,
@@ -114,7 +114,7 @@ pub(crate) struct NativeWindowFrame<'a> {
     commit_host: MappedRange<'a>,
     commit_device: MappedRange<'a>,
     pub(in crate::flash) self_commit: bool,
-    targets: &'a [core::cell::UnsafeCell<i32>],
+    pub(super) targets: &'a [core::cell::UnsafeCell<i32>],
     pub(super) target_host: MappedRange<'a>,
     acceptance: *const Acceptance<'a>,
     acceptance_host: MappedRange<'a>,
@@ -181,6 +181,7 @@ impl<'a> NativeWindowFrame<'a> {
     /// and every seed/tail Mapping through the head, acceptance and Commit fence.
     /// None preserves an already-staged banked Commit table.
     pub unsafe fn prepare_acceptance(&self, known: Option<bool>, seeds: [Option<(MappedRange<'a>, Option<u32>)>; super::MAX_WINDOW], parts: Option<&[Option<super::NativeMtpFrame<'a>>; super::MAX_WINDOW]>) {
+        if modelos_core::log::trace::ON { for target in &self.targets[..self.inputs.rows() as usize] { target.get().write(-1); } }
         let mut selectors = [0; super::MAX_WINDOW];
         for (row, seed) in seeds.iter().enumerate() {
             if let Some((_, token)) = seed {
@@ -265,9 +266,6 @@ impl<'a> NativeWindowFrame<'a> {
         }
         Ok(())
     }
-    pub fn commit(&self) -> &Graph<'a> {
-        &self.layout.graphs[2]
-    }
     /// Source commit_slot_prefixes: keep/keep-1/positions at each group-start
     /// row's CB=2+capacity record. The mapped copy still runs in Step.
     /// # Safety
@@ -299,9 +297,6 @@ impl<'a> NativeWindowFrame<'a> {
         &self.layout.graphs[0]
     }
     pub fn ple_offsets(&self) -> &[u64] { &self.layout.offsets[0] }
-    pub fn head(&self) -> &Graph<'a> {
-        &self.layout.graphs[1]
-    }
     /// Bind the captured head and Commit to this window's existing readback,
     /// acceptance and MTP frames, within the same recorded Program.
     pub(in crate::flash) fn captured_outputs(&self, model: &Model<'_>, registry: crate::flash::program::Registry<'_>,

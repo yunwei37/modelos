@@ -182,10 +182,10 @@ fn record_mtp<'a, 'image>(
     maps: &'a [&'a Mapping], complete: bool,
     copied: Option<&modelos_core::gpu::program::CoherentFlag<'_>>,
 ) -> modelos_core::gpu::Result<(modelos_core::gpu::program::Recording, Storage<'a>, Vec<modelos_core::gpu::program::CopySlot>)> {
-    let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS])?;
+    let mut offsets = [0; MAX_BUFFERS]; mtp.graph.layout(1, &mut offsets, &mut [0; MAX_BUFFERS])?;
     let tensors = core::array::from_fn(|role| model.draft_tensor(role as u32, maps).unwrap());
     support::record(storage, copied.map_or(&[][..], core::slice::from_ref), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, if complete { u32::MAX } else { (1 << 12) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
-            graph: Some(*mtp.graph()), places: flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(bank, 0, 1)], 1),
+            graph: Some(mtp.graph), places: flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(bank, 0, 1)], 1),
             rows: 1, arena: (mtp.arena().address(), &offsets),
         })], &[], None, registry, sequence, maps, copied.map(|_| 0)))
 }
@@ -500,11 +500,11 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                 storage = replay.1;
                 mtp = unsafe { advanced.advance(work) };
             }
-            let mut offsets = [0; MAX_BUFFERS]; mtp.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
+            let mut offsets = [0; MAX_BUFFERS]; mtp.graph.layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
             // Only retained operand mappings outlive this local recording view.
             let program = {
                 support::record(&mut Some(storage), &None.into_iter().collect::<Vec<_>>(), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &[(0..1, u32::MAX, modelos_core::model::graph::Fragment {
-                    graph: Some(*mtp.graph()), places: crate::flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: crate::flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(&bank, 0, 1)], 1),
+                    graph: Some(mtp.graph), places: crate::flash::vocabulary::PlanPlaces::new(&mtp.places(&tensors, input)), context: crate::flash::vocabulary::BankGroups::new(&[flash::vocabulary::BankGroup::new(&bank, 0, 1)], 1),
                     rows: 1, arena: (mtp.arena().address(), &offsets),
                 })], &[], None, Registry {
                             entries: &entries,
@@ -534,7 +534,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
                 views[1].live(0, V::NATIVE_MTP_PROBABILITY).unwrap().0 + 4);
             let single_group = [flash::vocabulary::BankGroup::new(&bank, 0, 1)];
             let parts: Vec<_> = chain.iter().zip(&views).map(|((frame, _, complete), places)| (0..1, if *complete { u32::MAX } else { (1 << 12) | (1 << segment::MTP) }, modelos_core::model::graph::Fragment {
-                graph: Some(*frame.graph()), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
+                graph: Some(frame.graph), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
                 rows: 1, arena: (frame.arena().address(), &offsets),
             })).collect();
             let combined = support::record(&mut Some(storage), &None.into_iter().collect::<Vec<_>>(), |sequence| crate::flash::vocabulary::tests::record_graph(&model, &parts, &[], None, Registry { entries: &entries }, sequence, &maps, None)).unwrap();
@@ -630,11 +630,11 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
         rows: rows, arena: (0, &[]),
     })];
                     parts.extend(fronts.iter().zip(&views).map(|((frame, _), places)| (0..1, (1 << 12) | (1 << segment::MTP), modelos_core::model::graph::Fragment {
-                        graph: Some(*frame.graph()), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
+                        graph: Some(frame.graph), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
                         rows: 1, arena: (frame.arena().address(), &offsets),
                     })));
                     parts.extend(drafts.iter().flatten().zip(&draft_views).map(|(frame, places)| (0..1, u32::MAX, modelos_core::model::graph::Fragment {
-                        graph: Some(*frame.graph()), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
+                        graph: Some(frame.graph), places: flash::vocabulary::PlanPlaces::new(places), context: flash::vocabulary::BankGroups::new(&single_group, 1),
                         rows: 1, arena: (frame.arena().address(), &offsets),
                     })));
                     let registry = Registry { entries: &entries };
@@ -672,7 +672,7 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
             unsafe { dealloc(window_cpu, window_allocation) };
             // A retained graph view must survive selecting another output
             // slot and updating the chain's token/row records.
-            let original = *mtp.graph();
+            let original = mtp.graph;
             let stages: Vec<_> = (0..original.stages())
                 .map(|index| original.stage(index))
                 .collect();
@@ -694,8 +694,8 @@ fn native_mtp_rest_and_forward_compile_with_retained_inputs_state_and_publicatio
             );
             let mut mtp = unsafe { mtp.advance(work) };
             assert_eq!(
-                (0..mtp.graph().stages())
-                    .map(|index| mtp.graph().stage(index))
+                (0..mtp.graph.stages())
+                    .map(|index| mtp.graph.stage(index))
                     .collect::<Vec<_>>(),
                 stages
             );

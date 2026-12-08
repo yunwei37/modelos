@@ -106,7 +106,7 @@ fn charged_mtp_records_dense_setup_and_chain_ports_use_original_conventions() {
                     [record.read(), record.add(1).read()]
                 };
                 assert_eq!(input_row(&frame), [work.token, work.position]);
-                assert_eq!((frame.graph().buffers(), frame.graph().stages()), (49, 37));
+                assert_eq!((frame.graph.buffers(), frame.graph.stages()), (49, 37));
                 let mut fronts = Vec::new();
                 for row in 1..(2 * super::super::MAX_WINDOW) as u32 {
                     let selected = Work {
@@ -177,10 +177,10 @@ fn charged_mtp_records_dense_setup_and_chain_ports_use_original_conventions() {
                     places.live(0, V::MTP_RESIDUAL).unwrap(),
                     (raw.virtual_address(), u64::from(l.wide) * 4)
                 );
-                let mut offsets = [0; MAX_BUFFERS]; frame.graph().layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
+                let mut offsets = [0; MAX_BUFFERS]; frame.graph.layout(1, &mut offsets, &mut [0; MAX_BUFFERS]).unwrap();
                 let trace = Trace::default();
                 graph::compose(
-                    frame.graph(),
+                    &frame.graph,
                     &places,
                     0..1,
                     u32::MAX,
@@ -246,7 +246,7 @@ fn charged_mtp_records_dense_setup_and_chain_ports_use_original_conventions() {
                     let trace = Trace::default();
                     let places = next.places(&tensors, next.chain_input());
                     graph::compose(
-                        next.graph(),
+                        &next.graph,
                         &places,
                         0..1,
                         u32::MAX,

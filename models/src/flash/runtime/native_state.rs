@@ -44,6 +44,7 @@ impl FlashSlot<'_> {
                         (b" lookup=", u64::from(tail.lookup.is_some())),
                         (b" matched=", tail.lookup.unwrap_or(0) as u64),
                         (b" bank=", u64::from(group.bank.selected())),
+                        (b" logit0_bits=", r.window.filter(|_| r.captured.is_none()).map_or(0, |window| unsafe { window.targets[window.layout.capacity as usize].get().read_volatile() as u32 as u64 })),
                     ],
                 );
                 if !tail.known {

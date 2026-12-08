@@ -33,7 +33,7 @@ fn record_rows(
     let layer = if part == 3 { model.prompt().weights().geometry().attention_interval - 1 } else { 0 };
     let (graph, arena, stage, layers, segments) = match part {
         0 => (window.ple(), (window.ple_arena.address(), window.ple_offsets()), Stage::Inputs, 0..2, 1 << arch::segment::ATTENTION),
-        1 => (window.commit(), (window.inputs.arena().address(), &[][..]), Stage::Commit { banked: true },
+        1 => (&window.layout.graphs[2], (window.inputs.arena().address(), &[][..]), Stage::Commit { banked: true },
             0..model.experts().layers(), 1 << 13),
         _ => (window.layer(layer).graph(window.self_commit), (window.layer(layer).arena().address(), window.layer(layer).offsets(window.self_commit)),
             Stage::Body { ids: (window.inputs.arena().address(), 4096) }, layer..layer + 1, 1 << arch::segment::ATTENTION),
@@ -472,7 +472,7 @@ pub(super) fn exercise(
         rows: 3, arena: (0, &[]),
     }),
                         (0..g.layers, 1 << 13, modelos_core::model::graph::Fragment {
-                        graph: Some(*next.commit()), places: v::PlanPlaces::window(&Base, &next, crate::flash::runtime::Stage::Commit { banked }), context: selected,
+                        graph: Some(next.layout.graphs[2]), places: v::PlanPlaces::window(&Base, &next, crate::flash::runtime::Stage::Commit { banked }), context: selected,
         rows: 3, arena: (next.inputs.arena().address(), &[]),
     }),
                     ];

@@ -132,7 +132,7 @@ pub(crate) struct NativeMtpInput<'a> {
 }
 pub(crate) struct NativeMtpFrame<'a> {
     pub(super) layout: NativeMtpLayout,
-    graph: Graph<'a>,
+    pub(in crate::flash) graph: Graph<'a>,
     cpu: &'a [UnsafeCell<u8>],
     pub(super) host: MappedRange<'a>,
     pub(super) device: MappedRange<'a>,
@@ -181,9 +181,6 @@ impl<'a> NativeMtpFrame<'a> {
         self
     }
 
-    pub fn graph(&self) -> &Graph<'a> {
-        &self.graph
-    }
     pub fn arena(&self) -> MappedRange<'a> {
         self.device.sub(self.layout.arena.offset, self.layout.arena.bytes)
     }
