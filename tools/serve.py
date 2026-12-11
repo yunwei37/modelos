@@ -75,10 +75,10 @@ async def serve(args, settings, directory):
                     if ready['status'] == 200:
                         break
                     if time.monotonic() >= deadline:
-                        raise RuntimeError('Model readiness timeout; see guest/eval-boot.log')
+                        raise RuntimeError(f'Model readiness timeout; see {directory / "guest/eval-boot.log"}')
                     await asyncio.sleep(0.5)
                 if vm.poll() is not None:
-                    raise RuntimeError('VM exited before readiness; see guest/eval-boot.log')
+                    raise RuntimeError(f'VM exited before readiness; see {directory / "guest/eval-boot.log"}')
                 await server.start_serving()
                 if args.watchdog:
                     with (directory / 'watchdog.jsonl').open('x') as log:
@@ -86,7 +86,7 @@ async def serve(args, settings, directory):
                 print(json.dumps(dict(url=settings['url'], evidence=str(directory), status='ready')), flush=True)
                 while vm.poll() is None:
                     if watchdog and watchdog.poll() is not None:
-                        raise RuntimeError('Watchdog exited; see watchdog.jsonl')
+                        raise RuntimeError(f'Watchdog exited; see {directory / "watchdog.jsonl"}')
                     await asyncio.sleep(0.5)
                 return vm.poll()
             finally:

@@ -29,7 +29,7 @@ def boot_tape(path, offset):
     """Read the current MOSGPU01 descriptor and its embedded kind-4 tape."""
     if path.suffix == '.json':
         manifest = json.loads(path.read_text())
-        path, offset = path.resolve().parent / manifest['disk'], manifest.get('payload_offset', 0)
+        path, offset = path.resolve().parent / manifest['disk'], manifest.get('payload_offset', manifest.get('system_payload_offset', 0))
     with path.open('rb') as stream:
         size = path.stat().st_size
         if offset < 0 or offset + 32 > size:
@@ -66,7 +66,7 @@ def boot_tape(path, offset):
                 raise ValueError(f'Boot tape CRC32 differs: {actual:08x} != {expected:08x}')
             tapes.append(dict(offset=start, bytes=extent, crc32=f'{actual:08x}'))
     if not tapes:
-        raise ValueError('No embedded GPU boot tape (kind 4)')
+        raise ValueError(f'No embedded GPU boot tape (kind 4) in {path}; use the prepared GPU boot Image')
     return dict(disk=str(path.resolve()), payload_offset=offset, header_crc32=f'{zlib.crc32(header):08x}',
                 tapes=tapes, boundary='Stored CRC32 only; no GPU execution or firmware readiness claim')
 

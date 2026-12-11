@@ -77,7 +77,7 @@ header, file size and published metadata with `image.json`. It does not compare
 weight/ELF bodies or establish numerical correctness. `boot-tape-check` reads
 the current version-5 MOSGPU01 descriptor, checks its stored header CRC32 and
 streams each embedded kind-4 tape against its stored CRC32. It accepts the boot
-producer's `image.json` (including its UEFI payload offset), or a disk path with
+producer's `image.json` or `build-done.json` (including its UEFI payload offset), or a disk path with
 `--payload-offset BYTES`. It executes no operations and establishes no device
 readiness. No SHA digest is computed.
 
