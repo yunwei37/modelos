@@ -331,7 +331,8 @@ opaque schema contains model geometry and layer kinds, without physical
 addresses, GDN row numbers or pool capacity. A fresh target can use its own
 row, KV indices and a grown backing.
 Layout selection computes the Version and workspace once; encoding consumes that
-selected layout. Serialization does not copy data, publish
+selected layout in one pass with the reservation's physical row bases computed
+once. Serialization does not copy data, publish
 a Version or provide a data lease; the existing owner retains all allocations
 and freezes producers through the actual copy Step and restore fence.
 
@@ -562,3 +563,7 @@ the original serial GEMM semaphore frame directly for mode-four projections.
 Prompt planning retains request descriptors directly from the Work iterator
 while totaling tokens and chunks. Decode builds only its attention sequences;
 it does not stage a separate unused prompt request array.
+
+Decode chunk-size search stops counting a candidate as soon as its CTA budget
+is exceeded. It retains the original minimum, binary-search bounds and selected
+chunk size; later Requests cannot make an over-budget candidate fit.

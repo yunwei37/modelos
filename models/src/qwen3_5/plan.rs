@@ -57,8 +57,12 @@ pub fn decode_chunk_size(
     let (mut low, mut high) = (128, maximum);
     while low < high {
         let mid = low + (high - low) / 2;
-        let blocks: u64 = lengths.clone().map(|len| len.div_ceil(u64::from(mid)) * tiles).sum();
-        if blocks > budget {
+        // An over-budget candidate needs no scan of the remaining Requests.
+        let fits = lengths.clone().try_fold(0, |blocks, len| {
+            let blocks = blocks + len.div_ceil(u64::from(mid)) * tiles;
+            (blocks <= budget).then_some(blocks)
+        });
+        if fits.is_none() {
             low = mid + 1;
         } else {
             high = mid;
@@ -120,13 +124,13 @@ mod tests {
 
     #[test]
     fn decode_chunk_is_the_smallest_size_within_the_cta_budget() {
-        // Budget is 4 * 2 / 2 = 4 blocks and one tile per request.
-        assert_eq!(decode_chunk_size([1000u64].into_iter(), 2, 2, 1, 4), 250);
-        // Two requests share the budget, so the chunk grows to fit both.
-        assert_eq!(decode_chunk_size([1000u64, 1000].into_iter(), 2, 2, 1, 4), 500);
-        // Short contexts and an empty batch keep the 128-token minimum.
-        assert_eq!(decode_chunk_size([10u64].into_iter(), 2, 2, 1, 4), 128);
-        assert_eq!(decode_chunk_size(core::iter::empty(), 2, 2, 1, 4), 128);
+        for (lengths, expected) in [(&[1000u64][..], 250), (&[1000, 1000], 500), (&[10], 128), (&[], 128)] {
+            assert_eq!(decode_chunk_size(lengths.iter().copied(), 2, 2, 1, 4), expected);
+        }
+        let visits = core::cell::Cell::new(0);
+        let lengths = core::iter::repeat_n(1000, 16).inspect(|_| visits.set(visits.get() + 1));
+        assert_eq!(decode_chunk_size(lengths, 4, 1, 1, 8), 1000);
+        assert!(visits.get() < 64, "over-budget candidates stop before scanning every Request");
     }
 
     struct Storage {
