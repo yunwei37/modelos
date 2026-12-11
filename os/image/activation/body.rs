@@ -26,18 +26,9 @@ pub struct LoadedPart {
     pub(super) payload: MemoryRegion<&'static CoherentRam>,
 }
 impl LoadedPart {
-    /// Whole original backing identity, not an address-derived copy.
-    pub fn object(&self) -> ObjectId {
-        // This private payload owner is constructed only from allocator RAM.
-        self.owner.object()
-    }
     /// Logical payload's byte offset inside its SAME full RAM backing.
     pub fn offset(&self) -> u64 {
         self.payload.address() - self.owner.address()
-    }
-    /// Logical immutable payload from the actual coherent pinned CPU alias.
-    pub fn bytes(&self) -> &'static [u8] {
-        unsafe { core::slice::from_raw_parts(self.payload.cpu(), self.payload.bytes() as usize) }
     }
 }
 /// One arena's retained backing, its extent, and its Step bookkeeping. A
@@ -210,12 +201,6 @@ impl Body {
         *waiting = None;
         Ok(true)
     }
-    /// The original staging geometry is reserved before the first read;
-    /// count its deadline from that boundary, after the RAM wait.
-    #[cfg_attr(not(feature = "kernel"), allow(dead_code))]
-    pub(crate) fn admitted(&mut self, now: u64) {
-        if self.step.is_none() { self.started = now; }
-    }
     /// Charged RAM retained by the original staging pieces or graph arenas.
     pub(crate) fn retained_ram(&self) -> u64 {
         (0..self.prepared).map(|index| unsafe { &*self.reads.add(index) })
@@ -223,6 +208,9 @@ impl Body {
             .chain(self.arenas.iter().filter_map(|arena| arena.buffer.as_ref()))
             .chain(self.metadata.iter()).chain(self.resident.buffers())
             .map(MemoryRegion::bytes).sum()
+    }
+    pub(crate) fn staging_missing(&self) -> bool {
+        self.is_native() && (0..self.prepared).any(|i| unsafe { (*self.reads.add(i)).buffer.is_none() })
     }
     /// One original Device/Step action per existing owner pass. Cancellation
     /// deadline is policy and never retires source/target or fabricates data.
@@ -558,11 +546,8 @@ pub struct Body {
     pub(super) count: usize,
     pub(super) current: usize,
     pub(crate) next: u64,
-    /// The body's one Step (design: "Activating a model is itself a Step of
-    /// disk and DMA Ops"): every load is a node of it, appended once it is
-    /// safe to post (`append_ready`). Device 0 is the Image's own disk and
-    /// the weight disk's lanes follow.
-    pub(super) step: Option<StepTicket<'static, ()>>,
+    /// One activation Step joins Image disk lanes, weight lanes and GPU Ops.
+    pub(crate) step: Option<StepTicket<'static, ()>>,
     /// Loads appended to the Step, a prefix of the plan.
     appended: usize,
     /// The channel's copy engine while Upload's Moves are nodes of this

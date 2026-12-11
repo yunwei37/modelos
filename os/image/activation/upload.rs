@@ -142,13 +142,17 @@ pub struct Upload<'c> {
 }
 impl<'c> Upload<'c> {
     /// Admission and allocation share these asks; zero RAM borrows staging.
-    pub(crate) fn room_asks(body: &Body) -> Result<[(Tier, memory::Ask); 4]> {
+    pub(crate) fn room_asks(body: &mut Body) -> Result<[(Tier, memory::Ask); 4]> {
         let bytes = [
             super::large(body.source(0).bytes)?,
             super::large(body.source(1).bytes)?,
         ];
         let share = unsafe { crate::engine::owner::registry::vram_share(body.instance) }.unwrap_or(0);
-        Ok(Self::part_targets(bytes, share,
+        let (compiled, code, _) = unsafe { body.code_requests()? };
+        let (_, local) = super::resources::Resources::local_layout(compiled.local_bytes)?;
+        let mandatory = local + code.iter().map(|ask| ask.bytes).sum::<u64>();
+        let free = unsafe { objects::with_memory(|m| m.stats(Tier::Vram).free_bytes) }.saturating_sub(mandatory);
+        Ok(Self::part_targets(bytes, (if share == 0 { u64::MAX } else { share }).min(free),
             core::array::from_fn(|i| body.source(i as u32).offset % 512 == 0)))
     }
     /// Keep a prefix of whole disk staging extents within the share. RAM
@@ -157,7 +161,7 @@ impl<'c> Upload<'c> {
     fn part_targets(bytes: [u64; 2], share: u64, aligned: [bool; 2]) -> [(Tier, memory::Ask); 4] {
         let mut held = 0;
         let parts = core::array::from_fn::<_, 2, _>(|i| {
-            let room = memory::tier::share_room(share, held);
+            let room = share.saturating_sub(held);
             let chunk = crate::gpu::page_tables::BACKING_SPAN;
             let vram = if bytes[i] <= room { bytes[i] } else { room / chunk * chunk };
             held += vram;
@@ -175,7 +179,7 @@ impl<'c> Upload<'c> {
     /// No accepted user may access those ranges before their MMU/data fences.
     /// Retain Body, Space, prior mappings and this owner through all readers.
     pub unsafe fn new(
-        body: &Body,
+        body: &mut Body,
         taken: Taken<'c>,
         space: &mut Space<'_>,
         pool: &'c crate::gpu::copy::Pool<'c>,
@@ -433,6 +437,26 @@ impl<'c> Upload<'c> {
     fn base_maps(&self) -> usize {
         self.target_counts.iter().sum::<usize>() + 1
     }
+    /// Reclaim only duplicate COPY sources after activation drained. RAM tensor
+    /// targets stay mapped and owned by Body; running Steps never read these aliases.
+    pub(crate) unsafe fn shed_staging(&mut self, body: &mut Body, space: &mut Space<'_>) -> Result<bool> {
+        let first = self.base_maps();
+        if !self.map.unmap(SlotBatch::new(self.slots, first, self.map_count), space)? {
+            return Ok(false);
+        }
+        for (bank, count) in [(1, self.weights_count), (2, self.source_count - self.weights_count)] {
+            for read in core::slice::from_raw_parts_mut(body.reads, body.count)
+                .iter_mut().filter(|read| read.arena == bank).take(count) {
+                MemoryRegion::retire_slot(&mut read.buffer).map_err(|_| Error::Engine)?;
+            }
+        }
+        self.mapped = first;
+        self.map_count = first;
+        Ok(true)
+    }
+    pub(crate) fn has_staging(&self) -> bool {
+        self.cache.is_none() && self.map_count > self.base_maps()
+    }
     /// The fence the next stage continues after: a native upload's own id
     /// once its Moves fenced in the body's Step, a cache upload's last Step.
     pub fn completed_step(&self) -> Result<u64> {
@@ -553,7 +577,7 @@ impl Upload<'static> {
                 if cache.node.is_none() {
                     if !residency.poll(space)? { return Ok(false); }
                     let target = super::residency::bank_mapping(body, cache.mappings, slot);
-                    let staging = residency.mappings()?.iter().copied().find(|m| m.object() == source.object()).unwrap();
+                    let staging = residency.mappings()?.iter().copied().find(|m| m.object() == source.owner.object()).unwrap();
                     let (source, mut target) = target_spans(
                         MemoryRegion::mapped(staging, source.offset(), source.payload.bytes()),
                         &[target], offset).next().unwrap();

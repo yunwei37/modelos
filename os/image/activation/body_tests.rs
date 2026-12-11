@@ -103,7 +103,7 @@ fn streamed_reads_reuse_max_piece_backing_through_the_copy_fence() {
         reads[0].finished = true; // Emulated disk fence.
         let part = body.read_source(0).unwrap();
         assert_eq!(part.offset(), 21);
-        assert_eq!(part.bytes(), &[0x6b; 700]);
+        assert_eq!(core::slice::from_raw_parts(part.payload.cpu(), part.payload.bytes() as usize), &[0x6b; 700]);
         assert_eq!(body.streamed_read(0), Some((1, 17)));
         assert!(!body.prepare_streamed_read(2).unwrap()); // COPY has not fenced.
         body.release_read(0); // Emulated COPY fence; the GPU mapping stays pinned.
@@ -246,7 +246,7 @@ fn owned_pieces_and_alias_arenas_drain_only_their_exact_step_and_preserve_payloa
             let payload = if owned { leading } else { read.destination } as usize;
             assert_eq!(core::slice::from_raw_parts(target.pointer().add(payload), logical as usize),
                 core::slice::from_raw_parts(source.pointer().add(index * 512 + leading as usize), logical as usize));
-            if owned { assert_eq!(body.read_source(index + 1).unwrap().bytes().len(), logical as usize); }
+            if owned { assert_eq!(body.read_source(index + 1).unwrap().payload.bytes(), logical); }
             else {
                 let start = index * 2048;
                 assert!(core::slice::from_raw_parts(target.pointer().add(start), payload - start).iter().all(|v| *v == 0x5a));
@@ -621,6 +621,14 @@ mod metadata_admission_tests {
                 assert_eq!((layout, asks.as_ptr(), asks.len()), (cached, requests, 1));
                 assert_eq!(asks[0], crate::memory::Ask::from((4096, 4096)));
             }
+            let no_vram = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
+            assert!(no_vram.iter().filter(|(tier, _)| *tier == Tier::Vram).all(|(_, ask)| ask.bytes == 0));
+            let free = 2 * crate::gpu::page_tables::BACKING_SPAN;
+            objects::with_memory(|m| m.add_range(Tier::Vram, crate::memory::Range { address: 2 << 20, bytes: free })).unwrap();
+            let asks = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
+            let vram: u64 = asks.iter().filter(|(tier, _)| *tier == Tier::Vram).map(|(_, ask)| ask.bytes).sum();
+            let local = crate::image::activation::resources::Resources::local_layout(cached.local_bytes).unwrap().1;
+            assert!(vram != 0 && vram + local + 4096 <= free, "weights leave the real code and local demand free");
             assert!(objects::with_memory(|m| m.occupancy().0) == before.1.0,
                 "the Program table shares the original read-table record");
             let next = body.next_step_id().unwrap();

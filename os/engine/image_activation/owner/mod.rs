@@ -91,7 +91,7 @@ pub(crate) struct Owner {
         >,
     >,
     /// Whether a first activation's body had its RAM admitted
-    /// (`policy::budget::admit_ram`) before its first read.
+    /// before its first read.
     body_admitted: bool,
     pub(crate) copies: copies::Copies,
     native_upload: Option<
@@ -865,7 +865,7 @@ impl Owner {
                 if !self.body_admitted {
                     match body.reserve_ram() {
                         Ok(true) => {
-                            body.admitted(envelope::role_now_ns());
+                            if body.step.is_none() { body.started = envelope::role_now_ns(); }
                             self.body_admitted = true;
                         }
                         Ok(false) => {

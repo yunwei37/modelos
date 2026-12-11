@@ -92,30 +92,22 @@ pub(crate) unsafe fn service_creation(images: &mut owner::Owner) -> bool {
         }
         CreationState::Vacant => (),
     }
-    // A wake precedes new copies, using the actual registered Instance
-    // request. Image only returns its original retained owners. Of several
-    // waiting, the VRAM budget wakes in-share Instances first, then by
-    // deadline, posted order and id, in the same order as reclaim.
+    // Wake retained owners before new copies, in the budget's reclaim order.
     let mut next = images.retained_activations.as_ref().and_then(|retained| {
         retained.wake_next_within(retained.parked().filter_map(|r| {
             request(images, r.instance)?.resident.then_some(r.instance)
         }).filter_map(|id| waiting(id)))
     });
-    // A pre-Body RAM wait must not monopolize the vacant pipeline either.
-    // Keep reclaiming for the selected head, then let a wake whose retained
-    // Body needs no additional RAM (notably a growth park) use this turn.
+    // Reclaim for the head while a fitting wake uses the vacant pipeline.
     if let Some(head) = next {
         let need = images.retained_activations.as_ref().unwrap().slots.iter()
             .find(|r| r.instance == head.instance).unwrap().wake_ram;
         let free = crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes);
         if need > free {
-            use crate::engine::policy::budget::{admit_ram, RamAdmission};
-            let admission = admit_ram(need, free, || images.retained_activations.as_mut().unwrap().request_room(crate::memory::Tier::Ram, head.instance));
+            images.retained_activations.as_mut().unwrap().request_room(crate::memory::Tier::Ram, head.instance);
             // Keep the original placement while RAM is unavailable. Clearing it
             // makes HTTP admission route and post the same wake again every pass.
-            let free = if admission == RamAdmission::Refuse { free } else {
-                crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes)
-            };
+            let free = crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes);
             let retained = images.retained_activations.as_ref().unwrap();
             next = retained.wake_next_within(retained.parked().filter_map(|r| {
                 (r.instance != head.instance && r.wake_ram <= free

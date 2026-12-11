@@ -53,6 +53,7 @@ const RECORD_RESERVE: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Down {
+    Staging,
     Draining,
     Pressure(crate::memory::Tier),
     Evicting,
@@ -202,6 +203,13 @@ impl Resident {
             }
         }
         if instance.kv_placement { return Ok((progress, budget)); }
+        if self.down == Some(Down::Staging) {
+            if !self.upload.as_mut().unwrap().shed_staging(self.body.as_mut().unwrap(), space)? {
+                return Ok((true, budget));
+            }
+            self.down = None;
+            return Ok((true, true));
+        }
         if self.down == Some(Down::Draining) {
             if instance.state() == crate::InstanceState::Drained
                 && !instance.holds_requests()
@@ -369,6 +377,11 @@ impl Resident {
             return Ok((progress || budget, budget));
         }
         if self.operation.is_none() {
+            // A reclaimed duplicate is absent from Body. A later park returns
+            // that reader for a cold wake rather than reusing missing staging.
+            if self.body.as_ref().is_some_and(Body::staging_missing) && !self.growth_keeps_weights() {
+                self.down = Some(Down::Pressure(crate::memory::Tier::Ram));
+            }
             let code = self.code.as_ref().ok_or(Error::State)?;
             let (id, rm_handle, compute) = (code.queue, code.rm_handle, code.compute);
             let Some(channel) = instance.engine.detach_model()? else { return Ok((progress || budget, budget)); };
@@ -526,7 +539,11 @@ impl Resident {
         // What the wake will need back, measured before the first stage
         // sheds anything; an eviction spans passes.
         if self.wake_ram == 0 {
-            self.wake_ram = self.body.as_ref().map_or(0, Body::retained_ram)
+            self.wake_ram = self.body.as_ref().map_or(Ok::<u64, Error>(0), |body| {
+                if body.is_native() {
+                    Ok(body.staging_room_asks()?.map(|(_, ask)| ask.bytes).sum())
+                } else { Ok(body.retained_ram()) }
+            })?
                 .saturating_add(self.resources.as_ref().map_or(0, Resources::retained_state_bytes));
         }
         // A refused cold Code constructor left the original joined Body
@@ -712,7 +729,7 @@ impl Retained {
     /// placement decided before then sees a part of what it frees.
     pub fn settling(&self, exclude: u64) -> bool {
         self.slots.iter().any(|owner| {
-            owner.instance != exclude && matches!(owner.down, Some(Down::Pressure(_) | Down::Evicting | Down::Draining))
+            owner.instance != exclude && owner.down.is_some_and(|down| down != Down::Retiring)
         })
     }
     /// The same owner pass services park and retirement for retained Images.
@@ -976,7 +993,7 @@ impl Retained {
     /// first, and a RAM eviction frees only a parked body. Live Requests,
     /// their state, pending copies and anything a GPU reader maps are
     /// never taken. False: nothing is reclaimable, and the asker is refused
-    /// (`policy::budget::admit_ram`, `poll`).
+    /// (`poll`).
     /// # Safety
     /// Same serialized owner, registry and retained-stage table as poll.
     pub unsafe fn request_room(&mut self, tier: crate::memory::Tier, exclude: u64) -> bool {
@@ -1038,6 +1055,15 @@ impl Retained {
     unsafe fn yield_idle(&mut self, exclude: u64, tier: crate::memory::Tier) -> bool {
         if self.settling(exclude) {
             return true;
+        }
+        if tier == crate::memory::Tier::Ram {
+            if let Some(owner) = self.slots.iter_mut().find(|owner| owner.instance != exclude
+                && owner.suspended.is_none() && owner.down.is_none() && owner.operation.is_none()
+                && !owner.growing && owner.body.as_ref().is_some_and(Body::is_native)
+                && owner.upload.as_ref().is_some_and(Upload::has_staging)) {
+                owner.down = Some(Down::Staging);
+                return true;
+            }
         }
         let now = crate::platform::envelope::role_now_ns();
         let demanded = crate::engine::owner::registry::get(exclude)

@@ -144,7 +144,8 @@ hardware engines were busy simultaneously. Records are never gates.
 Parking drains the idle runtime and retires GPU allocations in dependency order.
 Body retains its charged pinned RAM within budget; reactivation validates the
 same Object versions and rebuilds GPU state. Only actual allocation pressure
-reclaims a drained parked Body and returns its original reader for disk reload.
+reclaims duplicate native upload sources, then a drained parked Body if needed.
+A Body missing reclaimed sources returns its original reader for disk reload.
 RAM reactivation emits no new disk-read record. A device failure resets the
 Instance: its Step is abandoned, its Requests are cancelled and drained, and
 the same pressure park releases its device state, so the next Request wakes it

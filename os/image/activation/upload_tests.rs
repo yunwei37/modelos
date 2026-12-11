@@ -39,7 +39,7 @@ fn native_weights_keep_one_va_across_fragmented_and_mixed_tiers_on_wake() {
         assert_eq!((stats.free_bytes, stats.largest_free), (free, largest));
         let metadata = memory.allocate(Kind::Program, Tier::Ram, 4096, 4096).unwrap();
         let command = memory.allocate(Kind::Program, Tier::Ram, 4096, 4096).unwrap();
-        let asks = Upload::part_targets(targets, share, [true; 2]);
+        let asks = Upload::part_targets(targets, if share == 0 { u64::MAX } else { share }, [true; 2]);
         let vram = asks[0].1.bytes;
         let (weights, count) = memory::state::kv::reserve_extents(&mut memory, Tier::Vram, Kind::Tensor, vram, LARGE).unwrap();
         let ids = if vram == targets[0] {
@@ -174,7 +174,7 @@ fn native_weights_keep_one_va_across_fragmented_and_mixed_tiers_on_wake() {
 fn parts_go_to_vram_while_the_share_leaves_room_and_to_ram_after() {
     let chunk = crate::gpu::page_tables::BACKING_SPAN;
     let (a, b) = (4 * chunk, 2 * LARGE);
-    for (share, vram) in [(0, [a, b]), (a+b, [a, b]), (a+b-1, [a, 0]),
+    for (share, vram) in [(0, [0, 0]), (u64::MAX, [a, b]), (a+b, [a, b]), (a+b-1, [a, 0]),
         (a-1, [3 * chunk, b]), (chunk, [chunk, 0]), (chunk-1, [0, b]), (b-1, [0, 0])] {
         for aligned in [true, false] {
             let asks = Upload::part_targets([a, b], share, [aligned; 2]);

@@ -863,7 +863,7 @@ impl<'c> Resources<'c> {
     }
 
     /// One shader-local geometry for cache preview, tier selection and allocation.
-    fn local_layout(compiled: u32) -> Result<(u32, u64)> {
+    pub(crate) fn local_layout(compiled: u32) -> Result<(u32, u64)> {
         let local_thread = compiled.max(16);
         let (_, local_bytes) =
             LocalStorage::requirements(local_thread, 512).map_err(|_| Error::Invalid)?;
@@ -924,7 +924,9 @@ impl<'c> Resources<'c> {
             upstream.iter().chain(code.operands).map(|mapping| mapping.object())));
         let first = |state: KvLayout| -> Result<Tier> {
             let [kv, local, metadata] = Self::device_bytes(state, local_bytes, false)?;
-            Ok(if kv_over_room(kv.bytes, [held, local.bytes, metadata.bytes], share) {
+            let free = objects::with_memory(|m| m.stats(Tier::Vram).free_bytes);
+            Ok(if kv_over_room(kv.bytes, [held, local.bytes, metadata.bytes], share)
+                || kv.bytes.saturating_add(local.bytes).saturating_add(metadata.bytes) > free {
                 Tier::Ram
             } else { Tier::Vram })
         };

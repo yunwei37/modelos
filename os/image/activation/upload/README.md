@@ -7,11 +7,21 @@ is the piece offset minus that extent offset.
 All reserved sources join the targets in one MMU slot batch beside disk reads,
 including when some targets borrow RAM staging instead of allocating VRAM;
 the final upload fence still waits for every disk load.
+The native prefix fits both the Instance share and current free VRAM after
+code and shader-local demand. Zero physical room keeps tensors in their RAM
+staging; it does not mean an unlimited share. KV also falls back to RAM when
+the remaining physical VRAM cannot hold it beside local storage and metadata.
 mapping references are published once when that batch fences. Each COPY borrows
 its payload directly from Body only after that piece's disk fence, without a
 second source descriptor table. Source/destination PTE fences precede CE submission. Final SYS release and whole-Step identity
 precede `tensor_parts` or channel hand-back. Partial and
 unknown ownership is retained; no Drop frees or resets resources.
+Under RAM pressure, the retained owner unmaps only completed native COPY
+sources and waits for their MMU fence before releasing their duplicate RAM.
+Tensor targets, including borrowed RAM tails, remain mapped for serving.
+A later park of a Body whose duplicates were reclaimed returns its reader
+through the existing eviction path; growth that keeps weights mapped can
+still rejoin those targets without reconstructing the missing sources.
 
 Depends on Body, the original ObjectMemory/VA broker, original MMU and GPU
 transport. This is not module upload, KV/input initialization or Instance
