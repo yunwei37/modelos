@@ -77,8 +77,9 @@ def main():
                 row.update(evidence=str(evidence), dry_run=args.dry_run, recovery_argv=command)
                 # Keep the probes even if later evidence collection fails.
                 (evidence / 'health.json').write_text(json.dumps(row, indent=2) + '\n')
-                stats = fetch(args.url.rstrip('/') + '/modelos_stats', args.timeout)
-                (evidence / 'modelos_stats.json').write_text(json.dumps(stats, indent=2) + '\n')
+                for name in ('modelos_stats', 'metrics'):
+                    snapshot = fetch(args.url.rstrip('/') + '/' + name, args.timeout)
+                    (evidence / (name + '.json')).write_text(json.dumps(snapshot, indent=2) + '\n')
                 if args.flight_recorder:
                     try:
                         with args.flight_recorder.open('rb') as stream:

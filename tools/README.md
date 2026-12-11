@@ -82,24 +82,27 @@ readiness. No SHA digest is computed.
 
 ## VM health watchdog
 
-The default routes are `/healthz` and `/readyz`; a round succeeds when both
-return HTTP 2xx. The current ModelOS server exposes `/modelos_stats` and
-`/server_info` instead. Select those explicitly for transport responsiveness;
-their success alone does not establish model readiness or inference progress.
-Deployments with actual health/readiness endpoints can keep the defaults.
+The default routes are the server's `/healthz` and `/readyz`; a round succeeds
+when both return HTTP 2xx. `/healthz` reports that the HTTP owner is responding.
+`/readyz` returns 200 when at least one registered Instance is Ready, otherwise
+503, including when all models are parked. Readiness does not establish
+inference progress. `--health-path` and `--ready-path` select other probe routes.
+`/modelos_stats` and `/server_info` remain diagnostic routes and do not establish
+model readiness.
 
 ```bash
 python3 tools/watchdog.py http://127.0.0.1:PORT \
-  --health-path /modelos_stats --ready-path /server_info \
   --flight-recorder /path/to/existing/flight-recorder.bin \
   --restart-command '/path/to/existing-vm-restart --vm VM_NAME'
 ```
 
-Each probe has a 0.5-second socket timeout; rounds start at least 0.5 seconds
-apart. Two consecutive failed rounds trigger one incident. A subsequent healthy
+By default, each probe has a 0.5-second socket timeout and rounds start at
+least 0.5 seconds apart; `--timeout` and `--interval` select other values. Two
+consecutive failed rounds trigger one incident. A subsequent healthy
 round rearms recovery. On an incident, before recovery the tool creates
 `/workspaces/modelos/jobs/watchdog-TIMESTAMP/` and saves `health.json`, the
-`/modelos_stats` response/status in `modelos_stats.json`, and the last 1 MiB of
+`/modelos_stats` response/status in `modelos_stats.json`, the Prometheus
+`/metrics` response/status in `metrics.json`, and the last 1 MiB of
 the optional local flight recorder with its original size/offset. The final
 `incident.json` records the recovery argument vector, outcome and evidence
 collection errors. The source recorder is never modified. HTTP response bodies
