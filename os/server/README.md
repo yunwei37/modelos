@@ -144,8 +144,13 @@ Both select the registry's model name (or `native-copy-<id>`), as listed by
 disabled; tokenizers without its markers are refused. Tool calls and structured
 output are refused. The original engine is greedy: omitted/null temperature or
 `temperature: 0` and omitted/null `top_p` or `top_p: 1` are supported; other
-sampling values return a 400 error rather than being ignored. `max_tokens` is a
-positive u32 (default 16); one choice is served per request. Completion prompt
+sampling values return a 400 error rather than being ignored.
+`max_completion_tokens` (or its older name `max_tokens`) is a positive u32
+(default 16 for omitted/null values); the newer field takes precedence when
+both are supplied. One choice is served per request (`n: 1` or null). Optional
+`user` strings and signed 64-bit `seed` values are accepted; greedy decoding
+has no random sampling to seed. Chat accepts `logprobs: false`; requested
+probabilities remain unsupported. Completion prompt
 batches, token-ID prompts and non-string message content return 400.
 
 The API defaults to one JSON response with prompt/completion/total usage.
@@ -164,7 +169,8 @@ malformed or unsupported input uses `invalid_request`. Both carry
 Legacy `/generate` retains its original waiting/admission and SSE dialect.
 
 `GET /healthz` returns 200 while the owner serves HTTP. `GET /readyz` returns
-200 when a registered Instance is Ready, otherwise 503. Neither drives work.
+200 when a registered Instance is Ready, otherwise 503 with the standard error
+envelope. Neither drives work.
 `GET /metrics` uses Prometheus text 0.0.4 and exposes owner CPU cycles and
 interrupts, currently accepted connections, successfully admitted engine rows
 and final rejected HTTP requests. Admission retries do not count as rejections.

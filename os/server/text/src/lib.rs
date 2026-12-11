@@ -105,8 +105,12 @@ pub unsafe extern "C" fn mos_text_http_prepare(
         };
     let api = body.get("prompt").is_some() || body.get("messages").is_some();
     let params = if api { &body } else { &body["sampling_params"] };
-    let Some(budget) = params[if api { "max_tokens" } else { "max_new_tokens" }].as_u64()
-        .or_else(|| (api && params.get("max_tokens").is_none()).then_some(16))
+    let default = serde_json::Value::from(16);
+    let budget = if api {
+        params.get("max_completion_tokens").filter(|v| !v.is_null())
+            .or_else(|| params.get("max_tokens").filter(|v| !v.is_null())).unwrap_or(&default)
+    } else { &params["max_new_tokens"] };
+    let Some(budget) = budget.as_u64()
         .and_then(|n| u32::try_from(n).ok()).filter(|n| *n != 0)
     else { return -1; };
     // The original runner is greedy. Refuse unsupported sampling rather than ignore it.
@@ -122,16 +126,19 @@ pub unsafe extern "C" fn mos_text_http_prepare(
             Some(v) => match v.as_bool() { Some(v) => v, None => return -1 },
         };
         if body.get("n").is_some_and(|v| !v.is_null() && v.as_u64() != Some(1))
-            || ["tools", "tool_choice", "functions", "function_call", "response_format", "logprobs", "best_of", "suffix", "max_completion_tokens"]
+            || ["tools", "tool_choice", "functions", "function_call", "response_format", "best_of", "suffix"]
                 .iter().any(|k| body.get(*k).is_some_and(|v| !v.is_null()))
             || ["frequency_penalty", "presence_penalty"].iter().any(|k| body.get(*k).is_some_and(|v| !v.is_null() && v.as_f64() != Some(0.0)))
             || body.get("echo").is_some_and(|v| !v.is_null() && v != false)
+            || body.get("logprobs").is_some_and(|v| !v.is_null() && !(body.get("messages").is_some() && v == false))
+            || body.get("user").is_some_and(|v| !v.is_null() && !v.is_string())
+            || body.get("seed").is_some_and(|v| !v.is_null() && v.as_i64().is_none())
         { return -1; }
         let stops = match body.get("stop") {
             None | Some(serde_json::Value::Null) => Vec::new(),
             Some(serde_json::Value::String(s)) if !s.is_empty() => vec![s.clone()],
             Some(v) => match serde_json::from_value::<Vec<String>>(v.clone()) {
-                Ok(v) if v.len() <= 4 && v.iter().all(|s| !s.is_empty()) => v,
+                Ok(v) if (1..=4).contains(&v.len()) && v.iter().all(|s| !s.is_empty()) => v,
                 _ => return -1,
             },
         };

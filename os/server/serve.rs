@@ -934,9 +934,10 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                 None if c.route != http::Route::Unknown => {
                     let ready = c.route != http::Route::Ready || unsafe { crate::engine::owner::registry::entries() }
                         .any(|(_, _, i)| i.is_some_and(|i| i.state() == crate::InstanceState::Ready));
-                    (if ready { http::OK } else { http::UNAVAILABLE }, write_control(&mut json, c, active))
+                    if ready { (http::OK, write_control(&mut json, c, active)) }
+                    else { (http::UNAVAILABLE, json.write_str("{\"error\":{\"message\":\"No model is ready\",\"type\":\"server_error\",\"param\":null,\"code\":\"model_unavailable\"}}")) }
                 }
-                None => (http::NOT_FOUND, Ok(())),
+                None => (http::NOT_FOUND, json.write_str("{\"error\":{\"message\":\"Unknown route\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"not_found\"}}")),
             };
             let mut head = [0; 128];
             let mime = if c.route == http::Route::Metrics { "text/plain; version=0.0.4; charset=utf-8" } else { "application/json" };

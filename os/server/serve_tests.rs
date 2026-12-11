@@ -978,7 +978,7 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
     let mut out = [0; 2048];
     for (route, refusal, status, body) in [
         (http::Route::Health, None, "200 OK", "{}"),
-        (http::Route::Ready, None, "503 Service Unavailable", "{}"),
+        (http::Route::Ready, None, "503 Service Unavailable", "model_unavailable"),
         (http::Route::Models, None, "200 OK", "\"object\":\"list\""),
         (http::Route::Metrics, None, "200 OK", "modelos_active_connections 1\n"),
         (http::Route::OpenAi(false), Some(Refusal::Busy), "429 Too Many Requests", "capacity_exceeded"),
