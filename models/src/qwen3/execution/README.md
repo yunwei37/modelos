@@ -117,7 +117,10 @@ Non-verifying prime token handoff uses a COPY port: the target sample's low u32
 at the prompt boundary, otherwise the staged next prompt token stays in place.
 The key retains draft matrix sizes and pass/sample presence because those change
 original kernel launches. Dense keys retain row/output counts, the effective
-decode prefix and extend tile count for the same reason.
+decode prefix and extend tile count for the same reason. Dense preparation
+collects the decode prefix, maximum extend and sample presence in its row pass.
+Hybrid recording binds operands in the graph's fixed-size stack table; each
+stage borrows it without a temporary heap allocation.
 
 The `actual_image_06b_http128_waits_for_the_original_kv_pool` CPU fixture
 uses the Image's initial physical token capacity rather than allocating its

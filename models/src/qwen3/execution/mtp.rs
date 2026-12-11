@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 //! Retained GPU-only hybrid passes in the engine's original Step.
-extern crate alloc;
 use crate::qwen;
 use super::{
     read_cells, Binding, RetainedRound, Source,
@@ -548,19 +547,20 @@ impl<'a> Binding<'a> {
                                 gather(sequence, [1, width, wave.inputs.requests[0].tokens, 1, width], index,
                                     wave.scratch.get(Buffer::Hidden), wave.scratch.get(Buffer::HeadHidden), [1, 1, 0], &[(664, length)])?;
                             }
-                            let bindings: alloc::vec::Vec<_> = operands.iter().map(|r| {
+                            let mut bindings = [(0, 0); modelos_core::model::graph::OPERANDS];
+                            for (binding, r) in bindings.iter_mut().zip(operands) {
                                 use modelos_core::model::graph::Operand;
-                                argument(match r.kind {
+                                *binding = argument(match r.kind {
                                     Operand::BUFFER => 1, Operand::STATE => 2,
                                     Operand::LIVE => match r.index { 5 => 4, 6 => 0, 7 => indices_port, 14 => 1, 26..=29 => 2, _ => 3 },
                                     Operand::WEIGHT => {
                                         let tensor = rounds.model.binding.directory().tensor(r.index);
                                         5 + batch.len() + rounds.model.binding.parts().iter().position(|p| p.source.offset <= tensor.offset && tensor.offset < p.source.offset + p.source.bytes).unwrap()
                                     }
-                                    _ => return (0, 0),
-                                })
-                            }).collect();
-                            wave.lower(op, layer, operands, &bindings, &mut bound, &mut |command, pointers, port| {
+                                    _ => continue,
+                                });
+                            }
+                            wave.lower(op, layer, operands, &bindings[..operands.len()], &mut bound, &mut |command, pointers, port| {
                                 if let (Some(port), Some(copy)) = (port, record(sequence, command, pointers, &[], port.map(|port| start + port))?) {
                                     copies[start+port].write(copy);
                                 }

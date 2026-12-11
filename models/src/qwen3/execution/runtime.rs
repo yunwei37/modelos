@@ -171,24 +171,23 @@ impl<'a> Runtime<'a> for Binding<'a> {
             let aliases = slot.aliases();
             let last = core::slice::from_raw_parts_mut(aliases.readback.as_ptr().cast::<u32>().cast_mut(), batch.len());
             let mut config = rounds.config;
-            let (mut leading, mut extend) = (0, false);
+            let (mut leading, mut extend, mut sampled) = (0, 0, false);
             for (i, w) in batch.iter().enumerate() {
                 config.rows += w.count;
                 last[i] = config.rows - 1;
-                if w.position >= self.inputs.prompt(*w).len() as u32 { leading += 1; }
-                else { extend = true; }
+                let prompt = self.inputs.prompt(*w).len() as u32;
+                sampled |= w.position + w.count >= prompt;
+                if w.position >= prompt { leading += 1; }
+                else { extend = extend.max(w.count); }
             }
             config.outputs = batch.len() as u32;
             config.phase = u32::from(phase == Phase::Decode);
-            config.decode_rows = if extend { leading } else { 0 };
-            config.max_extend = if config.phase == 0 {
-                batch[config.decode_rows as usize..].iter().map(|w| w.count).max().unwrap()
-            } else { 1 };
+            config.decode_rows = if extend != 0 { leading } else { 0 };
+            config.max_extend = if config.phase == 0 { extend.max(1) } else { 1 };
             config.tokens = slot.storage().readback.address();
             if last.windows(2).all(|rows| rows[1] == rows[0] + 1) {
                 config.selected = config.hidden + u64::from(last[0]) * u64::from(config.hidden_size) * 2;
             }
-            let sampled = batch.iter().any(|w| w.position + w.count >= self.inputs.prompt(*w).len() as u32);
             let mut forward = crate::qwen3::native::model::Forward { config, layers: rounds.layers };
             let layout = crate::qwen3::native::metadata::Metadata::write_inputs(
                 batch, if phase == Phase::Decode { batch.len() as u32 } else { forward.config.decode_rows },
