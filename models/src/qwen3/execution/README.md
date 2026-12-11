@@ -100,11 +100,11 @@ capacity calculation, validates one full-cohort publication and final release,
 and emulates math/MMU/fence values. Physical request-file checks separately
 record actual completed shapes; no qualified reference is invented for them.
 
-Sampled batched prefill retains one COPY port per selected output row. Replaying
-the same shape patches those sources instead of recording the model again,
-including when adjacent output rows become separated or query lengths change
-within the original extend kernel's 64-row launch tile. Scalar row/output counts
-and the decode prefix still select distinct original kernel recordings. The Step slot charges
+Sampled batched prefill retains one COPY port per contiguous run of selected rows.
+Replaying the same geometry, upload count and run count patches each source, destination and
+byte count, including when run lengths or query lengths change within the original
+extend kernel's 64-row launch tile. Different run counts, scalar row/output counts
+and decode prefixes select distinct recordings. The Step slot charges
 and reuses the temporary port/operand storage. Decode and single-request tails
 retain their direct hidden-row views. The actual 0.6B recorder test changes the
 row selection while alternating both binding slots and checks Program reuse.
