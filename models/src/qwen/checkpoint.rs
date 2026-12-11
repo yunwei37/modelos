@@ -32,8 +32,7 @@ impl<'a, 'image> Checkpoint<'a, 'image> {
         }
     }
     pub fn layout(&self, copy: StateCopy) -> Result<Option<CheckpointLayout>> {
-        let reservation = self.reservation;
-        let current = reservation.version();
+        let current = self.reservation.version();
         if let StateCopy::SavePrefix(n) = copy {
             if n != 0 && u64::from(n) < current.position {
                 return Ok(None);
@@ -45,9 +44,8 @@ impl<'a, 'image> Checkpoint<'a, 'image> {
         };
         let tokens = u32::try_from(version.position).map_err(|_| Error::Capacity)?;
 
-        let schema = self.schema;
         let geometry = self.geometry;
-        let layers = schema.facts().layers;
+        let layers = self.schema.facts().layers;
         let mtp = geometry.has_mtp();
         // MTP always keeps its hidden row, plus K/V after the first input.
         let regions = layers * 2 + if mtp { 1 + 2 * u32::from(tokens > 1) } else { 0 };
@@ -77,37 +75,38 @@ impl<'a, 'image> Checkpoint<'a, 'image> {
         let main = layers as usize * 2;
         let first = u64::from(self.reservation.slot(0)) * geometry.kv_row_bytes();
         let slot = geometry.canonical_slot(self.reservation.handle().slot);
-        let (mut offset, mut ranks) = (0, [0, 0]);
-        for (index, target) in regions[..count].iter_mut().enumerate() {
-            let (range, bytes, skip, role, layer) = if index >= main {
-                let head = if layout.version.position > 1 { index - main } else { 2 };
-                let (range, bytes, skip) = if head < 2 {
-                    let (k, v) = geometry.mtp_kv(self.range);
-                    (if head == 0 { k } else { v },
-                        (layout.version.position - 1) * geometry.kv_row_bytes(), first)
-                } else {
-                    (geometry.mtp_hidden(self.range, self.reservation.handle().slot, 0),
-                        geometry.hidden_row_bytes(), 0)
-                };
-                (range, bytes, skip, 4 + head as u32, layers)
-            } else {
-                let layer = (index / 2) as u32;
-                let part = index % 2;
-                let (banks, bytes, skip, role) = match self.schema.layer(layer) {
-                    Layer::GatedDelta => {
-                        let banks = geometry.gdn(ranks[0], self.range);
-                        ranks[0] += part as u32;
-                        let bytes = geometry.cell_bytes()[part];
-                        (banks, bytes, u64::from(slot) * bytes, part as u32)
-                    }
-                    Layer::Attention => {
-                        let banks = geometry.kv(ranks[1], self.range);
-                        ranks[1] += part as u32;
-                        (banks, layout.version.position * geometry.kv_row_bytes(), first, part as u32 + 2)
-                    }
-                };
-                (if part == 0 { banks.0 } else { banks.1 }, bytes, skip, role, layer)
+        let mut ranks = [0, 0];
+        let planes = (0..layers).flat_map(|layer| {
+            let (banks, bytes, skips, role) = match self.schema.layer(layer) {
+                Layer::GatedDelta => {
+                    let banks = geometry.gdn(ranks[0], self.range);
+                    ranks[0] += 1;
+                    let bytes = geometry.cell_bytes();
+                    (banks, bytes, bytes.map(|n| u64::from(slot) * n), 0)
+                }
+                Layer::Attention => {
+                    let banks = geometry.kv(ranks[1], self.range);
+                    ranks[1] += 1;
+                    (banks, [layout.version.position * geometry.kv_row_bytes(); 2], [first; 2], 2)
+                }
             };
+            [banks.0, banks.1].into_iter().enumerate()
+                .map(move |(part, range)| (range, bytes[part], skips[part], role + part as u32, layer))
+        });
+        let tail = (main..count).map(|index| {
+            let head = if layout.version.position > 1 { index - main } else { 2 };
+            let (range, bytes, skip) = if head < 2 {
+                let (k, v) = geometry.mtp_kv(self.range);
+                (if head == 0 { k } else { v },
+                    (layout.version.position - 1) * geometry.kv_row_bytes(), first)
+            } else {
+                (geometry.mtp_hidden(self.range, self.reservation.handle().slot, 0),
+                    geometry.hidden_row_bytes(), 0)
+            };
+            (range, bytes, skip, 4 + head as u32, layers)
+        });
+        let mut offset = 0;
+        for (target, (range, bytes, skip, role, layer)) in regions[..count].iter_mut().zip(planes.chain(tail)) {
             *target = Region { address: range.address() + skip, bytes, offset, mirror: 0, role, layer };
             offset += bytes;
         }

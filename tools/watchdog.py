@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe a VM, retain failure evidence, and run an explicit recovery command."""
 import argparse
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from http.client import HTTPException
 import json
@@ -55,6 +55,20 @@ def fetch(url, timeout):
     return dict(result, elapsed_s=round(time.monotonic() - started, 6))
 
 
+@contextmanager
+def termination_signals():
+    """Restore caller handlers after stopping foreground work on INT or TERM."""
+    def interrupted(number, frame):
+        raise SystemExit(128 + number)
+    previous = {number: signal.signal(number, interrupted) for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
+@termination_signals()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('url', help='VM HTTP base URL')
@@ -86,12 +100,6 @@ def main():
         parser.error(str(error))
     consecutive, incident, sample = 0, False, 0
     started = time.monotonic()
-    stopped = signal.SIGINT
-    def interrupted(number, frame):
-        nonlocal stopped
-        stopped = number
-        raise KeyboardInterrupt
-    previous = {number: signal.signal(number, interrupted) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         args.evidence_root.mkdir(parents=True, exist_ok=True)
         while args.samples == 0 or sample < args.samples:
@@ -142,13 +150,10 @@ def main():
             if args.samples == 0 or sample < args.samples:
                 time.sleep(max(0, args.interval - (time.monotonic() - round_start)))
     except KeyboardInterrupt:
-        return 128 + stopped
+        return 130
     except OSError as error:
         print(json.dumps(dict(error=str(error))), file=sys.stderr)
         return 1
-    finally:
-        for number, handler in previous.items():
-            signal.signal(number, handler)
     return 0 if healthy else 1
 
 

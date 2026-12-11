@@ -102,7 +102,9 @@ disk must exist, including for `--dry-run`.
 `--profile offload` selects the existing offload CPU profile. The launcher
 requires the same KVM, VFIO GPU, TAP/vhost, firmware and CPU access as GPU jobs.
 
-The command stays in the foreground. It reserves the GPU and guest memory
+The command stays in the foreground. It binds the local port before acquiring
+build leases or reserving the GPU, so an occupied port fails immediately with
+an address-in-use error and no guest is launched. It reserves guest memory
 through the existing launcher, waits up to `--startup-timeout` seconds (180 by
 default) for `/readyz`, then prints the local URL. `--host` defaults to
 127.0.0.1; `--port` selects the listening port. A byte relay forwards both JSON

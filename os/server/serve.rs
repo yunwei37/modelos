@@ -27,7 +27,13 @@ pub fn openai_target(c: &mut Connection) -> core::result::Result<u64, Refusal> {
         Some(value) => value.as_bool().ok_or(Refusal::Invalid)?,
     };
     let chat = matches!(c.route, http::Route::OpenAi(true));
-    if chat != body.get("messages").is_some() || (!chat && body.get("prompt").is_none()) {
+    if chat != body.get("messages").is_some()
+        || (chat && body["messages"].as_array().is_none_or(|v| v.is_empty()))
+        || (!chat && body["prompt"].as_str().is_none_or(|s| s.is_empty()))
+        || body.get("max_completion_tokens").filter(|v| !v.is_null())
+            .or_else(|| body.get("max_tokens").filter(|v| !v.is_null()))
+            .is_some_and(|v| v.as_u64().is_none_or(|n| n == 0 || n > u32::MAX as u64))
+    {
         return Err(Refusal::Invalid);
     }
     if unsafe { crate::engine::first_instance() }.is_none() { return Err(Refusal::Unavailable); }

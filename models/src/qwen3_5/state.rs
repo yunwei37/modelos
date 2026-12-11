@@ -66,14 +66,8 @@ impl Layout {
         let f = schema.facts();
         let [heads, values, key_dim, value_dim, conv_width] = schema.linear_geometry();
         let slots = schema.state_slots();
-        let mut gdn = 0;
-        let mut attention = 0;
-        for i in 0..schema.facts().layers {
-            match schema.layer(i) {
-                Layer::GatedDelta => gdn += 1,
-                Layer::Attention => attention += 1,
-            }
-        }
+        let attention = (0..f.layers).filter(|&i| schema.layer(i) == Layer::Attention).count() as u32;
+        let gdn = f.layers - attention;
         let channels = (2 * (heads as u64 * key_dim as u64)) + (values as u64 * value_dim as u64);
         let conv_cell = (channels * (conv_width as u64 - 1)) * 2;
         let recurrent_cell = ((values as u64 * key_dim as u64) * value_dim as u64) * 4;

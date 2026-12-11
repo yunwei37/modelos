@@ -152,7 +152,10 @@ output are refused. The original engine is greedy: omitted/null temperature or
 sampling values return a 400 error rather than being ignored.
 `max_completion_tokens` (or its older name `max_tokens`) is a positive u32
 (default 16 for omitted/null values); the newer field takes precedence when
-both are supplied. One choice is served per request (`n: 1` or null). Optional
+both are supplied. Empty/missing chat messages, empty/missing completion prompts
+and nonpositive, fractional or out-of-range token limits return 400 before model
+availability is checked, including during boot or while models are parked.
+One choice is served per request (`n: 1` or null). Optional
 `user` strings and signed 64-bit `seed` values are accepted; greedy decoding
 has no random sampling to seed. Chat accepts `logprobs: false`; requested
 probabilities remain unsupported. Completion prompt

@@ -5,7 +5,6 @@ import asyncio
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import signal
 import subprocess
 import sys
 import time
@@ -13,7 +12,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.paths import paths, build_locks
-from tools.watchdog import fetch, recovery_command, stop_group
+from tools.watchdog import fetch, recovery_command, stop_group, termination_signals
 
 
 async def forward(reader, writer):
@@ -63,7 +62,7 @@ async def serve(args, settings, directory):
 
     # Bind before reserving the GPU, so a port conflict cannot boot a guest.
     async with await asyncio.start_server(relay, args.host, args.port, start_serving=False) as server:
-        with launch(['qemu-system-x86_64'], directory / 'guest',
+        with build_locks(paths['build']), launch(['qemu-system-x86_64'], directory / 'guest',
                     timing_disk=settings['disk'], firmware_disk=settings['disk'], nvme=True,
                     profile=args.profile, role_memory_mib=settings.get('required_memory_mib'),
                     data_disks=[row['path'] for row in settings.get('model_disks', [])]) as vm:
@@ -100,6 +99,7 @@ async def serve(args, settings, directory):
                     stop_group(watchdog, timeout=5)
 
 
+@termination_signals()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--image', type=Path, default=paths['build'] / 'build-done.json',
@@ -123,12 +123,6 @@ def main():
         recovery_command(args.restart_command)
     except ValueError as error:
         parser.error(str(error))
-    stopped = signal.SIGINT
-    def interrupted(number, frame):
-        nonlocal stopped
-        stopped = number
-        raise KeyboardInterrupt
-    previous = {number: signal.signal(number, interrupted) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         record = json.loads(args.image.read_text()) if args.image.suffix == '.json' else dict(disk=str(args.image.resolve()))
         if not isinstance(record, dict):
@@ -160,16 +154,12 @@ def main():
             return 0
         directory.mkdir(parents=True)
         (directory / 'launch.json').write_text(json.dumps(settings, indent=2) + '\n')
-        with build_locks(paths['build']):
-            return asyncio.run(serve(args, settings, directory))
+        return asyncio.run(serve(args, settings, directory))
     except KeyboardInterrupt:
-        return 128 + stopped
+        return 130
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
         print(json.dumps(dict(error=f'Missing receipt field: {error.args[0]}' if isinstance(error, KeyError) else str(error))), file=sys.stderr)
         return 1
-    finally:
-        for number, handler in previous.items():
-            signal.signal(number, handler)
 
 
 if __name__ == '__main__':
