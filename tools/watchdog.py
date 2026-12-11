@@ -5,13 +5,34 @@ from datetime import datetime, timezone
 from http.client import HTTPException
 import json
 import math
+import os
 from pathlib import Path
 import shlex
+import signal
 import subprocess
+import sys
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
+
+
+def stop_group(process, timeout=2):
+    """Stop an owned process session, including descendants after its leader exits."""
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        pass
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait()
 
 
 def fetch(url, timeout):
@@ -48,16 +69,28 @@ def main():
     if (any(not math.isfinite(v) or v <= 0 for v in (args.interval, args.timeout, args.restart_timeout))
             or args.failures < 1 or args.samples < 0):
         parser.error('Intervals/timeouts/failures must be positive; samples must be nonnegative')
-    if urlsplit(args.url).scheme not in ('http', 'https') or not urlsplit(args.url).netloc:
+    try:
+        url = urlsplit(args.url)
+    except ValueError as error:
+        parser.error(str(error))
+    if url.scheme not in ('http', 'https') or not url.netloc:
         parser.error('VM URL must use HTTP or HTTPS')
     try:
         command = shlex.split(args.restart_command) if args.restart_command else []
+        if args.restart_command is not None and not command:
+            parser.error('--restart-command must name a command')
     except ValueError as error:
         parser.error(str(error))
-    args.evidence_root.mkdir(parents=True, exist_ok=True)
     consecutive, incident, sample = 0, False, 0
     started = time.monotonic()
+    stopped = signal.SIGINT
+    def interrupted(number, frame):
+        nonlocal stopped
+        stopped = number
+        raise KeyboardInterrupt
+    previous = {number: signal.signal(number, interrupted) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
+        args.evidence_root.mkdir(parents=True, exist_ok=True)
         while args.samples == 0 or sample < args.samples:
             round_start = time.monotonic()
             probes = {name: fetch(args.url.rstrip('/') + path, args.timeout)
@@ -94,9 +127,11 @@ def main():
                 if command and not args.dry_run:
                     try:
                         with (evidence / 'recovery.log').open('xb') as log:
-                            run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
-                                                 timeout=args.restart_timeout, check=False)
-                        row['recovery_returncode'] = run.returncode
+                            run = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                            try:
+                                row['recovery_returncode'] = run.wait(timeout=args.restart_timeout)
+                            finally:
+                                stop_group(run)
                     except (OSError, subprocess.TimeoutExpired) as error:
                         row['recovery_error'] = str(error)
                 (evidence / 'incident.json').write_text(json.dumps(row, indent=2) + '\n')
@@ -104,7 +139,13 @@ def main():
             if args.samples == 0 or sample < args.samples:
                 time.sleep(max(0, args.interval - (time.monotonic() - round_start)))
     except KeyboardInterrupt:
-        return 130
+        return 128 + stopped
+    except OSError as error:
+        print(json.dumps(dict(error=str(error))), file=sys.stderr)
+        return 1
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
     return 0 if healthy else 1
 
 

@@ -96,6 +96,8 @@ Use the prepared boot receipt: its `disk`, ordered `model_disks` and requested
 or required memory select the existing boot and model disks without copying or
 building them. A raw UEFI boot disk also works with repeated `--model-disk`
 arguments in the Image's device order and, when needed, `--memory-mib`.
+Disk paths in a receipt are resolved relative to that receipt; every selected
+disk must exist, including for `--dry-run`.
 `--profile offload` selects the existing offload CPU profile. The launcher
 requires the same KVM, VFIO GPU, TAP/vhost, firmware and CPU access as GPU jobs.
 
@@ -104,8 +106,12 @@ through the existing launcher, waits up to `--startup-timeout` seconds (180 by
 default) for `/readyz`, then prints the local URL. `--host` defaults to
 127.0.0.1; `--port` selects the listening port. A byte relay forwards both JSON
 and SSE, including legacy `/generate` and `/modelos_stats`, to guest port 8000.
-Ctrl-C closes the listener and guest and returns 130. Launch settings and guest
-logs remain under a fresh `serve-TIMESTAMP` in `--evidence-root` (default jobs).
+Upstream HTTP status, headers and response bytes pass through unchanged. An
+unreachable guest receives a JSON 503 before any upstream bytes are forwarded.
+Ctrl-C closes the listener and guest and returns 130; SIGTERM does the same
+and returns 143. The watchdog and its recovery processes are terminated too.
+Launch settings and guest logs remain under a fresh `serve-TIMESTAMP` in
+`--evidence-root` (default jobs).
 `--dry-run` prints the plan without launching, reserving devices or writing files.
 
 `--watchdog` runs the existing watchdog only after readiness, keeping its JSON
@@ -143,13 +149,14 @@ are limited to 4 MiB. Probe failures, including HTTP 404, count as failures;
 there is no automatic route substitution.
 
 Recovery is an explicitly supplied command, parsed as arguments without a
-shell and bounded by `--restart-timeout` (default 5 seconds). It runs once per
+shell and bounded by `--restart-timeout` (default 5 seconds). Commands run in
+the foreground in a separate process group; their descendants are stopped on
+completion, timeout or interruption. It runs once per
 incident; an unsuccessful command remains recorded until a healthy round
 rearms the tool. Without a command the watchdog only records evidence.
 `--dry-run` also records the intended command without executing it. Use a mock
 HTTP server and `--dry-run --samples 2 --evidence-root JOB_DIR` to exercise the
 failure path without launching or restarting a guest. Each round prints one
 JSON line. A finite run returns 0 when its final round is healthy, 1 otherwise;
-an interrupted watch returns 130. This is a foreground tool, not an installed
-scheduled audit. Quote 648 is respected: no unit tests are added; retain manual
-CLI and mock-run receipts under the job directory.
+Ctrl-C returns 130 and SIGTERM returns 143. This is a foreground tool, not an
+installed scheduled audit. Retain CLI and mock-run receipts under the job directory.

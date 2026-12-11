@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -29,17 +30,35 @@ async def forward(reader, writer):
 
 async def serve(args, settings, directory):
     from eval.guest import launch
+    connections = set()
     async def relay(reader, writer):
+        connections.add(asyncio.current_task())
         peer = None
+        pumps = []
         try:
             upstream, peer = await asyncio.open_connection('10.0.2.15', 8000)
-            await asyncio.gather(forward(reader, peer), forward(upstream, writer))
+            pumps = [asyncio.create_task(forward(reader, peer)), asyncio.create_task(forward(upstream, writer))]
+            await asyncio.gather(*pumps)
         except OSError:
-            pass
+            if peer is None:
+                body = b'{"error":{"message":"Guest connection failed","type":"server_error","param":null,"code":"model_unavailable"}}'
+                writer.write(f'HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {len(body)}\r\n\r\n'.encode() + body)
+                try:
+                    await writer.drain()
+                    writer.write_eof()
+                    async with asyncio.timeout(1):
+                        while await reader.read(65536):
+                            pass
+                except (OSError, TimeoutError):
+                    pass
         finally:
+            for pump in pumps:
+                pump.cancel()
+            await asyncio.gather(*pumps, return_exceptions=True)
             writer.close()
             if peer:
                 peer.close()
+            connections.discard(asyncio.current_task())
 
     # Bind before reserving the GPU, so a port conflict cannot boot a guest.
     async with await asyncio.start_server(relay, args.host, args.port, start_serving=False) as server:
@@ -49,7 +68,7 @@ async def serve(args, settings, directory):
                     data_disks=[row['path'] for row in settings.get('model_disks', [])]) as vm:
             watchdog = None
             try:
-                from tools.watchdog import fetch
+                from tools.watchdog import fetch, stop_group
                 deadline = time.monotonic() + args.startup_timeout
                 while vm.poll() is None:
                     ready = await asyncio.to_thread(fetch, 'http://10.0.2.15:8000/readyz', 0.5)
@@ -63,7 +82,7 @@ async def serve(args, settings, directory):
                 await server.start_serving()
                 if args.watchdog:
                     with (directory / 'watchdog.jsonl').open('x') as log:
-                        watchdog = subprocess.Popen(settings['watchdog_argv'], stdout=log, stderr=log)
+                        watchdog = subprocess.Popen(settings['watchdog_argv'], stdout=log, stderr=log, start_new_session=True)
                 print(json.dumps(dict(url=settings['url'], evidence=str(directory), status='ready')), flush=True)
                 while vm.poll() is None:
                     if watchdog and watchdog.poll() is not None:
@@ -71,13 +90,12 @@ async def serve(args, settings, directory):
                     await asyncio.sleep(0.5)
                 return vm.poll()
             finally:
-                if watchdog and watchdog.poll() is None:
-                    watchdog.terminate()
-                    try:
-                        watchdog.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        watchdog.kill()
-                        watchdog.wait()
+                server.close()
+                for connection in tuple(connections):
+                    connection.cancel()
+                await asyncio.gather(*connections, return_exceptions=True)
+                if watchdog:
+                    stop_group(watchdog, timeout=5)
 
 
 def main():
@@ -100,6 +118,17 @@ def main():
     if args.restart_command and not args.watchdog:
         parser.error('--restart-command requires --watchdog')
     try:
+        if args.restart_command is not None and not shlex.split(args.restart_command):
+            parser.error('--restart-command must name a command')
+    except ValueError as error:
+        parser.error(str(error))
+    stopped = signal.SIGINT
+    def interrupted(number, frame):
+        nonlocal stopped
+        stopped = number
+        raise KeyboardInterrupt
+    previous = {number: signal.signal(number, interrupted) for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
         record = json.loads(args.image.read_text()) if args.image.suffix == '.json' else dict(disk=str(args.image.resolve()))
         if not isinstance(record, dict):
             raise ValueError('Image receipt must be a JSON object')
@@ -111,6 +140,9 @@ def main():
             settings['model_disks'] = [dict(path=str(p.resolve())) for p in args.model_disk]
         else:
             settings['model_disks'] = [dict(path=str((base / row['path']).resolve())) for row in record.get('model_disks', [])]
+        for disk in [settings['disk'], *(row['path'] for row in settings['model_disks'])]:
+            if not Path(disk).is_file():
+                raise ValueError(f'Disk does not exist: {disk}')
         if args.memory_mib is not None:
             settings['required_memory_mib'] = args.memory_mib
         else:
@@ -124,7 +156,6 @@ def main():
         directory = args.evidence_root / ('serve-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ'))
         settings['watchdog_argv'] = [sys.executable, str(ROOT / 'tools/watchdog.py'), settings['url'], '--evidence-root', str(directory)]
         if args.restart_command:
-            shlex.split(args.restart_command)
             settings['watchdog_argv'] += ['--restart-command', args.restart_command]
         if args.dry_run:
             print(json.dumps(dict(settings, profile=args.profile, evidence=str(directory)), indent=2))
@@ -134,10 +165,13 @@ def main():
         with build_locks(paths['build']):
             return asyncio.run(serve(args, settings, directory))
     except KeyboardInterrupt:
-        return 130
+        return 128 + stopped
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
         print(json.dumps(dict(error=str(error))), file=sys.stderr)
         return 1
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
 
 
 if __name__ == '__main__':

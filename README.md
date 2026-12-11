@@ -128,32 +128,42 @@ RAM, and wakes follow the deadlines of the requests waiting for them.
 
 ## Quick start
 
-```sh
-./modelos build                          # one kernel and one Image from the pinned inputs
-./modelos test unit                      # the OS library tests
-./modelos bench run <scene> --dry-run    # a benchmark scene, checked before it boots
-```
+Use Python 3.11+, prepared weights/Programs and a boot receipt from the pinned
+build. Initial toolchain, firmware, VFIO/KVM and boot preparation are described
+in [getting started](docs/getting-started.md) and [environment](docs/environment.md).
+`./modelos build` produces the boot receipt; packing below assembles the model
+Image at the location referenced by its ordered `model_disks`. Keep one Image
+per model when updating an existing deployment.
 
-The build takes the pinned source and prepared local inputs (toolchain,
-firmware, weights, licensed programs): see [getting started](docs/getting-started.md)
-and [environment](docs/environment.md). GPU runs use QEMU/KVM with the GPU
-passed through by VFIO.
+1. Pack prepared model inputs (use `pack --dry-run` to inspect the command):
 
-With a running guest, point the client at its forwarded HTTP port. List the
-registered names, then use one as `MODEL`:
+   ```sh
+   python3 tools/pack_image.py pack --weights WEIGHTS_DIR --programs PROGRAMS_DIR \
+     --numerical NUMERICAL.json --catalog models/catalog/qwen3-0.6b.toml --output IMAGE_DIR
+   ```
 
-```sh
-export MODELOS_URL=http://127.0.0.1:8000
-curl -fsS "$MODELOS_URL/healthz"
-curl -fsS "$MODELOS_URL/readyz"
-curl -fsS "$MODELOS_URL/v1/models"
-export MODEL=Qwen3-0.6B  # replace with an id from /v1/models
-curl -fsS "$MODELOS_URL/v1/completions" -H 'Content-Type: application/json' \
-  -d "{\"model\":\"$MODEL\",\"prompt\":\"Hello\",\"max_tokens\":16,\"temperature\":0}"
-curl -fsSN "$MODELOS_URL/v1/chat/completions" -H 'Content-Type: application/json' \
-  -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"max_tokens\":16,\"temperature\":0,\"stream\":true}"
-curl -fsS "$MODELOS_URL/metrics"
-```
+2. Serve the prepared boot receipt in the foreground:
+
+   ```sh
+   python3 tools/serve.py --image /workspaces/core/mtp-build/build-done.json --port 8000 --watchdog
+   ```
+
+   The receipt selects the boot disk, model disks and memory. The command waits
+   for readiness before exposing HTTP. `--dry-run` prints its plan; Ctrl-C or
+   SIGTERM tears down serving and keeps logs in the reported evidence directory.
+
+3. Probe readiness, select a registered model, and send a request:
+
+   ```sh
+   export MODELOS_URL=http://127.0.0.1:8000
+   curl -fsS "$MODELOS_URL/healthz"
+   curl -fsS "$MODELOS_URL/readyz"
+   curl -fsS "$MODELOS_URL/v1/models"
+   export MODEL=Qwen3-0.6B  # replace with an id from /v1/models
+   curl -fsSN "$MODELOS_URL/v1/chat/completions" -H 'Content-Type: application/json' \
+     -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"max_completion_tokens\":16,\"temperature\":0,\"stream\":true}"
+   curl -fsS "$MODELOS_URL/metrics"
+   ```
 
 Completions return JSON by default; `stream: true` returns SSE ending in
 `[DONE]`. Chat supports Qwen ChatML text messages with thinking disabled.
@@ -161,9 +171,9 @@ The engine uses greedy decoding (`temperature: 0`, `top_p: 1`); tool calls,
 structured output and other sampling values return 400. Unknown models return
 404, exhausted admission capacity 429, and unavailable models 503. `/readyz`
 returns 503 until a registered Instance is Ready. See the
-[server API](os/server/README.md) for the supported parameters and the retained
-`/generate` API. [Image packing and the HTTP watchdog](tools/README.md) use
-existing prepared inputs and these same health endpoints.
+[server API](os/server/README.md) for supported parameters and the retained
+`/generate` API, and [operating tools](tools/README.md) for packing and watchdog
+receipts. Local library checks use `./modelos test unit`.
 
 ## Status
 
