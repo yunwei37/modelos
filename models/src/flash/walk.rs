@@ -102,11 +102,9 @@ pub(crate) struct Fills {
     round_tail: AtomicU32,
     /// Where the walk is (`step << 16 | phase << 8 | slot`) on failure.
     progress: AtomicU32,
-    /// The round's PLE rows: staged (`ple_round`) and decoded into the
-    /// `ple` port (`ple_ready`). Layer 0's walk returns only once they
-    /// match, because its release lets layer 1 read the port.
+    /// The round's PLE rows: staged (`ple_round`) and fenced (`ple_quiet`).
+    /// Layer 0's final release lets layer 1 read the completed `ple` port.
     ple_round: AtomicU32,
-    ple_ready: AtomicU32,
     ple_quiet: AtomicU32,
 }
 
@@ -231,7 +229,6 @@ impl Filler {
                 round_tail: AtomicU32::new(0),
                 progress: AtomicU32::new(0),
                 ple_round: AtomicU32::new(0),
-                ple_ready: AtomicU32::new(0),
                 ple_quiet: AtomicU32::new(0),
             },
             resident: Cell::new(0),
@@ -289,7 +286,6 @@ impl Filler {
             .wrapping_add(1)
             .max(1);
         if self.ple_selected.get().is_empty() {
-            self.fills.ple_ready.store(round, Ordering::Release);
             self.fills.ple_quiet.store(round, Ordering::Release);
         }
         self.fills.ple_round.store(round, Ordering::Release);
@@ -412,26 +408,16 @@ impl Filler {
             self.ple_pending[lane].set(Some((at, end)));
             self.ple_next.set(end);
         }
-        let pending = self.ple_next.get() < jobs.len() || self.ple_pending.iter().any(|p| p.get().is_some());
-        if !pending {
-            self.fills.ple_ready.store(self.fills.ple_round.load(Ordering::Acquire), Ordering::Release);
-        }
-        Ok(pending)
+        Ok(self.ple_next.get() < jobs.len() || self.ple_pending.iter().any(|p| p.get().is_some()))
     }
     /// Source failure is delivered by its original worker after all accepted
     /// writers drain; it is not a CPU-device transport failure.
-    pub(crate) fn finish_ple_pass(&self, result: Result<()>, busy: bool) {
+    pub(crate) fn finish_ple_pass(&self, busy: bool) {
         let fills = &self.fills;
-        if result.is_err() {
-            fills
-                .ple_ready
-                .store(fills.ple_round.load(Ordering::Acquire), Ordering::Release);
-        }
-        if !busy {
-            let round = fills.ple_round.load(Ordering::Acquire);
-            if fills.ple_ready.load(Ordering::Acquire) == round {
-                fills.ple_quiet.store(round, Ordering::Release);
-            }
+        if !busy && (fills.source.failed.load(Ordering::Acquire) != 0
+            || self.ple_next.get() == self.ple_selected.get().len()
+                && self.ple_pending.iter().all(|p| p.get().is_none())) {
+            fills.ple_quiet.store(fills.ple_round.load(Ordering::Acquire), Ordering::Release);
         }
     }
 }
@@ -791,37 +777,43 @@ impl<'a> Walk<'a> {
         });
         // A prefetched source failure still owes the accepted COPY its fence.
         let copying = body.is_some_and(|body| body.groups.get().is_some());
-        if !copying { core::task::ready!(unsafe { &*self.fills }.poll_ple())?; }
         let fills = unsafe { &*self.fills };
+        if !copying {
+            if let Poll::Ready(result) = fills.poll_ple() { result?; }
+        }
         let (round, steps) = body.map_or((args, rows.first), |body| (body.ticket.get().step, body.layers));
-        let k = fills.walked.load(Ordering::Acquire);
-        if k >= steps {
-            fills.completed.store(round, Ordering::Release);
-            return Poll::Ready(Ok(()));
-        }
-        if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
-            return Poll::Pending;
-        }
-        if modelos_core::log::trace::ON && !copying {
-            modelos_core::log::trace::positions(b"TRACE_FLASH_LAYER step=", &[(b"", round), (b" layer=", u64::from(k)), (b" rows=", u64::from(rows.count))]);
-        }
-        if let Some(body) = body {
-            self.mark(k, 1, 0);
-            if !unsafe { body.step(self, k) }? { return Poll::Pending; }
-            if copying { core::task::ready!(fills.poll_ple())?; }
-        } else {
-            self.walk_step(k, rows)?;
-        }
-        fills.walked.store(k + 1, Ordering::Release);
-        fence(Ordering::SeqCst);
-        unsafe { &*self.flag }.store(k + 1, Ordering::Release);
-        if k + 1 == steps {
-            fills.completed.store(round, Ordering::Release);
-            Poll::Ready(Ok(()))
-        } else {
-            Poll::Pending
+        // Layer 0's independent Expert work overlaps the owner's PLE reads;
+        // its final flag still gates layer 1's first consumption of those rows.
+        loop {
+            let k = fills.walked.load(Ordering::Acquire);
+            // A completed layer may still owe its PLE publication. Resume that
+            // fence without repeating its grouping, COPY or CPU dispatch.
+            if unsafe { &*self.flag }.load(Ordering::Acquire) < k {
+                core::task::ready!(fills.poll_ple())?;
+                fence(Ordering::SeqCst);
+                unsafe { &*self.flag }.store(k, Ordering::Release);
+            }
+            if k >= steps {
+                core::task::ready!(fills.poll_ple())?;
+                fills.completed.store(round, Ordering::Release);
+                return Poll::Ready(Ok(()));
+            }
+            if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
+                return Poll::Pending;
+            }
+            if modelos_core::log::trace::ON && !copying {
+                modelos_core::log::trace::positions(b"TRACE_FLASH_LAYER step=", &[(b"", round), (b" layer=", u64::from(k)), (b" rows=", u64::from(rows.count))]);
+            }
+            if let Some(body) = body {
+                self.mark(k, 1, 0);
+                if !unsafe { body.step(self, k) }? { return Poll::Pending; }
+            } else {
+                self.walk_step(k, rows)?;
+            }
+            fills.walked.store(k + 1, Ordering::Release);
         }
     }
+
     fn walk_step(&mut self, step: u32, rows: Rows) -> Result<()> {
         self.mark(step, 1, 0);
         let n = rows.count as usize * self.top_k as usize;

@@ -183,12 +183,12 @@ fn ple_reads_only_selected_rows_and_keeps_out_of_order_destinations() {
         assert_eq!(filler.fills.poll_ple(), core::task::Poll::Pending);
         assert!(filler.serve_ple(&mut reader).unwrap());
         assert!(out.iter().all(|&value| value == 99.));
-        while let Some(tag) = reader.landed().unwrap() { filler.land_ple(tag).unwrap(); }
-        assert!(filler.serve_ple(&mut reader).unwrap());
-        while let Some(tag) = reader.landed().unwrap() { filler.land_ple(tag).unwrap(); }
-        assert!(!filler.serve_ple(&mut reader).unwrap());
-        filler.finish_ple_pass(Ok(()), reader.busy());
-        assert_eq!(filler.fills.poll_ple(), core::task::Poll::Ready(Ok(())));
+        for pending in [true, false] {
+            while let Some(tag) = reader.landed().unwrap() { filler.land_ple(tag).unwrap(); }
+            assert_eq!(filler.serve_ple(&mut reader).unwrap(), pending);
+            filler.finish_ple_pass(reader.busy());
+            assert_eq!(filler.fills.poll_ple(), if pending { core::task::Poll::Pending } else { core::task::Poll::Ready(Ok(())) });
+        }
     }
     assert_eq!(reader.offsets, [7u32, 8, 13].map(|row| 4096 + u64::from(row) * super::super::ple::ROW_BYTES));
     for (row, expected) in out.chunks_exact(super::super::ple::HEAD_DIM).zip([-10., 69., 1., -10., 69.]) {

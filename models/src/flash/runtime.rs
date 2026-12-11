@@ -158,12 +158,12 @@ impl modelos_core::engine::Device for CpuRings<'_> {
         // The Step owner polls this device, including retained Program rounds.
         // Keep the original disk reader on that core, before collecting AP Ops.
         let source = &self.filler.fills.source;
-        let result = unsafe { source.poll(
+        let _ = unsafe { source.poll(
             |layer, expert| self.model.expert_parts(layer, expert),
             |tag| self.filler.land_ple(tag),
             |reader| self.filler.serve_ple(reader),
         ) };
-        self.filler.finish_ple_pass(result, source.busy());
+        self.filler.finish_ple_pass(source.busy());
         let n = self.rings.len();
         for offset in 0..n {
             let i = (self.poll + offset) % n;
