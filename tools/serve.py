@@ -36,7 +36,8 @@ async def serve(args, settings, directory):
         peer = None
         pumps = []
         try:
-            upstream, peer = await asyncio.open_connection('10.0.2.15', 8000)
+            async with asyncio.timeout(5):
+                upstream, peer = await asyncio.open_connection('10.0.2.15', 8000)
             pumps = [asyncio.create_task(forward(reader, peer)), asyncio.create_task(forward(upstream, writer))]
             await asyncio.gather(*pumps)
         except OSError:
@@ -88,7 +89,9 @@ async def serve(args, settings, directory):
                     if watchdog and watchdog.poll() is not None:
                         raise RuntimeError(f'Watchdog exited; see {directory / "watchdog.jsonl"}')
                     await asyncio.sleep(0.5)
-                return vm.poll()
+                code = vm.poll()
+                print(json.dumps(dict(status='stopped', returncode=code, evidence=str(directory))), flush=True)
+                return code
             finally:
                 server.close()
                 for connection in tuple(connections):
@@ -143,10 +146,7 @@ def main():
         for disk in [settings['disk'], *(row['path'] for row in settings['model_disks'])]:
             if not Path(disk).is_file():
                 raise ValueError(f'Disk does not exist: {disk}')
-        if args.memory_mib is not None:
-            settings['required_memory_mib'] = args.memory_mib
-        else:
-            settings['required_memory_mib'] = record.get('requested_memory_mib') or record.get('required_memory_mib')
+        settings['required_memory_mib'] = args.memory_mib or record.get('requested_memory_mib') or record.get('required_memory_mib')
         if settings['required_memory_mib'] is not None and (type(settings['required_memory_mib']) is not int or settings['required_memory_mib'] <= 0):
             raise ValueError('Receipt memory must be a positive integer in MiB')
         url_host = {'0.0.0.0': '127.0.0.1', '::': '::1'}.get(args.host, args.host)
@@ -158,7 +158,7 @@ def main():
         if args.restart_command:
             settings['watchdog_argv'] += ['--restart-command', args.restart_command]
         if args.dry_run:
-            print(json.dumps(dict(settings, profile=args.profile, evidence=str(directory)), indent=2))
+            print(json.dumps(dict(settings, dry_run=True, profile=args.profile, evidence=str(directory)), indent=2))
             return 0
         directory.mkdir(parents=True)
         (directory / 'launch.json').write_text(json.dumps(settings, indent=2) + '\n')

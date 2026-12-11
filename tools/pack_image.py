@@ -29,6 +29,8 @@ def boot_tape(path, offset):
     """Read the current MOSGPU01 descriptor and its embedded kind-4 tape."""
     if path.suffix == '.json':
         manifest = json.loads(path.read_text())
+        if not isinstance(manifest, dict):
+            raise ValueError('Boot receipt must be a JSON object')
         path, offset = path.resolve().parent / manifest['disk'], manifest.get('payload_offset', manifest.get('system_payload_offset', 0))
     with path.open('rb') as stream:
         size = path.stat().st_size

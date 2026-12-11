@@ -44,6 +44,8 @@ pub struct Connection {
     /// The SSE head for THIS request has been written.
     pub head_sent: bool,
     pub streaming: bool,
+    pub head_only: bool,
+    pub close: bool,
     /// Bytes of head buffered, and of body.
     pub have: usize,
     /// Retained next-request bytes that have not reached HTTP framing yet.
@@ -67,7 +69,7 @@ pub struct Connection {
     pub admitted_rows: u32,
     pub ended: u32,
     pub released: u32,
-    /// No further input: peer EOF, or a framing refusal that closes after its reply.
+    /// No further input: peer EOF, a framing refusal, or a completed close response.
     pub read_eof: bool,
     /// The peer finished or reset this connection while it streamed: nothing more is written to
     /// it, and `cancelled` once its Requests were asked to stop (`serve::cancel_gone`).
@@ -130,6 +132,8 @@ impl Connection {
         instance: 0,
         head_sent: false,
         streaming: true,
+        head_only: false,
+        close: false,
         have: 0,
         buffered_head: false,
         length: 0,
@@ -156,6 +160,7 @@ impl Connection {
     /// Retire the request, retaining both buffers and the next request's bytes.
     pub fn restart(&mut self) {
         let end = self.length + self.body;
+        if self.close { self.have = end; self.read_eof = true; }
         self.input.copy_within(end..self.have, 0);
         *self = Self {
             session: self.session,

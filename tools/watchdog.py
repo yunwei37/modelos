@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Probe a VM, retain failure evidence, and run an explicit recovery command."""
 import argparse
+from contextlib import suppress
 from datetime import datetime, timezone
 from http.client import HTTPException
 import json
@@ -19,19 +20,15 @@ from urllib.request import urlopen
 
 def stop_group(process, timeout=2):
     """Stop an owned process session, including descendants after its leader exits."""
-    try:
+    with suppress(ProcessLookupError):
         os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
     try:
         process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         pass
     finally:
-        try:
+        with suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
         process.wait()
 
 

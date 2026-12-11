@@ -169,12 +169,23 @@ malformed or unsupported input uses `invalid_request`. Both carry
 Bodies over 4 MiB return 413 with `request_too_large` before allocating body storage.
 Legacy `/generate` retains its original waiting/admission and SSE dialect.
 
-`GET /healthz` returns 200 while the owner serves HTTP. `GET /readyz` returns
+`GET /healthz` and `HEAD /healthz` return 200 while the owner serves HTTP.
+`GET /readyz` and `HEAD /readyz` return
 200 when a registered Instance is Ready, otherwise 503 with the standard error
-envelope. Neither drives work.
+envelope. Neither drives work. HEAD sends the same status and Content-Length as GET, with
+no response body. Recognized paths with an unsupported method return a JSON
+405 error and an Allow header. HTTP/1.1 connections persist by default;
+Connection: close sends the current response, discards pipelined successors
+and closes normally. HTTP/1.0 persists only with explicit keep-alive.
 `GET /metrics` uses Prometheus text 0.0.4 and exposes owner CPU cycles and
-interrupts, currently accepted connections, successfully admitted engine rows
-and final rejected HTTP requests. Admission retries do not count as rejections.
+interrupts, currently accepted connections, live engine requests, successfully
+admitted engine rows and HTTP responses with 4xx/5xx status. Each family has
+HELP and TYPE metadata. Instance counts use the registry's existing numeric
+states, with fixed state labels including ready and retained (parked); request
+and instance gauges are sampled directly at scrape time. Admission retries do
+not count as rejections. The admitted counter counts engine rows, while the
+rejected counter counts HTTP responses, including failed probes and unknown
+routes; these are different units. Neither gauge is a lifetime token counter.
 Missing hardware observations are NaN. The cycle counter extends its hardware
 mask at each scrape, so it must be sampled before a full hardware wrap.
 `/modelos_stats` keeps its existing JSON fields, sampling and diagnostic drain.

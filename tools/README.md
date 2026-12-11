@@ -112,7 +112,11 @@ Ctrl-C closes the listener and guest and returns 130; SIGTERM does the same
 and returns 143. The watchdog and its recovery processes are terminated too.
 Launch settings and guest logs remain under a fresh `serve-TIMESTAMP` in
 `--evidence-root` (default jobs).
-`--dry-run` prints the plan without launching, reserving devices or writing files.
+`--dry-run` prints a plan labeled `dry_run: true` without launching, reserving
+devices or writing files. Guest TCP connection attempts time out after five
+seconds and receive the same JSON 503 as a refused connection. After a running
+guest exits, a final `stopped` JSON line retains its return code and evidence
+directory.
 
 `--watchdog` runs the existing watchdog only after readiness, keeping its JSON
 lines and incident evidence beside the guest logs. It observes by default;

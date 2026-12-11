@@ -34,28 +34,24 @@ fn a_complete_generate_head_carries_the_two_scheduling_headers() {
 #[test]
 fn a_control_route_needs_no_body_and_a_doubled_length_is_a_conflict() {
     let (bytes, have) = head("POST /modelos/control/drain HTTP/1.1\r\nContent-Length: 0\r\n\r\n");
-    match http::head(&bytes, have, http::HEAD_BYTES) {
-        http::Progress::Complete { route, body, .. } => {
-            assert_eq!(route, http::Route::Unknown);
-            assert_eq!(body, 0);
-        }
-        other => panic!("expected a complete head, got {:?}", other),
-    }
+    assert!(matches!(http::head(&bytes, have, http::HEAD_BYTES),
+        http::Progress::Complete { route: http::Route::Unknown, body: 0, .. }));
     let (bytes, have) =
         head("POST /generate HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n");
-    assert_eq!(
-        http::head(&bytes, have, http::HEAD_BYTES),
-        http::Progress::Invalid
-    );
+    assert_eq!(http::head(&bytes, have, http::HEAD_BYTES), http::Progress::Invalid);
 }
 
 #[test]
 fn transfer_encoding_is_a_framing_conflict_for_the_owner() {
     let (bytes, have) = head("POST /generate HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
-    assert_eq!(
-        http::head(&bytes, have, http::HEAD_BYTES),
-        http::Progress::Invalid
-    );
+    assert_eq!(http::head(&bytes, have, http::HEAD_BYTES), http::Progress::Invalid);
+    for (version, headers, expected) in [("1.1", "", false), ("1.0", "", true),
+        ("1.0", "Connection: keep-alive\r\n", false), ("1.1", "Connection: UpGrAdE, ClOsE\r\n", true),
+        ("1.1", "Connection: close\r\nConnection: keep-alive\r\n", true)] {
+        let (bytes, have) = head(&std::format!("HEAD /healthz HTTP/{version}\r\n{headers}\r\n"));
+        assert!(matches!(http::head(&bytes, have, http::HEAD_BYTES),
+            http::Progress::Complete { head_only: true, close, .. } if close == expected));
+    }
 }
 
 #[test]
@@ -79,15 +75,8 @@ fn every_lifecycle_route_names_its_verb_and_its_instance() {
         (Verb::PrefixSpill, "prefix-spill"),
     ] {
         let line = |rest: &str| std::format!("POST /modelos/control/{text}{rest} HTTP/1.1");
-        // By registry ordinal, or by a model name the connection carries.
-        assert_eq!(
-            http::route(line("/7").as_bytes()),
-            Route::Lifecycle(verb, Name::Id(7))
-        );
-        assert_eq!(
-            http::route(line("/qwen").as_bytes()),
-            Route::Lifecycle(verb, Name::Key)
-        );
+        routes(&[(&line("/7"), Route::Lifecycle(verb, Name::Id(7))),
+            (&line("/qwen"), Route::Lifecycle(verb, Name::Key))]);
         // Ordinal zero, a nested path and an empty operand name no Instance.
         for rest in ["/0", "/1/2", "/", "/0123456789012345678901234567890123456789"] {
             assert_eq!(http::route(line(rest).as_bytes()), Route::Unknown, "{text}{rest}");
@@ -103,10 +92,10 @@ fn every_lifecycle_route_names_its_verb_and_its_instance() {
         }
         // A lifecycle command is a POST.
         let get = std::format!("GET /modelos/control/{text}/7 HTTP/1.1");
-        assert_eq!(http::route(get.as_bytes()), Route::Unknown);
+        assert_eq!(http::route(get.as_bytes()), Route::MethodNotAllowed("POST"));
     }
     routes(&[("GET /modelos/control/state/7 HTTP/1.1", Route::Lifecycle(Verb::State, Name::Id(7))),
-        ("POST /modelos/control/state/7 HTTP/1.1", Route::Unknown)]);
+        ("POST /modelos/control/state/7 HTTP/1.1", Route::MethodNotAllowed("GET, HEAD"))]);
 }
 
 #[test]
@@ -125,7 +114,6 @@ fn policy_class_and_control_routes_parse_their_operands() {
         b"POST /modelos/control/policy/3/fastest HTTP/1.1".as_slice(),
         b"POST /modelos/control/policy/0/deadline HTTP/1.1",
         b"POST /modelos/control/policy/3 HTTP/1.1",
-        b"GET /modelos/control/policy/3/deadline HTTP/1.1",
         b"POST /modelos/control/policy-object/0 HTTP/1.1",
     ] {
         assert_eq!(http::route(line), Route::Unknown);
@@ -134,9 +122,7 @@ fn policy_class_and_control_routes_parse_their_operands() {
         ("GET /modelos/control/class/4 HTTP/1.1", Route::Class { instance: 4, class: None })]);
     for line in [
         b"POST /modelos/control/class/4/fast HTTP/1.1".as_slice(),
-        b"POST /modelos/control/class/4 HTTP/1.1",
         b"POST /modelos/control/class/0/batch HTTP/1.1",
-        b"GET /modelos/control/class/4/batch HTTP/1.1",
     ] {
         assert_eq!(http::route(line), Route::Unknown);
     }
@@ -156,17 +142,17 @@ fn the_harness_routes_and_unknown_paths() {
         ("POST /v1/completions HTTP/1.1", Route::OpenAi(false)),
         ("POST /v1/chat/completions HTTP/1.1", Route::OpenAi(true)),
         ("GET /v1/models HTTP/1.1", Route::Models),
-        ("GET /healthz HTTP/1.1", Route::Health),
-        ("GET /readyz HTTP/1.1", Route::Ready),
+        ("GET /healthz HTTP/1.1", Route::Health), ("HEAD /healthz HTTP/1.1", Route::Health),
+        ("GET /readyz HTTP/1.1", Route::Ready), ("HEAD /readyz HTTP/1.1", Route::Ready),
         ("GET /metrics HTTP/1.1", Route::Metrics),
     ]);
-    // The wrong method, a bad operand and a path nobody serves are Unknown,
-    // which the owner answers 404 to.
+    routes(&[("POST /server_info HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")),
+        ("GET /flush_cache HTTP/1.1", Route::MethodNotAllowed("POST")), ("GET /generate HTTP/1.1", Route::MethodNotAllowed("POST")),
+        ("GET /modelos/control/policy/3/deadline HTTP/1.1", Route::MethodNotAllowed("POST")),
+        ("POST /modelos/control/class/4 HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")),
+        ("GET /modelos/control/class/4/batch HTTP/1.1", Route::MethodNotAllowed("POST"))]);
     for line in [
-        b"POST /server_info HTTP/1.1".as_slice(),
-        b"GET /flush_cache HTTP/1.1",
-        b"GET /generate HTTP/1.1",
-        b"POST /generate/x HTTP/1.1",
+        b"POST /generate/x HTTP/1.1".as_slice(),
         b"POST /modelos_profile/reset HTTP/1.1",
         b"POST /modelos_profile/kernels HTTP/1.1",
         b"POST /modelos_gpu_path/auto HTTP/1.1",
@@ -209,13 +195,13 @@ fn vram_shares_use_u64_bytes_and_creation_keeps_class_with_share() {
             (std::format!("copies/post/class/latency/{bytes}"), http::Route::Copy { source: None, class: Some(Class::Latency), vram_share: Some(bytes) }),
         ] { routes(&[(&std::format!("POST /modelos/control/{path} HTTP/1.1"), expected)]); }
     }
-    routes(&[("GET /modelos/control/vram-share/17 HTTP/1.1", http::Route::VramShare { instance: 17, bytes: None })]);
+    routes(&[("GET /modelos/control/vram-share/17 HTTP/1.1", http::Route::VramShare { instance: 17, bytes: None }),
+        ("GET /modelos/control/vram-share/17/0 HTTP/1.1", http::Route::MethodNotAllowed("POST"))]);
     for line in [
         b"POST /modelos/control/vram-share/0/0 HTTP/1.1".as_slice(),
         b"POST /modelos/control/vram-share/17/-1 HTTP/1.1",
         b"POST /modelos/control/vram-share/17/18446744073709551616 HTTP/1.1",
         b"POST /modelos/control/vram-share/17/0/2 HTTP/1.1",
-        b"GET /modelos/control/vram-share/17/0 HTTP/1.1",
         b"POST /modelos/control/copies/post/9/high/1 HTTP/1.1",
         b"POST /modelos/control/copies/post/0/batch/1 HTTP/1.1",
         b"POST /modelos/control/copies/post/9/batch/18446744073709551616 HTTP/1.1",
@@ -246,13 +232,10 @@ fn a_body_length_must_be_one_decimal_that_fits() {
             other => panic!("unexpected {other:?}"),
         }
     };
-    assert_eq!(body("0"), Some((0, true)));
-    assert_eq!(body("1234"), Some((1234, true)));
-    assert_eq!(body("-1"), None);
-    assert_eq!(body("12x"), None);
-    assert_eq!(body(""), None);
-    assert_eq!(body("18446744073709551616"), None);
-    assert_eq!(body("00000000000000000001"), None);
+    for (value, expected) in [("0", Some((0, true))), ("1234", Some((1234, true))),
+        ("-1", None), ("12x", None), ("", None), ("18446744073709551616", None), ("00000000000000000001", None)] {
+        assert_eq!(body(value), expected);
+    }
 }
 
 #[test]
@@ -276,23 +259,21 @@ fn a_head_with_more_headers_than_the_parser_holds_is_refused() {
 
 #[test]
 fn ordinals_are_whole_decimal_u64s() {
-    assert_eq!(http::ordinal(b"0"), Some(0));
-    assert_eq!(http::ordinal(b"18446744073709551615"), Some(u64::MAX));
-    assert_eq!(http::ordinal(b"18446744073709551616"), None);
-    assert_eq!(http::ordinal(b""), None);
-    assert_eq!(http::ordinal(b"7 "), None);
-    assert_eq!(http::ordinal(b"+7"), None);
+    for (text, expected) in [(b"0".as_slice(), Some(0)), (b"18446744073709551615", Some(u64::MAX)),
+        (b"18446744073709551616", None), (b"", None), (b"7 ", None), (b"+7", None)] {
+        assert_eq!(http::ordinal(text), expected);
+    }
 }
 
 #[test]
 fn a_json_head_needs_room_for_its_whole_text_and_the_end_event_is_fixed() {
     let mut out = [0u8; 256];
-    let n = http::content_length(http::NOT_FOUND, 1234, "application/json", &mut out).unwrap();
+    let n = http::response_head(http::NOT_FOUND, Some(1234), "application/json", false, None, &mut out).unwrap();
     let text = std::str::from_utf8(&out[..n]).unwrap();
     assert!(text.starts_with("HTTP/1.1 404 Not Found\r\n"));
     assert!(text.contains("Content-Length: 1234\r\n") && text.ends_with("\r\n\r\n"));
-    assert!(http::content_length(http::OK, 1234, "application/json", &mut out[..n]).is_some());
-    assert!(http::content_length(http::NOT_FOUND, 1234, "application/json", &mut out[..n - 1]).is_none());
+    assert!(http::response_head(http::OK, Some(1234), "application/json", false, None, &mut out[..n]).is_some());
+    assert!(http::response_head(http::NOT_FOUND, Some(1234), "application/json", false, None, &mut out[..n - 1]).is_none());
 
     assert_eq!(http::SSE_END, b"e\r\ndata: [DONE]\n\n\r\n0\r\n\r\n");
 }

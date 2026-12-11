@@ -56,7 +56,7 @@ pub enum Verb {
 }
 
 /// The route a request line names. Anything the owner does not serve is
-/// `Unknown`, which it answers 404 to.
+/// `Unknown`, which it answers 404 to. Unsupported methods carry `Allow`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Route {
     /// `POST /generate` and `POST /generate/<instance>`; carries the ordinal.
@@ -114,8 +114,9 @@ pub enum Route {
     /// `GET /server_info`: the harness reads `internal_states` from it and fails when the
     /// request itself fails.
     ServerInfo,
-    /// Anything else: the owner answers 404 and closes.
+    /// Anything else: the owner answers 404.
     Unknown,
+    MethodNotAllowed(&'static str),
 }
 
 /// What one pass over a connection's buffered bytes concluded.
@@ -133,6 +134,8 @@ pub enum Progress<'a> {
         deadline_ms: Option<u64>,
         token_interval_ms: Option<u64>,
         trace_id: Option<u64>,
+        head_only: bool,
+        close: bool,
     },
     /// The head is malformed, or too long to complete.
     Invalid,
@@ -171,119 +174,80 @@ fn instance_id(text: &str) -> Option<u64> {
 }
 
 fn route_of(method: &str, path: &str) -> Option<Route> {
-    let Some(control) = path.strip_prefix("/modelos/control/") else {
-        return Some(match (method, path) {
-            ("POST", "/generate") => Route::Generate(0),
-            ("POST", "/v1/completions") => Route::OpenAi(false),
-            ("POST", "/v1/chat/completions") => Route::OpenAi(true),
-            ("GET", "/v1/models") => Route::Models,
-            ("GET", "/healthz") => Route::Health,
-            ("GET", "/readyz") => Route::Ready,
-            ("GET", "/metrics") => Route::Metrics,
-            ("POST", "/flush_cache") => Route::FlushCache,
-            ("GET", "/modelos_stats") => Route::Stats,
-            ("GET", "/server_info") => Route::ServerInfo,
-            ("POST", path) => {
-                if let Some(id) = path.strip_prefix("/generate/") {
-                    return Some(Route::Generate(ordinal(id.as_bytes())?));
-                }
-                Route::Unknown
+    use Route::*;
+    let (route, allow) = if let Some(control) = path.strip_prefix("/modelos/control/") {
+        let (verb, operand) = control.split_once('/').map_or((control, None), |(v, p)| (v, Some(p)));
+        match (verb, operand) {
+            ("native-images", None) => (NativeImages, "GET, HEAD"),
+            ("stats", None) => (ControlStats, "GET, HEAD"),
+            ("loads", Some(id)) => (LoadOperation(instance_id(id)?), "GET, HEAD"),
+            ("state", Some(name)) => (Lifecycle(Verb::State, lifecycle(name)?), "GET, HEAD"),
+            ("class" | "vram-share", Some(operand)) => {
+                let (id, value) = operand.split_once('/').map_or((operand, None), |(id, v)| (id, Some(v)));
+                let instance = instance_id(id)?;
+                let route = if verb == "class" {
+                    Class { instance, class: match value { Some(v) => Some(crate::engine::policy::schedule::Class::named(v)?), None => None } }
+                } else {
+                    VramShare { instance, bytes: match value { Some(v) => Some(ordinal(v.as_bytes())?), None => None } }
+                };
+                (route, if value.is_some() { "POST" } else { "GET, HEAD" })
             }
-            _ => Route::Unknown,
-        });
+            ("copies", Some(operand)) => {
+                let rest = operand.strip_prefix("post")?;
+                if rest.is_empty() { (Copy { source: None, class: None, vram_share: None }, "POST") }
+                else {
+                    let mut parts = rest.strip_prefix('/')?.splitn(3, '/');
+                    let first = parts.next()?;
+                    let class = parts.next();
+                    (Copy {
+                        source: if class.is_some() && first == "class" { None } else { Some(instance_id(first)?) },
+                        class: match class { Some(v) => Some(crate::engine::policy::schedule::Class::named(v)?), None => None },
+                        vram_share: match parts.next() { Some(v) => Some(ordinal(v.as_bytes())?), None => None },
+                    }, "POST")
+                }
+            }
+            ("training", Some(id)) => {
+                let id = instance_id(id)?;
+                (match method { "POST" => Train(id), "DELETE" => CancelTraining(id), _ => Training(id) }, "GET, HEAD, POST, DELETE")
+            }
+            ("policy-object", Some(id)) => (PolicyObject { instance: instance_id(id)? }, "POST"),
+            ("policy", Some(operand)) => {
+                let (id, name) = operand.split_once('/')?;
+                (Policy { instance: instance_id(id)?, policy: crate::engine::Policy::named(name.as_bytes())? }, "POST")
+            }
+            ("park" | "activate" | "prefix-flush" | "load" | "unload" | "prefix-spill", operand) => {
+                let verb = match verb {
+                    "park" => Verb::Park, "activate" => Verb::Activate, "prefix-flush" => Verb::PrefixFlush,
+                    "load" => Verb::Load, "unload" => Verb::Unload, _ => Verb::PrefixSpill,
+                };
+                let name = match operand {
+                    Some(name) => lifecycle(name)?,
+                    None if matches!(verb, Verb::Park | Verb::Load | Verb::Unload) => Name::First,
+                    _ => return None,
+                };
+                (Lifecycle(verb, name), "POST")
+            }
+            _ => return Some(Unknown),
+        }
+    } else {
+        match path {
+            "/generate" => (Generate(0), "POST"),
+            "/v1/completions" => (OpenAi(false), "POST"),
+            "/v1/chat/completions" => (OpenAi(true), "POST"),
+            "/v1/models" => (Models, "GET, HEAD"),
+            "/healthz" => (Health, "GET, HEAD"),
+            "/readyz" => (Ready, "GET, HEAD"),
+            "/metrics" => (Metrics, "GET, HEAD"),
+            "/flush_cache" => (FlushCache, "POST"),
+            "/modelos_stats" => (Stats, "GET, HEAD"),
+            "/server_info" => (ServerInfo, "GET, HEAD"),
+            path => match path.strip_prefix("/generate/") {
+                Some(id) => (Generate(ordinal(id.as_bytes())?), "POST"),
+                None => return Some(Unknown),
+            },
+        }
     };
-
-    let (verb, operand) = control.split_once('/').unwrap_or((control, ""));
-    let explicit = verb.len() != control.len();
-    Some(match (method, verb, explicit) {
-        ("GET", "native-images", false) => Route::NativeImages,
-        ("GET", "stats", false) => Route::ControlStats,
-        ("GET", "loads", true) => Route::LoadOperation(instance_id(operand)?),
-        ("GET", "state", true) => {
-            Route::Lifecycle(Verb::State, lifecycle(operand)?)
-        }
-        ("GET" | "POST", "class" | "vram-share", true) => {
-            let (id, value) = if method == "POST" {
-                let (id, value) = operand.split_once('/')?;
-                (id, Some(value))
-            } else {
-                (operand, None)
-            };
-            let instance = instance_id(id)?;
-            if verb == "class" {
-                Route::Class {
-                    instance,
-                    class: match value {
-                        Some(name) => Some(crate::engine::policy::schedule::Class::named(name)?),
-                        None => None,
-                    },
-                }
-            } else {
-                Route::VramShare {
-                    instance,
-                    bytes: match value {
-                        Some(bytes) => Some(ordinal(bytes.as_bytes())?),
-                        None => None,
-                    },
-                }
-            }
-        }
-        ("POST", "copies", true) if operand == "post" => Route::Copy {
-            source: None,
-            class: None,
-            vram_share: None,
-        },
-        ("POST", "copies", true) if operand.starts_with("post/") => {
-            let mut parts = operand[5..].splitn(3, '/');
-            let first = parts.next()?;
-            let class = parts.next();
-            Route::Copy {
-                source: if class.is_some() && first == "class" { None } else { Some(instance_id(first)?) },
-                class: match class {
-                    Some(name) => Some(crate::engine::policy::schedule::Class::named(name)?),
-                    None => None,
-                },
-                vram_share: match parts.next() {
-                    Some(bytes) => Some(ordinal(bytes.as_bytes())?),
-                    None => None,
-                },
-            }
-        }
-        ("POST" | "GET" | "DELETE", "training", true) => {
-            let id = instance_id(operand)?;
-            match method {
-                "POST" => Route::Train(id), "GET" => Route::Training(id),
-                _ => Route::CancelTraining(id),
-            }
-        }
-        ("POST", "policy-object", true) => {
-            Route::PolicyObject { instance: instance_id(operand)? }
-        }
-        ("POST", "policy", true) => {
-            let (id, name) = operand.split_once('/')?;
-            Route::Policy {
-                instance: instance_id(id)?,
-                policy: crate::engine::Policy::named(name.as_bytes())?,
-            }
-        }
-        ("POST", "park" | "activate" | "prefix-flush" | "load" | "unload" | "prefix-spill", _) => {
-            let verb = match verb {
-                "park" => Verb::Park,
-                "activate" => Verb::Activate,
-                "prefix-flush" => Verb::PrefixFlush,
-                "load" => Verb::Load,
-                "unload" => Verb::Unload,
-                _ => Verb::PrefixSpill,
-            };
-            let name = match (explicit, verb) {
-                (true, _) => lifecycle(operand),
-                (false, Verb::Park | Verb::Load | Verb::Unload) => Some(Name::First),
-                _ => None,
-            };
-            Route::Lifecycle(verb, name?)
-        }
-        _ => Route::Unknown,
-    })
+    Some(if allow.split(", ").any(|m| m == method) { route } else { MethodNotAllowed(allow) })
 }
 
 #[cfg(test)]
@@ -316,10 +280,18 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
                 _ => &[],
             };
             let (mut body, mut deadline, mut interval, mut trace) = (None, None, None, None);
+            let (mut closing, mut keep_alive) = (false, false);
             for header in request.headers {
                 let name = header.name;
                 if name.eq_ignore_ascii_case("transfer-encoding") {
                     return Progress::Invalid;
+                }
+                if name.eq_ignore_ascii_case("connection") {
+                    for token in header.value.split(|&b| b == b',') {
+                        let token = token.trim_ascii();
+                        closing |= token.eq_ignore_ascii_case(b"close");
+                        keep_alive |= token.eq_ignore_ascii_case(b"keep-alive");
+                    }
                 }
                 let slot = if name.eq_ignore_ascii_case("content-length") {
                     &mut body
@@ -353,6 +325,8 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
                 deadline_ms: deadline.flatten(),
                 token_interval_ms: interval.flatten(),
                 trace_id: trace.flatten(),
+                head_only: method == "HEAD",
+                close: closing || (request.version != Some(1) && !keep_alive),
             }
         }
         Ok(httparse::Status::Partial) if have < capacity => Progress::Pending,
@@ -362,6 +336,7 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
 
 /// The status lines a reply can carry.
 pub const OK: &[u8] = b"HTTP/1.1 200 OK\r\n";
+pub const METHOD_NOT_ALLOWED: &[u8] = b"HTTP/1.1 405 Method Not Allowed\r\n";
 pub const NOT_FOUND: &[u8] = b"HTTP/1.1 404 Not Found\r\n";
 /// A `/generate` whose KV growth no reclaimable memory could back
 /// (`serve::reply`).
@@ -372,17 +347,17 @@ pub const TOO_MANY: &[u8] = b"HTTP/1.1 429 Too Many Requests\r\n";
 pub const UNAVAILABLE: &[u8] = b"HTTP/1.1 503 Service Unavailable\r\n";
 pub const BAD_REQUEST: &[u8] = b"HTTP/1.1 400 Bad Request\r\n";
 
-/// A complete response head with the payload's type and length.
-pub fn content_length(status: &[u8], value: usize, mime: &str, out: &mut [u8]) -> Option<usize> {
+/// A complete response head; no length selects the chunked SSE body.
+pub fn response_head(status: &[u8], value: Option<usize>, mime: &str, close: bool, allow: Option<&str>, out: &mut [u8]) -> Option<usize> {
     out.get_mut(..status.len())?.copy_from_slice(status);
     let mut buffer = Buffer { bytes: out, used: status.len() };
-    write!(buffer, "Content-Type: {mime}\r\nContent-Length: {value}\r\nConnection: keep-alive\r\n\r\n").ok()?;
+    write!(buffer, "Content-Type: {mime}\r\n").ok()?;
+    if let Some(value) = value { write!(buffer, "Content-Length: {value}\r\n").ok()?; }
+    else { buffer.write_str("Transfer-Encoding: chunked\r\n").ok()?; }
+    if let Some(allow) = allow { write!(buffer, "Allow: {allow}\r\n").ok()?; }
+    write!(buffer, "Connection: {}\r\n\r\n", if close { "close" } else { "keep-alive" }).ok()?;
     Some(buffer.used)
 }
-
-/// The SSE response head `/generate` writes once its batch is admitted.
-pub const SSE_HEAD: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\
-Transfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n";
 
 /// The terminal SSE event and the HTTP zero chunk.
 pub(crate) const SSE_END: &[u8] = b"e\r\ndata: [DONE]\n\n\r\n0\r\n\r\n";

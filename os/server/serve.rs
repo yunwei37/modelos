@@ -103,7 +103,10 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
                     deadline_ms,
                     token_interval_ms,
                     trace_id,
+                    head_only, close,
                 } => {
+                    connection.head_only = head_only;
+                    connection.close = close;
                     connection.trace_id = trace_id.unwrap_or(0);
                     connection.received_ns = now;
                     connection.length = used;
@@ -485,7 +488,9 @@ pub fn drain(
             continue;
         }
         if !connection.head_sent && connection.streaming {
-            written += send(index, connection, http::SSE_HEAD);
+            let mut head = [0; 192];
+            let n = http::response_head(http::OK, None, "text/event-stream", connection.close, None, &mut head).ok_or(Error::Capacity)?;
+            written += send(index, connection, &head[..n]);
             connection.head_sent = true;
         }
         for event in events.iter().flatten() {
@@ -525,7 +530,7 @@ pub fn drain(
                                         frame = http::chunk(bytes, output).ok_or(Error::Capacity)?;
                                     } else {
                                         let mut head = [0; 128];
-                                        let n = http::content_length(http::OK, bytes, "application/json", &mut head).ok_or(Error::Capacity)?;
+                                        let n = http::response_head(http::OK, Some(bytes), "application/json", connection.close, None, &mut head).ok_or(Error::Capacity)?;
                                         written += send(index, connection, &head[..n]);
                                         frame = http::CHUNK_HEAD..http::CHUNK_HEAD + bytes;
                                         connection.head_sent = true;
@@ -841,15 +846,26 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection, active: usize) 
                 state.0 = value;
                 state.1
             });
-            for (name, kind, value) in [
-                ("cpu_cycles_total", "counter", cycles),
-                ("interrupts_total", "counter", crate::platform::processor::execution_counts().1),
-                ("active_connections", "gauge", Some(active as u64)),
-                ("requests_admitted_total", "counter", Some(ADMITTED.load(Ordering::Relaxed))),
-                ("requests_rejected_total", "counter", Some(REJECTED.load(Ordering::Relaxed))),
+            let mut states = [0u64; 9];
+            let mut live = 0;
+            for (info, _, _) in unsafe { engine::owner::registry::entries() } {
+                states[info.state as usize] += 1;
+                live += info.live;
+            }
+            for (name, kind, help, value) in [
+                ("cpu_cycles_total", "counter", "Owner CPU cycles extended between scrapes.", cycles),
+                ("interrupts_total", "counter", "External interrupts observed by the owner.", crate::platform::processor::execution_counts().1),
+                ("active_connections", "gauge", "Currently accepted HTTP connections, including this scrape.", Some(active as u64)),
+                ("active_requests", "gauge", "Engine requests holding a reservation.", Some(live)),
+                ("requests_admitted_total", "counter", "Engine rows successfully admitted through HTTP.", Some(ADMITTED.load(Ordering::Relaxed))),
+                ("requests_rejected_total", "counter", "HTTP responses with a 4xx or 5xx status.", Some(REJECTED.load(Ordering::Relaxed))),
             ] {
-                write!(json, "# TYPE modelos_{name} {kind}\nmodelos_{name} ")?;
+                write!(json, "# HELP modelos_{name} {help}\n# TYPE modelos_{name} {kind}\nmodelos_{name} ")?;
                 if let Some(value) = value { writeln!(json, "{value}")?; } else { json.write_str("NaN\n")?; }
+            }
+            json.write_str("# HELP modelos_instances Registered instances by owner state.\n# TYPE modelos_instances gauge\n")?;
+            for (state, count) in ["unloaded", "ready", "quiescing", "drained", "failed", "retained", "restoring", "parking", "activating"].into_iter().zip(states) {
+                writeln!(json, "modelos_instances{{state=\"{state}\"}} {count}")?;
             }
             Ok(())
         }
@@ -901,7 +917,6 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                 used: 0,
             };
             let instance = c.instance;
-            if refusal.is_some() { REJECTED.fetch_add(1, Ordering::Relaxed); }
             let (status, written) = match refusal {
                 Some(refusal) if matches!(c.route, http::Route::OpenAi(_)) => {
                     let (status, kind, code, message) = match refusal {
@@ -927,6 +942,8 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                     http::BAD_REQUEST,
                     write!(&mut json, "{{\"error\":\"request_refused\",\"instance\":{instance}}}"),
                 ),
+                None if matches!(c.route, http::Route::MethodNotAllowed(_)) => (http::METHOD_NOT_ALLOWED,
+                    json.write_str("{\"error\":{\"message\":\"Method not allowed\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"method_not_allowed\"}}")),
                 None if c.route != http::Route::Unknown => {
                     let ready = c.route != http::Route::Ready || unsafe { crate::engine::owner::registry::entries() }
                         .any(|(_, _, i)| i.is_some_and(|i| i.state() == crate::InstanceState::Ready));
@@ -935,15 +952,17 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                 }
                 None => (http::NOT_FOUND, json.write_str("{\"error\":{\"message\":\"Unknown route\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"not_found\"}}")),
             };
-            let mut head = [0; 128];
-            let mime = if c.route == http::Route::Metrics { "text/plain; version=0.0.4; charset=utf-8" } else { "application/json" };
-            let count = http::content_length(status, json.used, mime, &mut head).ok_or(Error::Capacity)?;
+            let mut head = [0; 256];
+            let mime = if status == http::OK && c.route == http::Route::Metrics { "text/plain; version=0.0.4; charset=utf-8" } else { "application/json" };
+            let allow = if let http::Route::MethodNotAllowed(allow) = c.route { Some(allow) } else { None };
+            let count = http::response_head(status, Some(json.used), mime, c.close || c.read_eof, allow, &mut head).ok_or(Error::Capacity)?;
             if written.is_err() || c.unsent.try_reserve(count + json.used).is_err() {
                 lose_reply(c);
                 return Err(Error::Capacity);
             }
+            if status[9] == b'4' || status[9] == b'5' { REJECTED.fetch_add(1, Ordering::Relaxed); }
             c.unsent.extend_from_slice(&head[..count]);
-            c.unsent.extend_from_slice(&json.bytes[..json.used]);
+            if !c.head_only { c.unsent.extend_from_slice(&json.bytes[..json.used]); }
         }
         let count = send_owed(index, c);
         if c.gone {

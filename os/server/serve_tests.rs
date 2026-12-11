@@ -4,6 +4,7 @@ use super::*;
 use crate::engine::Handle;
 use crate::net::stack::tests::Peer;
 use crate::server::stage::{Connection, Phase};
+const SSE_HEAD: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n";
 
 #[test]
 fn waiting_for_output_does_not_poll_tcp_again_after_serving() {
@@ -38,7 +39,7 @@ fn waiting_for_output_does_not_poll_tcp_again_after_serving() {
         |_, _| panic!("no terminal output"),
         |_, _, _, _, _| panic!("no token"),
         |_| panic!("live decoder"),
-    ), Ok(http::SSE_HEAD.len()));
+    ), Ok(SSE_HEAD.len()));
     assert_eq!(p.polls(), polls + 1);
 }
 
@@ -85,6 +86,13 @@ fn idle_reads_keep_buffers_and_a_reset_does_not_delay_another_connection() {
         crate::net::reclaim_idle,
     ), 1);
     assert_eq!((connections[0].used, connections[0].input.capacity()), (false, 0));
+    reply(&mut connections, &mut out).unwrap(); p.received(healthy);
+    p.send(healthy, b"GET /healthz HTTP/1.1\r\nConnection: close\r\n\r\nGET /healthz HTTP/1.1\r\n\r\n");
+    for _ in 0..8 { read(&mut connections, 14).unwrap(); reply(&mut connections, &mut out).unwrap(); if connections[index as usize].read_eof { break; } }
+    let wire = std::string::String::from_utf8(p.received(healthy)).unwrap();
+    assert!(wire.contains("Connection: close\r\n") && wire.matches("HTTP/1.1").count() == 1, "{wire}");
+    assert!(connections[index as usize].read_eof && connections[index as usize].have == 0);
+    assert_eq!(retire_connections(&mut connections, |index, _| crate::net::close(index), crate::net::reclaim_idle), 1);
 }
 
 #[test]
@@ -176,7 +184,7 @@ fn control_plane_reply_survives_a_full_send_buffer_and_short_writes_without_a_mo
     }
     let body = b"{\"cpu_cycles\":null,\"cpu_cycle_mask\":null,\"threads\":null,\"interrupts\":null}";
     let mut expected = [0u8; 256];
-    let n = crate::server::http::content_length(crate::server::http::OK, body.len(), "application/json", &mut expected)
+    let n = crate::server::http::response_head(crate::server::http::OK, Some(body.len()), "application/json", false, None, &mut expected)
         .unwrap();
     expected[n..n + body.len()].copy_from_slice(body);
     assert_eq!(p.received(client)[filler..], expected[..n + body.len()]);
@@ -452,8 +460,8 @@ fn one_http_batch_routes_sixteen_decoders_and_finishes_after_every_row_ack() {
     assert_eq!(connections[0].released, connections[0].ended);
     assert_eq!(
         written
-            .windows(http::SSE_HEAD.len())
-            .filter(|w| *w == http::SSE_HEAD)
+            .windows(SSE_HEAD.len())
+            .filter(|w| *w == SSE_HEAD)
             .count(),
         1
     );
@@ -689,7 +697,7 @@ fn a_reset_peer_gets_no_frames_and_its_cancelled_row_still_releases() {
 /// whether its zero chunk ended it; `None` when a chunk is cut or a byte
 /// stands outside one, where a client's chunked reader stops (R14j).
 fn chunked_frames(stream: &[u8]) -> Option<(std::vec::Vec<std::string::String>, bool)> {
-    let mut at = stream.strip_prefix(http::SSE_HEAD)?;
+    let mut at = stream.strip_prefix(SSE_HEAD)?;
     let mut frames = std::vec::Vec::new();
     while !at.is_empty() {
         let line = at.windows(2).position(|w| w == b"\r\n")?;
@@ -968,6 +976,13 @@ fn training_control_waits_for_its_complete_body_before_admission() {
 #[test]
 fn probes_metrics_and_api_errors_use_the_original_transport() {
     let _serial = crate::platform::objects::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    for (path, status, bytes) in [("/healthz", "200 OK", 2), ("/readyz", "503 Service Unavailable", 103)] {
+        let wire = answered(&std::format!("HEAD {path} HTTP/1.1\r\n\r\n"));
+        let (head, body) = wire.split_once("\r\n\r\n").unwrap();
+        assert!(head.contains(status) && head.contains(&std::format!("Content-Length: {bytes}")) && body.is_empty(), "{wire}");
+    }
+    let wire = answered("PUT /v1/completions HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}");
+    assert!(wire.starts_with("HTTP/1.1 405 ") && wire.contains("Allow: POST\r\n") && wire.contains("method_not_allowed"));
     for path in ["/v1/completions", "/v1/chat/completions"] {
         let wire = answered(&std::format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n", http::BODY_BYTES + 1));
         assert!(wire.starts_with("HTTP/1.1 413 ") && wire.contains("\"code\":\"request_too_large\""), "{wire}");
@@ -993,12 +1008,16 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         assert!(wire.starts_with(&std::format!("HTTP/1.1 {status}\r\n")), "{wire}");
         assert!(wire.contains(body), "{wire}");
         if route == http::Route::Metrics {
+            std::println!("PROMETHEUS_SCRAPE_BEGIN\n{}PROMETHEUS_SCRAPE_END", wire.split_once("\r\n\r\n").unwrap().1);
             assert!(wire.contains("Content-Type: text/plain; version=0.0.4"));
-            for name in ["cpu_cycles_total", "interrupts_total", "requests_admitted_total", "requests_rejected_total"] {
-                assert!(wire.contains(&std::format!("# TYPE modelos_{name} counter\n")));
+            for (name, kind) in [("cpu_cycles_total", "counter"), ("interrupts_total", "counter"),
+                ("requests_admitted_total", "counter"), ("requests_rejected_total", "counter"), ("active_requests", "gauge"), ("instances", "gauge")] {
+                assert!(wire.contains(&std::format!("# HELP modelos_{name} ")) && wire.contains(&std::format!("# TYPE modelos_{name} {kind}\n")));
             }
         }
     }
+    c[0].route = http::Route::Metrics; c[0].phase = Phase::Body; reply(&mut c, &mut out).unwrap();
+    std::println!("PROMETHEUS_SCRAPE_BEGIN\n{}PROMETHEUS_SCRAPE_END", std::str::from_utf8(&p.received(client)).unwrap().split_once("\r\n\r\n").unwrap().1);
 }
 #[test]
 fn disconnected_waiters_retire_and_stream_cancellation_retries_once() {
