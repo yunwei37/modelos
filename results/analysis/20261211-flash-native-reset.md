@@ -118,3 +118,128 @@ lines, from 67,555 to 67,538; test lines remain 41,864.
 Device output recovery, guard launch overhead and park/wake completion still
 need observation in the next existing failed-Flash scenario. No recovered
 device output or performance result is claimed from host validation.
+
+
+## Receipts after the reset correction (2026-12-11 09:00Z and 10:00Z)
+
+The following original jobs were inspected without starting another device or
+changing their inputs. The RQ5 runtime is `ba32a93ea`; the two RQ2 runtimes
+are `f4d4aa5e4`, which contains that correction. All three
+`inputs.json.build.runtime.cargo_features` arrays are empty. Their guest logs
+contain no `TRACE_` or `ROLE_FLASH_OUTPUT` lines, so actual
+`sample_logit_bits` values are not present in these receipts. The original
+304,487,936-byte Image still matches the recorded path and modification time;
+its Graphs header has count zero and producer zero, so it offers no captured
+window. Completed native outputs passed the finite selected-logit check under
+`ba32a93ea`, although the receipt does not retain those logits themselves.
+
+| Job suffix under `/workspaces/modelos/jobs/` | Observed result |
+| --- | --- |
+| `bench-rq5-flash-modelos-sample20-1796979613622088465` | 2/5 complete, 118 output tokens; three requests time out before their first token. |
+| `bench-agentx-flash-modelos-sessions20-1796983212781895303` | 76 planned turns in eight sessions; the first 113,344-token request was submitted; no terminal request or output token before the 15-second interrupted summary. |
+| `bench-cold-start-flash-modelos-sample20-1796983787881759385` | `cold-0/perf-done.json` records SIGTERM; the guest admitted and started a 125-token, one-output request, with no recorded output or completed cold sample. |
+
+The first RQ5 response contains 24 IDs, beginning
+`388, 854, 10795, 7, 16, 15, 8, 198`, and Python text beginning
+`time.sleep(10)` and `with pytest.raises(TimeoutError)`. Its 448-token input
+has TTFT 3,826.255537 ms and TPOT 29.97224852173913 ms. The second response
+contains 94 IDs, beginning `3773, 363, 271, 262, 554, 3573`, and Python
+`ipaddress` code containing `def compressed(self)` and `class _BaseIPv6Address`.
+Its 27,648-token input has TTFT 139,564.90306 ms and TPOT
+24.074268623655914 ms. These are the retained outputs; neither is an all-zero
+ID or repeated-exclamation response. No additional reproduction of these
+completed responses is requested. The unavailable reference streams do not
+supply a token-for-token model comparison.
+
+The remaining RQ5 inputs are 48,064, 75,520 and 156,224 tokens. Each client
+records HTTP 200, zero output tokens and `TimeoutError('timed out')`, with the
+original 180,000 ms timeout. Their observed request spans are 180.182397260,
+182.112008231 and 182.145963663 seconds. The job's roughly 780-second total
+includes build, activation and the sequential request drain; it is not a
+single decode interval. Guest admissions show each request starting at
+cached-input length zero. The last request has no subsequent round profile
+in the retained log. `ROLE_ROUND_PROFILE.pass_ns` is the absolute guest
+clock (`now` in `Instance::finish`), not elapsed prefill time; only `wall_ns`
+is that Step's elapsed time. The two late round profiles are therefore not
+measurements of a 355- or 537-second Step.
+
+The sessions configuration has `window_s=15` and `timeout_ms=1200000`;
+its summary records `partial=true, interrupted_signal=15`. Its roughly
+104.5-second job total is not an observed per-request timeout. The same
+batch's `flash-sessions-2` and `flash-sessions-4` jobs (suffixes
+`1796983317844531937` and `1796983368242414838`) take 49.892 and 49.759
+seconds in total. They each retain 76 planned turns, two and four submitted
+requests, zero terminal requests and zero output tokens in their 15-second
+windows. Each guest logs one admission and no trace or Flash output error;
+RSS remains below the recorded budgets. The cold job
+records `SystemExit('terminated by signal 15')`; the original suite job
+entry records `Point time limit reached` at 173.93 seconds. This identifies
+the suite point limit as the termination boundary, without changing that
+limit. The guest reaches Ready for Flash, starts the 125-token
+request, and has no subsequent completion or walk error. These records do
+not distinguish an outstanding PLE read, expert read/compute, COPY, GPU
+Program, or a missing completion. They do not identify another reset or
+numerical defect. The three guest logs record 141, 49 and zero completed
+GPU fault placements, respectively, with no `place_refused`, `NoSpace`,
+Flash walk error or source error. These events identify recorded placement
+progress, without selecting the unfinished dependency.
+The post-traffic profiles still report Flash as Ready with live count one;
+`instance_profiles` is empty and the phase counters are null. No per-phase
+CPU/GPU/COPY attribution is available from those profiles.
+
+The respective peak process-tree RSS values are 34,556,043,264,
+34,830,630,912 and 35,779,166,208 bytes, each below its recorded
+38,654,705,664-byte budget. Peak host RSS is also below the recorded
+8,589,934,592-byte host budget. No receipt records a watchdog budget
+violation; no memguard kill is attributed to these jobs. Raw jobs and their
+original exit statuses are retained.
+
+## Remove repeated CPU source scans; expose prefill in the existing trace
+
+The long-prompt path shares `Fills::take` with decode. Once the number of
+claimed eight-row batches reached the source count, its scan always wrapped
+from the end to entry zero. With multiple batches per expert, each later
+claim rescanned the exhausted prefix. A helper now resumes at its last
+selected source after the initial one-entry-per-claim range. This keeps
+consecutive batches on that source and retains the original board fence,
+atomic credits, source-ready compare/exchange, eight-row bounds, disjoint
+outputs and disk/reader drainage. A single-batch-per-source decode retains
+the original scan starts. No new scheduling state, allocation or policy is
+introduced. The unused refusal atomic is removed; the actual failure result,
+progress log, helper abort and GPU release flags remain.
+
+A serial all-landed host scan model compares the exact emitted
+`(expert, first, count)` multiset for 1,005 constructed workloads. For 256
+experts with 32 rows each, the source probes change from 98,944 to 1,279 for
+the same 1,024 jobs; with one or eight rows per expert both versions make
+256 probes. These are modeled work counts, not captured routing data or
+measured device speedups. They do not establish that this scan is the main
+cause of any retained timeout. Existing Rust coverage exercises late source
+readiness and four concurrent helpers, including multi-batch experts.
+
+The existing `TRACE_STEP` and object trace now include prefill as well as
+windows. `TRACE_FLASH_LAYER` names the Step, layer and rows when both its
+PLE dependency and GPU route doorbell are ready, once before the source/COPY
+work for that layer. A pending COPY retry emits no repeated layer event.
+On the next already scheduled failed-Flash observation, enable the
+existing trace build and retain the runtime features, Step/position/rows/bank,
+Step post/completion records, source faults, first/last outputs and sampled
+logit bits. Keep the original Image, requests, timeout and benchmark settings.
+The long-prefill timeout and interrupted cold-start request remain open until
+their actual unfinished work is identified; this host optimization does not
+claim to resolve them.
+
+
+## Follow-up host validation
+
+Flash subsets pass 102 host and 99 kernel cases, with identical case names
+and outcomes to `ab025209a` and no new failures. The host run preceded
+integration with `f045dda11`; the kernel run followed it. On the integrated
+source, the four os/models host/kernel lib/tests compilation checks,
+architecture release and real `x86_64-unknown-none` role release with and
+without trace all pass. Final host source-worker and runtime subsets pass
+16 and 14 cases, respectively, matching the original baseline individually.
+Production Rust decreases by two lines relative to the integrated parent
+(67,534 to 67,532); test Rust remains 41,855 lines. The original job data,
+all build/test logs and scan-work comparisons are retained. No guest was
+started and no new device performance measurement is claimed.

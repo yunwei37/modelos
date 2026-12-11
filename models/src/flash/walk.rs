@@ -100,10 +100,8 @@ pub(crate) struct Fills {
     /// The placement table's route tail skip rank (0: off) and this round's
     /// rank (the table's in a decode window of one Request, else 0).
     round_tail: AtomicU32,
-    /// Where the walk is (`step << 8 | phase`) and its last refusal
-    /// (`step << 16 | site << 8 | error`), for the owner's waiting line.
+    /// Where the walk is (`step << 16 | phase << 8 | slot`) on failure.
     progress: AtomicU32,
-    refused: AtomicU32,
     /// The round's PLE rows: staged (`ple_round`) and decoded into the
     /// `ple` port (`ple_ready`). Layer 0's walk returns only once they
     /// match, because its release lets layer 1 read the port.
@@ -137,6 +135,7 @@ impl Fills {
     /// fence. Helpers share one Expert without sharing output rows.
     pub(crate) fn take(&self, fence: u64, mut compute: impl FnMut(u32, usize, i32, Share, Rows) -> Result<()>) {
         use modelos_core::model::experts::source::READING;
+        let mut start = 0;
         loop {
             let cursor = self.board.load(Ordering::Acquire);
             if cursor >> 32 != fence { return; }
@@ -145,11 +144,12 @@ impl Fills {
             if claimed >= count { return; }
             let mask = if self.source.failed.load(Ordering::Acquire) == 0 { READING | 3 } else { READING };
             let entries = self.source.count.load(Ordering::Relaxed) as usize;
-            let start = claimed.min(entries);
+            if claimed < entries { start = claimed; }
             let Some((entry, value)) = (start..entries).chain(0..start).find_map(|entry| {
                 let value = self.source.ready[entry].load(Ordering::Acquire);
                 (value & mask == 3 & mask).then_some((entry, value))
             }) else { return; };
+            start = entry;
             // Reserve fence credit before touching a claim bit: a late helper
             // cannot claim from a new batch through the previous row view.
             if self.board.compare_exchange(cursor, cursor + 1, Ordering::AcqRel, Ordering::Acquire).is_err() { continue; }
@@ -227,7 +227,6 @@ impl Filler {
                 windows: AtomicU32::new(0),
                 round_tail: AtomicU32::new(0),
                 progress: AtomicU32::new(0),
-                refused: AtomicU32::new(0),
                 ple_round: AtomicU32::new(0),
                 ple_ready: AtomicU32::new(0),
                 ple_quiet: AtomicU32::new(0),
@@ -763,10 +762,6 @@ impl<'a> Walk<'a> {
             fills.abort.store(1, Ordering::Release);
             let at = fills.progress.load(Ordering::Relaxed);
             modelos_core::log::note(b"ROLE_FLASH_WALK_ERROR progress=", &[(b"", u64::from(at)), (b" code=", e as u64)]);
-            fills.refused.store(
-                1 << 31 | (at & !0xff) | (e as u32 & 0xff),
-                Ordering::Relaxed,
-            );
             // Close all layers for drainage; the failed result forbids publication.
             fence(Ordering::SeqCst);
             for flag in [self.flag_a, self.flag_b, self.flag] {
@@ -803,6 +798,9 @@ impl<'a> Walk<'a> {
         }
         if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
             return Poll::Pending;
+        }
+        if modelos_core::log::trace::ON && !copying {
+            modelos_core::log::trace::positions(b"TRACE_FLASH_LAYER step=", &[(b"", round), (b" layer=", u64::from(k)), (b" rows=", u64::from(rows.count))]);
         }
         if let Some(body) = body {
             self.mark(k, 1, 0);

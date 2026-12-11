@@ -140,7 +140,7 @@ impl<'a> FlashSlot<'a> {
             lookup: plan.lookup,
             started,
         });
-        if modelos_core::log::trace::ON && window.is_some() {
+        if modelos_core::log::trace::ON {
             modelos_core::log::trace::positions(
                 b"TRACE_STEP serial=",
                 &[

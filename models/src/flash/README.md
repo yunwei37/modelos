@@ -571,6 +571,13 @@ The composition frame charges the shared input bytes and one coherent ready
 word per capacity row. The next layer resets those words after every preceding
 source batch and helper drains.
 
+The CPU source worker resumes its scan at the last selected expert once
+eight-row claims outnumber sources, retaining its original atomic fence and
+claim protocol. Single-batch sources keep their original scan starts.
+
+The existing `TRACE_STEP` records prefill and window positions, rows and banks.
+`TRACE_FLASH_LAYER` identifies the layer after PLE and its route doorbell are
+ready, before CPU source/COPY work, without repeating on pending COPY polls.
 Ordinary serving records the existing `ROLE_ROUND_PROFILE` fields at the first
 and final output of each Request; `trace` records every round. Composed Flash
 windows also report the first sampled token's actual logit as
