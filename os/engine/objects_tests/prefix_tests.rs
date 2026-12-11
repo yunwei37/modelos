@@ -73,31 +73,32 @@ fn a_step_answers_at_its_compute_fence_and_its_flight_waits_for_the_save() {
 
 #[test]
 fn cancellation_drains_the_save_before_the_terminal_event_and_the_release() {
-    let mut c = publishing();
-    let h = c.admit(admission(1, 1), &[1, 2, 3, 4]).unwrap();
-    let other = c.admit(Admission { output: 1, ..admission(2, 1) }, &[5, 6, 7, 8]).unwrap();
-    c.submit_step(0).unwrap();
-    let mut events = [None; TEST_ROWS];
-    assert_eq!(c.poll_step(&mut events, 0), Ok(Some(2)));
-    assert!(!events[0].unwrap().cancelled);
-    c.acknowledge(1, other, 0).unwrap();
-    c.acknowledge(1, other, 0).unwrap();
-    assert_eq!(c.poll_step(&mut events, 0), Ok(None));
-    c.cancel(1, h).unwrap();
-    c.quiesce().unwrap();
-    assert_eq!(c.park(), Err(Error::State));
-    assert_eq!(c.retire(), Err(Error::State));
-    assert_eq!(c.poll_step(&mut events, 0), Ok(None));
-    // The other frame publishes; cancellation still drains the shared fence.
-    settle(&mut c, true);
-    assert_eq!(c.poll_step(&mut events, 0), Ok(Some(1)));
-    assert!(events[0].unwrap().cancelled);
-    assert_eq!(c.accounting().live, 1);
-    c.acknowledge(1, h, 0).unwrap();
-    assert_eq!(c.accounting().live, 0);
-    assert_eq!(c.state(), InstanceState::Drained);
-    c.retire().unwrap();
-    assert_eq!(c.accounting().host, c.prefix_charged);
+    for reset in [false, true] {
+        let mut c = publishing();
+        let h = c.admit(admission(1, 1), &[1, 2, 3, 4]).unwrap();
+        let other = c.admit(Admission { output: 1, ..admission(2, 1) }, &[5, 6, 7, 8]).unwrap();
+        c.submit_step(0).unwrap();
+        let mut events = [None; TEST_ROWS];
+        assert_eq!(c.poll_step(&mut events, 0), Ok(Some(2)));
+        c.acknowledge(1, other, 0).unwrap();
+        c.acknowledge(1, other, 0).unwrap();
+        assert_eq!(c.poll_step(&mut events, 0), Ok(None));
+        if reset { c.reset(b"test reset", Error::Engine); } else {
+            c.cancel(1, h).unwrap(); c.quiesce().unwrap();
+        }
+        assert_eq!(c.park(), Err(Error::State));
+        assert_eq!(c.retire(), Err(Error::State));
+        assert_eq!(c.poll_step(&mut events, 0), Ok(None));
+        // The other frame publishes; cancellation still drains the shared fence.
+        settle(&mut c, true);
+        assert_eq!(c.poll_step(&mut events, 0), Ok(Some(1)));
+        assert!(events[0].unwrap().cancelled);
+        c.acknowledge(1, h, 0).unwrap();
+        assert_eq!(c.accounting().live, 0);
+        assert_eq!(c.state(), InstanceState::Drained);
+        c.retire().unwrap();
+        assert_eq!(c.accounting().host, c.prefix_charged);
+    }
 }
 
 #[test]
@@ -191,28 +192,28 @@ fn a_miss_costs_nothing_and_a_foreign_scope_never_sees_the_prefix() {
 
 #[test]
 fn cancellation_retains_the_restore_until_its_terminal_poll_and_then_the_ack() {
-    let mut c = restoring();
-    let h = c.admit(shared(1), &[9, 10, 11]).unwrap();
-    c.cancel(1, h).unwrap();
-    c.quiesce().unwrap();
-    assert_eq!(c.park(), Err(Error::State));
-    assert_eq!(c.retire(), Err(Error::State));
-    let mut events = [None; TEST_ROWS];
-    assert_eq!(c.poll_step(&mut events, 0), Ok(Some(0)));
-    assert_eq!(c.acknowledge(1, h, 0), Err(Error::State));
-    assert_eq!(c.accounting().live, 1);
-    assert!(!c.engine.prefix.is_idle());
-    // The copy fences; the hit is never served to a cancelled Request.
-    settle(&mut c, false);
-    assert_eq!(c.poll_step(&mut events, 0), Ok(Some(1)));
-    assert!(events[0].unwrap().cancelled);
-    assert_eq!(c.accounting().live, 1);
-    c.acknowledge(1, h, 0).unwrap();
-    assert_eq!(c.accounting().live, 0);
-    assert_eq!(c.state(), InstanceState::Drained);
-    assert!(c.engine.prefix.is_idle());
+    for reset in [false, true] {
+        let mut c = restoring();
+        let h = c.admit(shared(1), &[9, 10, 11]).unwrap();
+        if reset { c.reset(b"test reset", Error::Engine); } else {
+            c.cancel(1, h).unwrap(); c.quiesce().unwrap();
+        }
+        assert_eq!(c.park(), Err(Error::State));
+        assert_eq!(c.retire(), Err(Error::State));
+        let mut events = [None; TEST_ROWS];
+        assert_eq!(c.poll_step(&mut events, 0), Ok(Some(0)));
+        assert_eq!(c.acknowledge(1, h, 0), Err(Error::State));
+        assert!(!c.engine.prefix.is_idle());
+        // The copy fences; the hit is never served to a cancelled Request.
+        settle(&mut c, false);
+        assert_eq!(c.poll_step(&mut events, 0), Ok(Some(1)));
+        assert!(events[0].unwrap().cancelled);
+        c.acknowledge(1, h, 0).unwrap();
+        assert_eq!(c.accounting().live, 0);
+        assert_eq!(c.state(), InstanceState::Drained);
+        assert!(c.engine.prefix.is_idle());
+    }
 }
-
 
 #[test]
 fn session_cancellation_keeps_the_existing_restore_ticket_until_its_fence() {
@@ -233,7 +234,6 @@ fn session_cancellation_keeps_the_existing_restore_ticket_until_its_fence() {
     c.acknowledge(1, h, 0).unwrap();
     assert_eq!(c.accounting().live, 0);
 }
-
 
 #[test]
 fn ready_activity_is_recorded_while_a_restore_prevents_posting() {

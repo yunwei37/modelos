@@ -561,9 +561,9 @@ fn a_device_failure_resets_the_instance_and_its_wake_serves_a_new_request() {
             }
             assert_eq!(c.poll_step(&mut events, 0), Err((Error::Engine, 0)));
         }
-        assert!(!c.step_in_flight());
         assert!(c.engine.native.as_ref().unwrap().program_slots().reserve().is_some());
         assert_eq!(c.poll_step(&mut events, 0), Ok(Some(1)));
+        assert!(!c.step_in_flight());
         assert!(events[0].unwrap().cancelled);
         c.acknowledge(1, h, 1).unwrap();
         assert_eq!(c.state(), InstanceState::Drained);

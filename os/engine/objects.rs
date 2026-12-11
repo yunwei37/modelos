@@ -563,13 +563,12 @@ impl<'a> Instance<'a> {
             ],
         );
         let _ = (label, error);
-        self.flight = None;
         self.placement = None;
         self.engine.discard_step();
         for r in self.requests.iter_mut().flatten() {
             if !matches!(r.state, RequestState::Done | RequestState::Cancelled) {
                 r.state = RequestState::Cancelling;
-                if let Some(ticket) = r.restoring.take() {
+                if let Some(ticket) = r.restoring {
                     self.engine.prefix.cancel(ticket, None);
                 }
             }
@@ -1233,7 +1232,7 @@ impl<'a> Instance<'a> {
     }
     fn poll_prefix_restores(&mut self) -> Result<()> {
         for slot in 0..self.requests.len() {
-            if let Some(ticket) = self.requests[slot].and_then(|r| r.restoring) {
+            if let Some(ticket) = self.requests[slot].as_mut().and_then(|r| r.restoring.take()) {
                 match self.engine.prefix.poll_restore(ticket) {
                     Ok(result) => self.accept_prefix_restore(slot, result),
                     Err(_) => return Err(self.reset(
