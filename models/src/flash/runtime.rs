@@ -169,6 +169,9 @@ impl modelos_core::engine::Device for CpuRings<'_> {
             let i = (self.poll + offset) % n;
             if let Some(ring) = self.rings[i].as_mut() {
                 if let Some(completion) = ring.poll()? {
+                    if let Err(error) = completion.result {
+                        note(b"ROLE_FLASH_WALK_ERROR progress=", &[(b"", u64::from(self.filler.fills.progress.load(core::sync::atomic::Ordering::Relaxed))), (b" code=", error as u64)]);
+                    }
                     self.poll = (i + 1) % n;
                     return Ok(Some(completion));
                 }

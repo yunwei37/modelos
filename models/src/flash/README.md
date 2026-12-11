@@ -9,6 +9,8 @@ Weight parsing retains the admitted Geometry for direct reads. Optional MTP
 selection binds the selected record to its original kernel ABI; empty head slots
 remain absent without comparing other head tensors. Mapping references and their
 count are installed and cleared together.
+The serving owner emits worker failure diagnostics after collecting the CPU
+completion. Worker progress stays in the existing atomic fields.
 Program builders lower original embedding, PLE, HC, GDN, QSA, Rows
 and Expert operations into the shared GPU recorder. Prompt GDN projection order
 is declared in the Image graph; convolution selection, recurrence tiles and state

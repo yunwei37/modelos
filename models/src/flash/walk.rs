@@ -101,7 +101,7 @@ pub(crate) struct Fills {
     /// rank (the table's in a decode window of one Request, else 0).
     round_tail: AtomicU32,
     /// Where the walk is (`step << 16 | phase << 8 | slot`) on failure.
-    progress: AtomicU32,
+    pub(crate) progress: AtomicU32,
     /// The round's PLE rows: staged (`ple_round`) and fenced (`ple_quiet`).
     /// Layer 0's final release lets layer 1 read the completed `ple` port.
     ple_round: AtomicU32,
@@ -746,11 +746,9 @@ impl<'a> Walk<'a> {
             _ => core::task::Poll::Ready(Err(Error::Invalid)),
         };
         let core::task::Poll::Ready(result) = result else { return core::task::Poll::Pending; };
-        if let Err(e) = result {
+        if result.is_err() {
             let fills = unsafe { &*self.fills };
             fills.abort.store(1, Ordering::Release);
-            let at = fills.progress.load(Ordering::Relaxed);
-            modelos_core::log::note(b"ROLE_FLASH_WALK_ERROR progress=", &[(b"", u64::from(at)), (b" code=", e as u64)]);
             // Close all layers for drainage; the failed result forbids publication.
             fence(Ordering::SeqCst);
             for flag in [self.flag_a, self.flag_b, self.flag] {
@@ -800,9 +798,6 @@ impl<'a> Walk<'a> {
             }
             if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
                 return Poll::Pending;
-            }
-            if modelos_core::log::trace::ON && !copying {
-                modelos_core::log::trace::positions(b"TRACE_FLASH_LAYER step=", &[(b"", round), (b" layer=", u64::from(k)), (b" rows=", u64::from(rows.count))]);
             }
             if let Some(body) = body {
                 self.mark(k, 1, 0);
