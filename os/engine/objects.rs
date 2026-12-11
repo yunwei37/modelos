@@ -884,11 +884,7 @@ impl<'a> Instance<'a> {
             self.engine.set_placement(next);
         }
     }
-    /// A live Request (admitted and not yet acknowledged) or a Step in
-    /// flight. Every park, wake and RAM release asks this one question
-    /// (`park_from`, `placement_weights`), so no park takes a live Request's state
-    /// with it: the Request runs to its terminal event, then the Instance
-    /// parks idle.
+    /// A live Request, Step or KV move holds backing through its fence.
     pub fn holds_requests(&self) -> bool {
         self.accounting.live != 0 || self.step_in_flight() || self.kv_placement
     }
@@ -897,10 +893,8 @@ impl<'a> Instance<'a> {
     pub fn park(&mut self) -> Result<()> {
         self.park_from(InstanceState::Drained)
     }
-    /// Pressure, and a control `park`, close admission only on an already
-    /// idle Ready Instance. A refused engine placement leaves it Ready; an
-    /// accepted one still needs the original empty-batch placement fence
-    /// before becoming Retained.
+    /// Close idle admission; the Image owner drains any KV move before the
+    /// park's placement fence can publish Retained.
     pub(crate) fn park_idle(&mut self) -> Result<bool> {
         match self.park_from(InstanceState::Ready) {
             Ok(()) => Ok(true),
@@ -908,12 +902,13 @@ impl<'a> Instance<'a> {
             Err(error) => Err(error),
         }
     }
-    /// The one park: from `from`, holding no Request and no placement.
+    /// Accept after Requests/Steps drain; a KV move keeps its original hold.
     fn park_from(&mut self, from: InstanceState) -> Result<()> {
-        if self.state != from || self.holds_requests() || self.placement_request().is_some() {
+        if self.state != from || self.accounting.live != 0 || self.step_in_flight() || self.placement.is_some() {
             return Err(Error::State);
         }
         self.engine.serial = crate::model::program::next_id(self.engine.serial)?;
+        self.engine.planned_slot = None;
         self.placement = Some(crate::step::PlacementRequest { ticket: self.engine.serial, resident: false });
         self.state = InstanceState::Parking;
         Ok(())

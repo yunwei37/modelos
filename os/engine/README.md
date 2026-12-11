@@ -136,8 +136,8 @@ queued Round. Its device math/activation/fences are emulated. The original
 the retained reference; CPU cases or activation receipts cannot replace it.
 
 `Instance::park` and `activate` now post placement to the same Image owner.
-The Instance owns one pending placement request until the actual disk/GPU/MMU
-Steps finish. Their completion callback publishes the lifecycle state directly;
+An idle park accepts an outstanding KV move and drops its prepared successor;
+the Image owner drains that move before detaching. Placement completion publishes the lifecycle state;
 no separate placement completion or error record is polled. The old model cannot
 admit work after detachment. Weight charges change only when backing retirement
 or re-activation has completed.

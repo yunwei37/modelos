@@ -469,51 +469,42 @@ pub(crate) fn served() -> TestInstance {
 #[test]
 fn a_park_posts_one_placement_and_the_wake_waits_for_its_fence() {
     use crate::step::PlacementRequest;
-    let mut c = served();
-    assert_eq!(c.park_idle(), Ok(true));
-    let ticket = c.placement_request().unwrap().ticket;
-    // One placement, and the engine is busy with it: no second park, no wake.
-    assert_eq!(
-        c.placement_request(),
-        Some(PlacementRequest { ticket, resident: false })
-    );
-    assert_eq!(c.park_idle(), Ok(false));
-    assert_eq!(c.activate(), Err(Error::State));
-    assert!(c.placement_request().is_some());
-    assert_eq!(c.state(), InstanceState::Parking);
-    // The park finishes only on the Image owner's own placement Step: the
-    // model is detached first, and the Step is not older than the ticket.
-    assert!(!c.engine.detach_model().unwrap().unwrap().in_flight());
-    assert_eq!(c.state(), InstanceState::Parking);
-    c.complete_model_park().unwrap();
-    assert_eq!(c.state(), InstanceState::Retained);
-    assert_eq!(c.placement_request(), None);
-    assert_eq!((c.accounting().host, c.accounting().device), (0, 0));
-    assert_eq!(c.admit(admission(2, 20), &[3]), Err(Error::State));
-    c.prefix_ram_grant = 0;
-    // The wake posts the resident placement and reactivates only once its
-    // own fence arrives: a binding built under another Step is refused and
-    // handed back.
-    let before = c.placement_order();
-    c.activate().unwrap();
-    assert!(c.placement_order() > before);
-    let wake = c.placement_request().unwrap().ticket;
-    assert!(wake > ticket);
-    assert_eq!(
-        c.placement_request(),
-        Some(PlacementRequest { ticket: wake, resident: true })
-    );
-    assert_eq!(c.activate(), Err(Error::State));
-    let binding = host::binding(c.knobs, false, None);
-    c.bind_model_reactivation(binding, wake)
-        .ok()
-        .unwrap();
-    assert_eq!(c.state(), InstanceState::Ready);
-    assert_eq!((c.accounting().host, c.accounting().device), (20, 20));
-    let h = c.admit(admission(3, 10), &[3, 4]).unwrap();
-    let mut events = [None; TEST_ROWS];
-    assert_eq!(drive_step(&mut c, &mut events), Ok(1));
-    assert_eq!(events[0].unwrap().handle, h);
+    for moving in [true, false] {
+        let mut c = served();
+        c.kv_placement = moving;
+        c.engine.planned_slot = Some((Phase::Decode, 0, host::slots().reserve().unwrap()));
+        assert_eq!(c.park_idle(), Ok(true));
+        let ticket = c.placement_request().unwrap().ticket;
+        assert_eq!(c.placement_request(), Some(PlacementRequest { ticket, resident: false }));
+        assert!(c.engine.planned_slot.is_none());
+        assert_eq!(c.kv_placement, moving, "park acceptance does not complete a COPY");
+        assert_eq!((c.park_idle(), c.activate()), (Ok(false), Err(Error::State)));
+        assert_eq!(c.state(), InstanceState::Parking);
+        // The retained owner drains the original move before detaching.
+        c.kv_placement = false;
+        assert!(!c.engine.detach_model().unwrap().unwrap().in_flight());
+        assert_eq!(c.state(), InstanceState::Parking);
+        c.complete_model_park().unwrap();
+        assert_eq!((c.state(), c.placement_request()), (InstanceState::Retained, None));
+        assert_eq!((c.accounting().host, c.accounting().device), (0, 0));
+        assert_eq!(c.admit(admission(2, 20), &[3]), Err(Error::State));
+        c.prefix_ram_grant = 0;
+        let before = c.placement_order();
+        c.activate().unwrap();
+        assert!(c.placement_order() > before);
+        let wake = c.placement_request().unwrap().ticket;
+        assert!(wake > ticket);
+        assert_eq!(c.placement_request(), Some(PlacementRequest { ticket: wake, resident: true }));
+        assert_eq!(c.activate(), Err(Error::State));
+        let binding = host::binding(c.knobs, false, None);
+        c.bind_model_reactivation(binding, wake).ok().unwrap();
+        assert_eq!(c.state(), InstanceState::Ready);
+        assert_eq!((c.accounting().host, c.accounting().device), (20, 20));
+        let h = c.admit(admission(3, 10), &[3, 4]).unwrap();
+        let mut events = [None; TEST_ROWS];
+        assert_eq!(drive_step(&mut c, &mut events), Ok(1));
+        assert_eq!(events[0].unwrap().handle, h);
+    }
 }
 
 #[test]

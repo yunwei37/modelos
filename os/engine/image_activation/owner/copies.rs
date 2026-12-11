@@ -69,7 +69,6 @@ impl Copies {
         }
     }
     pub(super) unsafe fn counter(&mut self, space: &mut Space<'_>) -> Result<bool> {
-        if self.block.is_some() || self.block_request.is_some() { return Ok(false) }
         if self
             .clear
             .as_ref()
@@ -77,8 +76,9 @@ impl Copies {
         {
             return Ok(false);
         }
+        // A later block request cannot suspend an accepted clear's drainage.
         if self.clear_lease.is_none() {
-            if space.counter_armed() {
+            if self.block.is_some() || self.block_request.is_some() || space.counter_armed() {
                 return Ok(false);
             }
             let clear = &self.clear;

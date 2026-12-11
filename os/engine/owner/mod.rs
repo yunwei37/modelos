@@ -150,10 +150,11 @@ pub fn manage(id: u64, action: Management) -> Result<registry::Info> {
             Management::State => (),
             Management::FlushPrefix => instance.flush_prefix()?,
             Management::Park => match instance.state() {
-                // The park pressure takes (`Instance::park_idle`): an idle
-                // Ready Instance parks, one holding a Request is refused.
                 InstanceState::Ready => {
                     if !instance.park_idle()? {
+                        crate::log::note(b"ROLE_PARK refused instance=", &[(b"", id),
+                            (b" live=", instance.accounting().live), (b" step=", u64::from(instance.step_in_flight())),
+                            (b" kv_move=", u64::from(instance.kv_placement)), (b" placement=", instance.placement_request().map_or(0, |p| p.ticket))]);
                         return Err(Error::State);
                     }
                 }
