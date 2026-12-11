@@ -1711,8 +1711,7 @@ mod cold_tests {
                 let (source, neighbour) = crate::platform::objects::with_memory(|memory| {
                     memory.add_range(Tier::Disk, Range { address: 0, bytes: disk_bytes }).unwrap();
                     let disk = memory.allocate(Kind::Tensor, Tier::Disk, disk_bytes, 512).unwrap();
-                    // Host substitute for physical RAM. No disk Move is posted
-                    // and no tensor bytes in this range are accessed.
+                    // Physical RAM substitute; no disk Move or tensor access.
                     memory.add_range(Tier::Ram, Range { address: 1 << 40, bytes: 32 << 30 }).unwrap();
                     let neighbour = memory.allocate(Kind::Tensor, Tier::Ram, 32 << 30, 2 << 20).unwrap();
                     (Box::into_raw(Box::new(memory.pin(disk).unwrap())), neighbour)
@@ -1754,6 +1753,7 @@ mod cold_tests {
                     assert_eq!(registry::get(id).unwrap().state(), crate::InstanceState::Ready);
                     retained.slots[1].wake_ram = free + 1;
                     let tier = if stage == Stage::ReadyRam { Tier::Ram } else { Tier::Vram };
+                    if tier == Tier::Ram { registry::set_vram_share(id, 8 << 20).unwrap(); }
                     assert!(retained.request_room(tier, small_id));
                     assert!(matches!(retained.slots[0].down, Some(super::super::lifecycle::Down::Pressure(t)) if t == tier));
                     assert!(retained.settling(small_id));

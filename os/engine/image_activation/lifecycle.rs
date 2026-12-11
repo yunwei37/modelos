@@ -1065,12 +1065,11 @@ impl Retained {
             if !instance.engine.prefix.is_idle() {
                 return None;
             }
-            // RAM allocation pressure may borrow idle dynamic shares during
-            // creation too; explicit shares and live/queued work keep the floor.
+            // A VRAM cap protects VRAM; idle RAM can yield under either policy.
             let borrow_idle = (demanded || tier == crate::memory::Tier::Ram) && !instance.holds_requests()
                 && instance.pending_state_tokens() == 0
-                && crate::engine::owner::registry::explicit_vram_share(owner.instance)
-                    .is_ok_and(|share| share.is_none());
+                && (tier == crate::memory::Tier::Ram || crate::engine::owner::registry::explicit_vram_share(owner.instance)
+                    .is_ok_and(|share| share.is_none()));
             let held = crate::platform::objects::with_memory(|m| m.owned(owner.instance, tier).1);
             let share = match tier {
                 crate::memory::Tier::Ram => crate::platform::objects::with_memory(|m| m.ram_share(owner.instance)).unwrap_or(0),
