@@ -143,8 +143,10 @@ source is copied into the fixed binding slot. Existing sources survive capacity
 refusals. C7 owns the Image-local shape index as well as the immutable bytes; its keys
 carry only command shape and dimensions. Its ordered map compares the complete
 TemplateKey; vendor Program IDs follow insertion order and stay fixed as it grows.
-Wake reissues the binding slots and the command sources from the original
-charged RAM, retiring additional source allocations before restarting that arena.
+Acceptance invalidates these recordings before retiring its fixed operand mappings.
+It clears the shape index, discards the source cursor and retires additional
+source allocations. Wake reissues the binding slots and records fresh commands
+from the original charged arena.
 Metadata and KV mappings change on wake; fixed operands such as Flash rotary
 lookups must be recorded against their new addresses. Binding relocates slot
 descriptors, signals, timing, context roots, worker flags, COPY operands and

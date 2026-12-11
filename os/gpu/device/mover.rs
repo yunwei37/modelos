@@ -31,19 +31,10 @@ pub struct Mover<'a, 'c, D = GpuDevice<'a, 'c>> {
     release: u64,
     /// A Move with no transfers still owes the Step one completion.
     empty: Option<Ticket>,
+    pub(crate) pool: Option<&'c crate::gpu::copy::Pool<'c>>,
+    copy: Option<(crate::gpu::copy::Lease<'c>, Channel<'c>)>,
 }
 impl<'a, 'c> Mover<'a, 'c> {
-    /// Use an idle COPY context for this activation's Moves, retaining its
-    /// compute context for the final model binding. Both share the same root.
-    /// # Safety
-    /// This Mover is idle; the pool and its original mappings outlive the Step.
-    pub(crate) unsafe fn borrow_copy(
-        &mut self, pool: &'c crate::gpu::copy::Pool<'c>,
-    ) -> Option<(crate::gpu::copy::Lease<'c>, Channel<'c>)> {
-        let mut lease = pool.take(false)?;
-        let copy = lease.take().unwrap().channel;
-        Some((lease, core::mem::replace(&mut self.device.channel, copy)))
-    }
     /// Bind a producer-written operand list to an idle independent COPY channel.
     ///
     /// # Safety
@@ -74,6 +65,8 @@ impl<'a, 'c> Mover<'a, 'c> {
             signal,
             release: release.address(),
             empty: None,
+            pool: None,
+            copy: None,
         }
     }
     /// Bind the owner's mapped command RAM, whose last word is its release.
@@ -110,11 +103,20 @@ impl<'a, 'c> Mover<'a, 'c> {
         Ok(())
     }
     /// The channel's device back, once no Move is in flight.
-    pub fn into_device(self) -> core::result::Result<GpuDevice<'a, 'c>, Self> {
-        if self.in_flight() { Err(self) } else { Ok(self.device) }
+    pub fn into_device(mut self) -> core::result::Result<GpuDevice<'a, 'c>, Self> {
+        if self.in_flight() { return Err(self); }
+        unsafe { self.return_copy(); }
+        Ok(self.device)
     }
 }
 impl<'a, 'c, D: BorrowMut<GpuDevice<'a, 'c>>> Mover<'a, 'c, D> {
+    /// The last accepted Move drained, or its post accepted nothing.
+    unsafe fn return_copy(&mut self) {
+        if let Some((mut lease, compute)) = self.copy.take() {
+            lease.restore(core::mem::replace(&mut self.device.borrow_mut().channel, compute));
+            lease.release().ok().unwrap();
+        }
+    }
     /// Whether a Move is in flight.
     pub fn in_flight(&self) -> bool {
         self.empty.is_some() || self.device.borrow().channel().in_flight()
@@ -143,6 +145,10 @@ impl<'a, 'c, D: BorrowMut<GpuDevice<'a, 'c>>> Device for Mover<'a, 'c, D> {
         let words = dma::encode_batch(copies, plan.independent, self.commands);
         // Channel resets the coherent release before publishing accepted commands.
         let started = unsafe { crate::platform::envelope::role_now_ns() };
+        if let Some(mut lease) = self.pool.and_then(|pool| unsafe { pool.take(false) }) {
+            let copy = lease.take().unwrap().channel;
+            self.copy = Some((lease, core::mem::replace(&mut self.device.borrow_mut().channel, copy)));
+        }
         match unsafe { self.device.borrow_mut().channel.post(
             ticket, self.push.address(), words as u32, self.signal.get(), 1,
         ) } {
@@ -153,8 +159,10 @@ impl<'a, 'c, D: BorrowMut<GpuDevice<'a, 'c>>> Device for Mover<'a, 'c, D> {
                 self.device.borrow_mut().copying = Some((started, bytes));
                 Ok(Posted::Accepted)
             },
-            Err(crate::gpu::Error::Busy) => Ok(Posted::Busy),
-            Err(_) => Err(Error::Engine),
+            Err(error) => {
+                unsafe { self.return_copy(); }
+                if error == crate::gpu::Error::Busy { Ok(Posted::Busy) } else { Err(Error::Engine) }
+            }
         }
     }
 
@@ -173,6 +181,7 @@ impl<'a, 'c, D: BorrowMut<GpuDevice<'a, 'c>>> Device for Mover<'a, 'c, D> {
                 }
             }
             self.device.borrow_mut().clear_prepared();
+            unsafe { self.return_copy(); }
         }
         Ok(completion)
     }

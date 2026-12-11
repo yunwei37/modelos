@@ -151,13 +151,10 @@ impl<'c> Resources<'c> {
         &self,
     ) -> Result<impl Iterator<Item = (Tier, Ask)> + Clone + '_> {
         let metadata = self.kv_layout.state.metadata_bytes.checked_next_multiple_of(4096).ok_or(Error::Capacity)?;
-        Ok((0..self.kv_count).filter(|_| self.kv_tier != Tier::Ram || self.kv_parks_unmoved())
-            .map(move |k| {
-                (
-                    self.kv_tiers[k],
-                    Ask::from((self.kv_extents[k], ZERO_BYTES)),
-                )
-            })
+        let unmoved = self.kv_tier != Tier::Ram || self.kv_parks_unmoved();
+        Ok(self.kv_tiers[..self.kv_count].iter().copied().zip(self.kv_extents.iter().copied())
+            .filter(move |_| unmoved)
+            .map(|(tier, bytes)| (tier, Ask::from((bytes, ZERO_BYTES))))
             .chain([
                 (Tier::Vram, Ask::kv(self.local_bytes, ZERO_BYTES)),
                 (Tier::Vram, Ask::from((metadata, 4096))),

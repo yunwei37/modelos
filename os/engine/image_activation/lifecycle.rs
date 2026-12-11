@@ -588,7 +588,7 @@ impl Resident {
         keep_code: bool,
     ) -> Result<bool> {
         if let Some(owner) = self.acceptance.as_mut() {
-            if !owner.retire(space)? {
+            if !owner.retire(space, self.resources.as_mut().unwrap())? {
                 return Ok(false);
             }
             self.acceptance = None;
@@ -1092,7 +1092,7 @@ impl Retained {
                 return None;
             }
             // A VRAM cap protects VRAM; idle RAM can yield under either policy.
-            let borrow_idle = (demanded || tier == crate::memory::Tier::Ram) && !instance.holds_requests()
+            let borrow_idle = (demanded || tier == crate::memory::Tier::Ram || instance.state() == crate::InstanceState::Drained) && !instance.holds_requests()
                 && instance.pending_state_tokens() == 0
                 && (tier == crate::memory::Tier::Ram || crate::engine::owner::registry::explicit_vram_share(owner.instance)
                     .is_ok_and(|share| share.is_none()));
@@ -1117,7 +1117,7 @@ impl Retained {
                 candidate(index, owner)?;
                 let id = owner.instance;
                 let instance = crate::engine::owner::registry::get(id).ok()?;
-                (matches!(instance.state(), crate::InstanceState::Ready | crate::InstanceState::Retained)
+                (matches!(instance.state(), crate::InstanceState::Ready | crate::InstanceState::Drained | crate::InstanceState::Retained)
                     && !instance.holds_requests() && instance.pending_state_tokens() == 0)
                     .then(|| crate::platform::objects::with_memory(|m| m.owned(id, tier).1))
             }).fold(crate::platform::objects::with_memory(|m| m.stats(tier).free_bytes), u64::saturating_add);

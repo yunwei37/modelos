@@ -128,7 +128,9 @@ reads. Body lends its original activation Step and source pins, retaining the
 Image load plan and staging; Step owns the only seal state. Body splits weights
 at hardware leaf-table boundaries. Upload maps each source only after its exact disk Step drains,
 then copies that piece through its original CE/channel while Body reads later
-pieces. One drained Step and `clear_prepared` permit command/signal reuse;
+pieces. An independent COPY context is borrowed only for an actual Move and
+returned when that Move drains; an open or suspended activation retains its
+compute context without occupying the COPY pool. One drained Step and `clear_prepared` permit command/signal reuse;
 source mappings and buffers stay pinned. GPU IDs follow the entire reserved disk
 ID range. Neither partial source data nor partial VRAM coverage can reach Ready.
 

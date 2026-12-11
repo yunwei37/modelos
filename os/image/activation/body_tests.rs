@@ -46,7 +46,6 @@ fn activation_returns_its_copy_loan_and_compute_context_only_after_the_final_fen
         let mut body = Body::empty(SourceDisk::over(&reader, extents, extent), pin, 7, 1, 0);
         body.weight_disk = Some(SourceDisk::over(&reader, extents, extent));
         body.attach_gpu(mover, pool).ok().unwrap();
-        assert_eq!(body.copy.is_some(), independent);
         for last in [false, true] {
             body.append_gpu(movement).unwrap();
             if last { body.seal_gpu().unwrap(); }
@@ -57,8 +56,8 @@ fn activation_returns_its_copy_loan_and_compute_context_only_after_the_final_fen
             body.step_pass().unwrap();
             if !last {
                 assert!(body.take_gpu_step().unwrap().is_none(), "Upload cannot release an open activation");
-                let device = body.gpu.take().unwrap().into_device().ok().unwrap();
-                body.gpu = Some(Mover::with_device(device, (push, Box::leak(Box::new([0; 48]))), (signal, done)));
+                let idle = pool.take_matching(true, |t| t.id == 2).expect("a drained open activation must return its COPY context");
+                idle.release().ok().unwrap();
             }
         }
         let (device, step) = body.take_gpu_step().unwrap().unwrap();

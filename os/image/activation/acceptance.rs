@@ -313,7 +313,9 @@ impl Acceptance {
     pub(crate) unsafe fn retire(
         &mut self,
         space: &mut Space<'_>,
+        resources: &mut Resources<'static>,
     ) -> Result<bool> {
+        if let Some(owner) = resources.prepare_backings.as_mut() { owner.retire_sources()?; }
         self.done = false;
         if let Some(input) = self.input.as_mut() {
             if !space.release_input(input)? { return Ok(false); }

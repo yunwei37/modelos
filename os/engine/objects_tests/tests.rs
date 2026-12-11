@@ -560,7 +560,7 @@ fn a_device_failure_resets_the_instance_and_its_wake_serves_a_new_request() {
         assert_eq!(c.state(), InstanceState::Drained);
         c.knobs.fail_post.set(false);
         c.knobs.fail_completion.set(None);
-        c.park().unwrap();
+        assert_eq!(c.park_idle(), Ok(true));
         finish_park(&mut c);
         assert_eq!(c.state(), InstanceState::Retained);
         wake(&mut c);

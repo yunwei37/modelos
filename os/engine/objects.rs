@@ -896,7 +896,7 @@ impl<'a> Instance<'a> {
     /// Close idle admission; the Image owner drains any KV move before the
     /// park's placement fence can publish Retained.
     pub(crate) fn park_idle(&mut self) -> Result<bool> {
-        match self.park_from(InstanceState::Ready) {
+        match self.park_from(if self.state == InstanceState::Drained { self.state } else { InstanceState::Ready }) {
             Ok(()) => Ok(true),
             Err(Error::State) => Ok(false),
             Err(error) => Err(error),
