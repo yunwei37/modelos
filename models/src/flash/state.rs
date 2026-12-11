@@ -31,6 +31,7 @@ pub struct Shape<'a> {
     pub index_block: u32,
     qsa: &'a [Qsa],
     context: u64,
+    pub(in crate::flash) window_cells: u64,
     positional: &'a [WireQ8],
     pub(crate) raw: &'a [u8],
 }
@@ -219,6 +220,7 @@ impl<'a> Shape<'a> {
                     raw.add(h.qsa_offset as usize).cast::<Qsa>(), h.qsa_count as usize,
                 ),
                 context: h.context,
+                window_cells: 0,
                 positional: if h.positional_count == 0 { &[] } else {
                     core::slice::from_raw_parts(
                         raw.add(h.positional_offset as usize).cast::<WireQ8>(), h.positional_count as usize,
@@ -337,7 +339,6 @@ impl Shape<'_> {
     /// into the writer's disjoint bank. Append Steps never copy this root.
     /// Image-declared page tables stay fixed between reset and retirement.
     pub fn checkpoint_regions(&self, tokens: u64, out: &mut [Region]) -> Result<(u32, u64)> {
-        let shape = self;
         let mut count = 0usize;
         let mut bytes = 0;
         let mut emit = |mut region: Region| -> Result<()> {
@@ -349,15 +350,18 @@ impl Shape<'_> {
             count += 1;
             Ok(())
         };
-        let running = running_count(shape);
-        for n in 0..running {
-            emit(running_region(shape, tokens, n))?;
+        for n in 0..running_count(self) {
+            emit(running_region(self, tokens, n))?;
         }
         for layer in 0..self.positional.len() as u32 {
             let q = self.positional_record(layer);
             let page_bytes = u64::from(q.page_size) * u64::from(q.kv_heads) * u64::from(q.head_dim);
             let pages = unsafe { core::slice::from_raw_parts(q.page_table, q.logical_pages as usize) };
-            let mut pages = pages.iter().take(tokens.div_ceil(u64::from(q.page_size)) as usize).peekable();
+            // Main KV retains the prefix; draft KV retains only its produced window.
+            let first = if layer == self.qsa_layers && self.window_cells != 0 {
+                tokens.saturating_sub(self.window_cells.saturating_add(64)) / u64::from(q.page_size)
+            } else { 0 };
+            let mut pages = pages[first as usize..tokens.div_ceil(u64::from(q.page_size)) as usize].iter().peekable();
             while let Some(&slot) = pages.next() {
                 let slot = slot as u64;
                 let mut end = slot + 1;

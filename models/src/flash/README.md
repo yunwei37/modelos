@@ -410,6 +410,11 @@ Flash retains the activation's actual runlist queue ID across its runtime bindin
 
 Store SAVE freezes running state, committed positional KV pages, index pools
 and page tables in the Snapshot's single charged Object under its Version.
+Windowed E-9 starts at the prompt's final window plus its original 64-cell margin.
+When it skips an early prefix, that prefix has no reusable draft window, so SAVE
+starts after the prompt completes. Snapshots retain all main KV and only the
+last window plus that margin of draft KV, rounded to complete physical pages.
+RESTORE uses the same packed regions; skipped draft pages are never copied.
 That complete root survives bank reuse, activation retirement and tier Moves.
 RESTORE copies it into any unoccupied private bank; subsequent Steps append
 there without sharing writable pages or copying the retained prefix. No CPU

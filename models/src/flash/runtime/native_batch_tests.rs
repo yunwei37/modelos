@@ -104,7 +104,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     assert_eq!(&plan.previous[..3], &[[-1, -1], [-1, 11], [-1, -1]]);
     assert_eq!(plan.groups[0].bank.selected(), 0);
     assert_eq!(plan.groups[1].bank.selected(), 1);
-    assert_eq!(slot.snapshot_bank(works[1], StateCopy::Restore(Version::default())), Ok(1));
+    assert_eq!((slot.checkpoint_layout(works[1], StateCopy::Restore(Version::default())).unwrap().unwrap().version, slot.requests[1].as_ref().unwrap().bank), (Version::default(), 1));
     let solo = prepare_rows(&mut slot, &works[..1], StepRound::Window, 1, 0);
     assert_eq!((solo.count, solo.rows, solo.drafts, solo.lookup), (1, 2, 0, None));
     assert_eq!(&solo.tokens[..2], &plan.tokens[..2]);
@@ -251,7 +251,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
         r.count = 10;
         saved
     };
-    assert_eq!(slot.snapshot_bank(works[1], StateCopy::Restore(Version::default())), Ok(1));
+    assert_eq!((slot.checkpoint_layout(works[1], StateCopy::Restore(Version::default())).unwrap().unwrap().version, slot.requests[1].as_ref().unwrap().bank), (Version::default(), 1));
     slot.filler.set_placement(modelos_core::engine::policy::abi::Placement { prefill: 1, ..slot.filler.fills.placement.get() });
     ready[1].work = works[1]; ready[1].ready_tokens = 10;
     let (n, budget) = slot.program_facts(modelos_core::Phase::Prefill,
@@ -295,24 +295,23 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     // A SAVE takes the Request's own bank at its committed Version; a prefix
     // save must name that position; an in-flight bank waits for Commit.
     let held = version(&slot, 0).unwrap();
-    assert_eq!(slot.snapshot_bank(works[0], StateCopy::SavePrefix(held.position as u32)), Ok(0));
-    assert_eq!(slot.snapshot_bank(works[0], StateCopy::SavePrefix(1)), Err(Error::Capacity));
+    assert_eq!(slot.checkpoint_layout(works[0], StateCopy::SavePrefix(held.position as u32)).unwrap().unwrap().version, held);
+    assert_eq!(slot.checkpoint_layout(works[0], StateCopy::SavePrefix(1)), Ok(None));
     let layout = slot.checkpoint_layout(works[0], StateCopy::Save).unwrap().unwrap();
     assert_eq!(layout.version, held);
     let mut regions = alloc::vec![modelos_core::memory::Region::default(); layout.space.region_capacity as usize];
     slot.checkpoint(works[0], StateCopy::Save, layout, &mut regions).unwrap();
     assert_eq!(regions.iter().map(|r| r.bytes).sum::<u64>(), layout.space.payload_bytes);
     slot.requests[0].as_ref().unwrap().reservation.begin_write(0);
-    assert_eq!(slot.snapshot_bank(works[0], StateCopy::Save), Err(Error::Capacity));
     assert_eq!(slot.checkpoint_layout(works[0], StateCopy::Save), Ok(None));
     unsafe { slot.requests[0].as_ref().unwrap().reservation.release_writer_after_fence() };
-    assert_eq!(slot.snapshot_bank(replacement, StateCopy::Save), Err(Error::Capacity));
+    assert_eq!(slot.checkpoint_layout(replacement, StateCopy::Save), Ok(None));
 
     slot.release(works[0]).unwrap();
     slot.release(replacement).unwrap();
     let next = Work { request: 4, token: 21, ..replacement };
     slot.reserve(next, &[21, 22, 999], 1).unwrap();
-    assert_eq!(slot.snapshot_bank(next, StateCopy::Restore(saved)), Ok(0));
+    assert_eq!(slot.requests[next.handle.slot as usize].as_ref().unwrap().bank, 0);
     let layout = slot.checkpoint_layout(next, StateCopy::Restore(saved)).unwrap().unwrap();
     assert_eq!(layout.version, saved);
     regions.resize(layout.space.region_capacity as usize, Default::default());

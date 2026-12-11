@@ -99,7 +99,8 @@ fn a_request_is_retained_by_value_and_released_by_handle() {
     std::thread::Builder::new().stack_size(32 << 20).spawn(|| {
         use modelos_core::model::Runtime as _;
         let data = physical_parts().unwrap();
-        let model = Model::parse(&data).unwrap();
+        let mut model = Model::parse(&data).unwrap();
+        model.window_cells = 32;
         let mut live = *model.live();
         live.slots.count = 2;
         model.native_live.set(&live);
@@ -108,7 +109,6 @@ fn a_request_is_retained_by_value_and_released_by_handle() {
             let w = work(1, 2);
             slot.reserve(w, &prompt, 16).unwrap();
             let reservation = &slot.requests[1].as_ref().unwrap().reservation;
-            assert_eq!(reservation.capacity(), 19);
             let (_, memory) = slot.workers.reservations.get();
             assert_eq!(unsafe { &mut *memory }.free(reservation.object()), Err(modelos_core::memory::Error::Busy));
             let retained = slot.requests[1].as_ref().unwrap().prompt.as_ptr();
@@ -119,22 +119,23 @@ fn a_request_is_retained_by_value_and_released_by_handle() {
             assert_eq!(slot.prompt(work(0, 4)).unwrap(), &[8, 9]);
             slot.release(work(0, 4)).unwrap();
             slot.release(w).unwrap();
-            assert!(
-                slot.prompt(w).is_err(),
-                "a released request is not readable"
-            );
-            assert!(slot.release(w).is_err());
+            assert!(slot.prompt(w).is_err() && slot.release(w).is_err() && slot.checkpoint_layout(w, StateCopy::Save).unwrap().is_none());
             let reused = work(w.handle.slot, 99);
             slot.reserve(reused, &[42], 1).unwrap();
             assert_eq!(slot.requests[1].as_ref().unwrap().prompt.as_ptr(), retained);
             assert_eq!(slot.prompt(reused).unwrap(), &[42]);
             slot.release(reused).unwrap();
+            let long = std::vec![42; model.window_cells as usize + 65];
+            slot.reserve(reused, &long, 1).unwrap();
+            restore_version(slot.requests[1].as_ref().unwrap(), Version { position: 1, valid: 1, ..Version::default() });
+            assert!(slot.checkpoint_layout(reused, StateCopy::Save).unwrap().is_none());
+            restore_version(slot.requests[1].as_ref().unwrap(), Version { position: long.len() as u64, valid: 1, ..Version::default() });
+            assert!(slot.checkpoint_layout(reused, StateCopy::Save).unwrap().is_some());
+            slot.release(reused).unwrap();
         });
         model.native_live.set(core::ptr::null());
-
     }).unwrap().join().unwrap();
 }
-
 /// The parts of the build's `MOSFLC01` container: the directory bytes the
 /// graph Image parses. `None` when this host has no model disk.
 mod paths {

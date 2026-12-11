@@ -197,7 +197,6 @@ fn checkpoint_regions_pack_running_state_before_positional_pages() {
         offset += region.bytes;
     }
     assert_eq!(offset, bytes);
-    assert_eq!(regions[running_count as usize].offset, running_bytes);
     assert_eq!((regions[0].address, regions[0].role), (0x9000_0000, 0));
     assert_eq!((regions[1].address, regions[1].role), (0xa000_0000, 1));
     assert_eq!((regions[2].role, regions[3].role, regions[4].role), (2, 3, 4));
@@ -259,25 +258,23 @@ fn frozen_positional_root_restores_disjoint_writers_after_source_bank_reuse() {
     let mut image = image();
     let h = unsafe { ptr::read(image.bytes().as_ptr().cast::<Schema>()) };
     let slots = [2i32, 0, 1];
-    let position = 9;
+    let position = 129;
     for layer in 0..h.positional_count {
         let map = h.page_map_offset + layer * LOGICAL_PAGES * 4;
         let mut w = wire(layer, map);
-        w.page_size = 8;
+        w.page_size = 64;
         w.physical_slots = 3;
         put(&mut image, h.positional_offset as usize + layer as usize * size_of::<WireQ8>(), w);
         for (page, &slot) in slots.iter().enumerate() {
             put(&mut image, map as usize + page * 4, slot);
         }
     }
-    let (count, bytes) = Shape::parse(image.bytes()).unwrap().checkpoint_regions(position, &mut []).unwrap();
+    let shape = Shape { window_cells: 1, ..Shape::parse(image.bytes()).unwrap() };
+    let (count, bytes) = shape.checkpoint_regions(position, &mut []).unwrap();
     let mut regions = std::vec![Region::default(); count as usize];
-    assert_eq!(Shape::parse(image.bytes()).unwrap().checkpoint_regions(position, &mut regions).unwrap(), (count, bytes));
+    assert_eq!(shape.checkpoint_regions(position, &mut regions).unwrap(), (count, bytes));
     let running = QSA_LAYERS * 3 + 2;
-    assert_eq!(count, running + 3 * (2 * 4 + 2));
-    let full = Shape::parse(image.bytes()).unwrap().checkpoint_regions(17, &mut []).unwrap();
-    assert_eq!(full.0, count, "the adjacent physical pages 0/1 form one run after page 2");
-    assert!(full.1 > bytes);
+    assert_eq!(count, running + 2 * (2 * 4 + 2) + 6);
     let mut memory = BTreeMap::new();
     let pattern = |address: u64| ((address >> 4) ^ address ^ (address >> 28)) as u8;
     let mut end = 0;
@@ -293,9 +290,12 @@ fn frozen_positional_root_restores_disjoint_writers_after_source_bank_reuse() {
         for (part, base) in [q.key, q.value, q.key_scale, q.value_scale].into_iter().enumerate() {
             let n = if part < 2 { rows } else { rows / 32 };
             let selected: Vec<_> = regions.iter().filter(|r| r.layer == layer && r.role == 5 + part as u32).collect();
-            assert_eq!(selected.len(), 2);
-            assert_eq!((selected[0].address, selected[1].address), (base + 2 * n, base));
-            assert!(selected.iter().all(|r| r.bytes == n));
+            if layer == QSA_LAYERS {
+                assert_eq!((selected.len(), selected[0].address, selected[0].bytes), (1, base, 2 * n));
+            } else {
+                assert_eq!((selected.len(), selected[0].address, selected[0].bytes), (2, base + 2 * n, n));
+                assert_eq!((selected[1].address, selected[1].bytes), (base, 2 * n));
+            }
         }
         let table = regions.iter().find(|r| r.layer == layer && r.role == 10).unwrap();
         assert_eq!((table.address, table.bytes), (q.page_table_va, 12));

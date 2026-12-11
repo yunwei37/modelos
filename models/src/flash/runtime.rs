@@ -252,19 +252,6 @@ impl<'a> FlashSlot<'a> {
         self.device.as_mut().ok_or(Error::State)?.clear_prepared();
         Ok(())
     }
-    /// SAVE freezes the current bank. RESTORE writes the root retained by
-    /// Store into any unoccupied private bank, regardless of its prior contents.
-    fn snapshot_bank(&self, work: Work, copy: StateCopy) -> Result<u32> {
-        let index = work.handle.slot as usize;
-        let request = self.requests[index].as_ref().ok_or(Error::State)?;
-        let bank = request.bank as u32;
-        if let StateCopy::Restore(_) = copy { return Ok(bank); }
-        let version = self.request_version(request).checkpoint().map_err(|_| Error::Capacity)?;
-        if version.position == 0 || matches!(copy, StateCopy::SavePrefix(n) if u64::from(n) != version.position) {
-            return Err(Error::Capacity);
-        }
-        Ok(bank)
-    }
     fn request_version(&self, request: &Request<'_>) -> Version {
         if request.reservation.writer() { Version::default() }
         else { request.reservation.version() }
@@ -748,12 +735,20 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
     }
     /// The existing Snapshot Object owns running state, positional KV and maps.
     fn checkpoint_layout(&self, work: Work, copy: StateCopy) -> Result<Option<CheckpointLayout>> {
-        let Ok(_) = self.snapshot_bank(work, copy) else {
-            return Ok(None);
-        };
+        let Some(request) = self.requests[work.handle.slot as usize].as_ref() else { return Ok(None); };
         let version = match copy {
             StateCopy::Restore(version) => version,
-            _ => self.request_version(self.requests[work.handle.slot as usize].as_ref().unwrap()),
+            _ => {
+                let Ok(version) = self.request_version(request).checkpoint() else { return Ok(None); };
+                // Long prompts produce draft KV only in their final window.
+                // Earlier main-state commits do not contain a reusable draft window.
+                if version.position == 0
+                    || matches!(copy, StateCopy::SavePrefix(n) if u64::from(n) != version.position)
+                    || (self.model.composed_draft_declared() && self.model.window_cells != 0
+                        && request.count as u64 > self.model.window_cells.saturating_add(64)
+                        && version.position < request.count as u64) { return Ok(None); }
+                version
+            }
         };
         let (count, payload_bytes) = self.model.state().checkpoint_regions(version.position, &mut [])?;
         Ok(Some(CheckpointLayout {
@@ -767,11 +762,11 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
     fn checkpoint(
         &self,
         work: Work,
-        copy: StateCopy,
+        _copy: StateCopy,
         layout: CheckpointLayout,
         regions: &mut [Region],
     ) -> Result<()> {
-        let bank = self.state_banks[self.snapshot_bank(work, copy)? as usize].ok_or(Error::State)?;
+        let bank = self.state_banks[self.requests[work.handle.slot as usize].as_ref().ok_or(Error::State)?.bank].ok_or(Error::State)?;
         self.model.state().checkpoint_regions(layout.version.position, regions)?;
         bank.project(regions).map_err(|_| Error::Invalid)
     }

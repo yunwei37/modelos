@@ -198,7 +198,8 @@ impl<'a> Model<'a> {
             parse_graph(15 + 2 * experts.layers())?];
         let recipe = Recipe::parse(image.architecture(16 + 2 * experts.layers())?).map_err(|_| Error::Invalid)?;
         let declaration = image.part(Part::State)?.ok_or(Error::Invalid)?;
-        let shape = state::Shape::parse(declaration)?;
+        let mut shape = state::Shape::parse(declaration)?;
+        shape.window_cells = window_cells;
         let geometry = prompt.weights().geometry();
         if geometry.attention_interval < 2 || geometry.head_dim == 0 || geometry.head_dim % 64 != 0
             || geometry.layers < geometry.attention_interval || geometry.conv == 0
