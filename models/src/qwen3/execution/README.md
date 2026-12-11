@@ -196,3 +196,9 @@ Dense preparation reports GPU failures through the shared core conversion;
 the caller logs stage 6 and template retention logs stage 64.
 The four-Image retained-shape fixture also runs with no optional RAM cache share:
 new Program sources remain charged execution Objects, including across both slots.
+
+Dense metadata totals query rows and context indices in one scan. Hybrid
+prompt planning writes the retained request table directly from Work, combining
+its shape totals with that write. Decode avoids constructing an unused prompt
+request table; the argument-range iterator is consumed once when filling ports.
+These changes preserve the existing device tables, copies and recorded Programs.

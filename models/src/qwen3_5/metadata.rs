@@ -199,7 +199,12 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         let verifying = verification.is_some();
         let drafting = draft.is_some();
         let parallel = !verifying && !drafting && (b.decode_rows as usize) < live;
-        let logical = b.work.iter().map(|w| w.count).sum::<u32>();
+        let gdn = parallel.then(|| prompt_tables::Plan::new(b.work.iter().map(|w| prompt_tables::Request {
+            slot: w.handle.slot + u32::from(l.state.has_mtp()),
+            tokens: w.count,
+            has_initial: w.position != 0,
+        }), l.gdn_chunk));
+        let logical = gdn.as_ref().map_or_else(|| b.work.iter().map(|w| w.count).sum(), |p| p.shape().tokens);
         let rows = if let Some(d) = draft {
             d.rows
         } else if parallel {
@@ -213,20 +218,9 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
             rows
         };
         let mut seqs = [plan::Sequence { queries: 1, pages: 1, last_page: 1 }; 16];
-        let mut requests = [prompt_tables::Request::default(); 16];
         for (i, w) in b.work.iter().enumerate() {
             seqs[i] = plan::Sequence { queries: w.count, pages: w.position + w.count, last_page: 1 };
-            requests[i] = prompt_tables::Request {
-                slot: w.handle.slot + u32::from(l.state.has_mtp()),
-                tokens: w.count,
-                has_initial: w.position != 0,
-            };
         }
-        let gdn = if parallel {
-            Some(prompt_tables::Plan::new(&requests[..live], l.gdn_chunk))
-        } else {
-            None
-        };
         let chunk = (self.chunk)(rows as u32);
         let configuration = plan::Configuration {
             query_heads: l.heads,
@@ -280,6 +274,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         let mut initial_count = 0;
         let mut row = 0;
         for (i, (w, a)) in b.work.iter().zip(b.reservations).enumerate() {
+            let slot = w.handle.slot + u32::from(l.state.has_mtp());
             if let Some(v) = &verification {
                 put(out, span(Field::Accepted), i, v.previous[i].unwrap_or(1));
                 for column in 0..l.state.mtp_columns() {
@@ -298,7 +293,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                     .cast::<forward::Request>()
                     .add(i)
                     .write(forward::Request {
-                        slot: w.handle.slot + u32::from(l.state.has_mtp()),
+                        slot,
                         tokens: w.count,
                         previous: verification
                             .as_ref()
@@ -318,14 +313,14 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                     out[at..at + 8].copy_from_slice(&u64::from(value).to_le_bytes());
                 }
                 put(out, span(Field::DraftIds), row, token);
-                if verifying { put(out, span(Field::Gdn), row, requests[i].slot); }
+                if verifying { put(out, span(Field::Gdn), row, slot); }
                 for axis in 0..3 {
                     let at = span(Field::Positions).offset as usize + (axis * rows + row) * 8;
                     out[at..at + 8].copy_from_slice(&u64::from(position).to_le_bytes());
                 }
                 row += 1;
             }
-            if !verifying { put(out, span(Field::Gdn), i, requests[i].slot); }
+            if !verifying { put(out, span(Field::Gdn), i, slot); }
             if w.position == 0 && !drafting {
                 put(
                     out,

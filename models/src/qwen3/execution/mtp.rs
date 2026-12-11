@@ -389,9 +389,9 @@ impl<'a> Binding<'a> {
             let base_ports = if mtp { ARGUMENTS * batch.len() } else { 0 };
             let arguments = core::slice::from_raw_parts_mut(
                 extra_cpu.add(layout.bytes + capacity * (core::mem::size_of::<CopyOperands>() + core::mem::size_of::<CopySlot>())).cast::<u64>(),
-                base_ports + ranges.clone().count(),
+                base_ports + 5 + batch.len() + rounds.model.binding.parts().len(),
             );
-            for (port, range) in ranges.clone().enumerate() { arguments[base_ports + port] = range.address(); }
+            for (port, range) in ranges.enumerate() { arguments[base_ports + port] = range.address(); }
             let mut row = 0;
             for (i, w) in round.work[..if mtp { batch.len() } else { 0 }].iter().enumerate() {
                 let geometry = rounds.layout;

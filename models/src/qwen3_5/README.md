@@ -553,3 +553,7 @@ version-four schemas expose their Recipe, Program and MTP descriptor directly.
 
 GDN verification lowers directly in `Wave::lower`; workspace sizing evaluates
 the original serial GEMM semaphore frame directly for mode-four projections.
+
+Prompt planning retains request descriptors directly from the Work iterator
+while totaling tokens and chunks. Decode builds only its attention sequences;
+it does not stage a separate unused prompt request array.

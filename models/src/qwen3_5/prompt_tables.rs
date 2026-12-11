@@ -20,25 +20,18 @@ pub struct Plan {
     shape: Shape,
 }
 impl Plan {
-    pub fn new(requests: &[Request], chunk: u32) -> Self {
-        let (mut tokens, mut chunks, mut maximum) = (0u32, 0u32, 0u32);
-        for r in requests {
-            tokens += r.tokens;
-            chunks += r.tokens.div_ceil(chunk);
-            maximum = maximum.max(r.tokens);
-        }
+    pub fn new(requests: impl IntoIterator<Item = impl core::borrow::Borrow<Request>>, chunk: u32) -> Self {
         let mut retained = [Request::default(); 16];
-        retained[..requests.len()].copy_from_slice(requests);
-        Self {
-            requests: retained,
-            chunk,
-            shape: Shape {
-                tokens,
-                sequences: requests.len() as u32,
-                chunks,
-                maximum,
-            },
+        let mut shape = Shape { tokens: 0, sequences: 0, chunks: 0, maximum: 0 };
+        for request in requests {
+            let r = *request.borrow();
+            retained[shape.sequences as usize] = r;
+            shape.tokens += r.tokens;
+            shape.sequences += 1;
+            shape.chunks += r.tokens.div_ceil(chunk);
+            shape.maximum = shape.maximum.max(r.tokens);
         }
+        Self { requests: retained, chunk, shape }
     }
     pub fn shape(&self) -> Shape {
         self.shape

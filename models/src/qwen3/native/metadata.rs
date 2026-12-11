@@ -79,8 +79,8 @@ impl Metadata<'_> {
         work: &[Work], decode_rows: u32, prompt_words: &[u32], prompt_stride: u32,
         reservations: impl Iterator<Item = &'a modelos_core::memory::KvReservation>, out: &mut [u8],
     ) -> Layout {
-        let rows = work.iter().map(|w| w.count).sum();
-        let indices = work.iter().enumerate().map(|(i, w)| w.position + u32::from(i < decode_rows as usize)).sum();
+        let (rows, indices) = work.iter().enumerate().fold((0, 0), |(rows, indices), (i, w)|
+            (rows + w.count, indices + w.position + u32::from(i < decode_rows as usize)));
         let requests = work.len() as u32;
         let l = Layout::shape(rows, indices, requests + 1 + u32::from(decode_rows != 0 && decode_rows != requests), requests - decode_rows);
         let out = &mut out[..l.bytes as usize];
