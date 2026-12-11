@@ -464,53 +464,34 @@ impl<'a> FlashSlot<'a> {
                         }
                     };
                     places.plans = plans;
-                    bind(Fragment { graph, arena, rows, places: &places, context: (selected_banks, group, matches!(name, "prompt" | "layer" | "ple")) })?;
+                    bind(Fragment { graph, arena, rows, places: &places, context: (selected_banks, group) })?;
                     Ok(true)
                 },
-                |(banks, group, body), op, layer, rows, operands| {
+                |(banks, group), op, layer, rows, operands| {
                     let banks = group.as_ref().map_or(*banks, |group| BankGroups::new(group, 1));
                     if op == "acceptance" {
                         round.window.unwrap().record_acceptance(model, registry, &mut sequence)
                     } else {
-                        if modelos_core::log::trace::ON && *body && layer == 0 && op == "gdn" {
-                            let (state, bytes) = model.state().gdn_layer(0);
-                            let state = round.groups[0].bank.range(state, bytes).map_err(|_| modelos_core::gpu::Error::Invalid)?.address();
-                            let schema = model.slot_schema(round.groups[0].bank.selected());
-                            for (site, source) in [(17, state), (18, state + model.prompt().weights().state()?.gdn_conv_offset)] {
-                                sequence.copy(source, c.host(HostBuffer::RoundValues).address() + site * 4, 4, None, None)?;
-                                if schema.ranges() != 0 { sequence.copy_arguments([(1, schema.range(0).1), (0, 0)]); }
-                            }
-                        }
                         Vocabulary { model, banks, operands: round.operands, registry, plans, patch_copies: round.window.is_none(),
                             input: round.inputs.live(crate::flash::vocabulary::PLE_INPUT).map_err(|_| modelos_core::gpu::Error::Invalid)?,
                             positions: round.window.is_none().then(|| unsafe { round.inputs.position_rows(positions) }) }
                             .emit(&mut sequence, op, layer, rows, operands, &mut compiled)?;
-                        if modelos_core::log::trace::ON && *body && layer == 0 {
-                            let samples: &[(u64, usize, u64)] = match op {
-                                "hc_read" if operands[0].value == 0 => &[(0, 8, 0), (1, 12, 0)],
-                                "hc_read" => &[(15, 8, 0), (16, 12, 0)],
-                                "projection" => match operands[0].value {
-                                    8 => &[(2, 5, 0)], 9 => &[(3, 5, 0)],
-                                    11 => &[(4, 5, 0)], 12 => &[(5, 5, operands[6].value)],
-                                    10 => &[(11, 5, 0)], _ => &[],
-                                },
-                                "gdn" => &[(6, 1, 0), (7, 2, 0), (8, 3, 0), (9, 4, 0), (10, 5, 0)],
-                                "hc_write" => &[(12, 1, 0), (13, 7, 0), (14, 8, 0)],
-                                _ => &[],
-                            };
-                            for &(site, operand, offset) in samples {
-                                sequence.copy(operands[operand].value + offset,
-                                    c.host(HostBuffer::RoundValues).address() + site * 4, 4, None, None)?;
-                            }
-                        }
                         Ok(())
                     }
                 },
             )?;
-            if modelos_core::log::trace::ON && round.captured.is_none() {
-                if let Some(window) = round.window {
-                    // Known-token seeds have drained; reuse their cell for the original head's first logit.
-                    sequence.copy(window.head_arena.address() + window.layout.offsets[1][crate::flash::arch::decode_head_buffer::LOGITS as usize], window.target_host.address() + u64::from(window.layout.capacity) * 4, 4, None, None)?;
+            if let Some(window) = round.window.filter(|_| round.captured.is_none()) {
+                // Acceptance and MTP have consumed the known-token seeds.
+                // Reuse those cells for the actual sampled logits, under this Step's fence.
+                let indexed = registry.role(model.prompt.program_role(crate::flash::native_commit::COPY_KEY))?;
+                let logits = window.head_arena.address() + window.layout.offsets[1][crate::flash::arch::decode_head_buffer::LOGITS as usize];
+                for row in 0..round.inputs.rows() {
+                    let parameters = crate::flash::native_commit::CopyIndexed {
+                        output: window.target_host.address() + u64::from(window.layout.capacity + row) * 4,
+                        input: logits + u64::from(row) * u64::from(model.image().description().vocab) * 4,
+                        elements: 1, index: window.target_host.address() + u64::from(row) * 4, stride: 1,
+                    }.parameters();
+                    sequence.kernel(indexed.resources(), indexed.template(), parameters.bytes(), [1,1,1], [256,1,1], 0, None, indexed.vendor)?;
                 }
             }
             unsafe { preparation.template.finish_recording(sequence, &compiled[..copies.len()], &mut vendor_image, key) }?

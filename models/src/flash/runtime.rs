@@ -698,30 +698,33 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         self.release_copy()?;
         self.clear_program()?;
         unsafe { self.filler.finish_prompt_inputs() }?;
-        if proof.succeeded() {
-            let r = self.native.as_mut().ok_or(Error::State)?;
-            if let (Some(window), Some(tail)) = (r.window.filter(|window| !window.self_commit), r.native_tail.as_mut()) {
-                tail.keep = window.accepted_keep()?;
-            }
-            if r.device_plan {
-                let error = self.native_execution.readbacks.get()[1];
-                if unsafe { &*error.cast::<core::sync::atomic::AtomicU32>() }.swap(0, core::sync::atomic::Ordering::AcqRel) != 0 {
-                    return Err(Error::Engine);
+        let result = (|| {
+            if proof.succeeded() {
+                let r = self.native.as_mut().ok_or(Error::State)?;
+                if let (Some(window), Some(tail)) = (r.window.filter(|window| !window.self_commit), r.native_tail.as_mut()) {
+                    tail.keep = window.accepted_keep()?;
+                }
+                if r.device_plan {
+                    let error = self.native_execution.readbacks.get()[1];
+                    if unsafe { &*error.cast::<core::sync::atomic::AtomicU32>() }.swap(0, core::sync::atomic::Ordering::AcqRel) != 0 {
+                        return Err(Error::Engine);
+                    }
+                }
+                self.publish_native_batch(&proof, out)?;
+                let r = self.native.as_ref().ok_or(Error::State)?;
+                if let Some(tail) = r.native_tail.as_ref().filter(|t| !t.known) {
+                    self.draft_outcome = Some(modelos_core::engine::policy::DraftOutcome {
+                        flags: u32::from(tail.lookup.is_some()),
+                        rows: r.inputs.rows(),
+                        accepted: tail.keep - 1,
+                        matched: tail.lookup.unwrap_or(0) as u32,
+                        ms: now_ns().saturating_sub(tail.started) as f64 / 1e6,
+                    });
+                    self.alone_windows += 1;
                 }
             }
-            self.publish_native_batch(&proof, out)?;
-            let r = self.native.as_ref().ok_or(Error::State)?;
-            if let Some(tail) = r.native_tail.as_ref().filter(|t| !t.known) {
-                self.draft_outcome = Some(modelos_core::engine::policy::DraftOutcome {
-                    flags: u32::from(tail.lookup.is_some()),
-                    rows: r.inputs.rows(),
-                    accepted: tail.keep - 1,
-                    matched: tail.lookup.unwrap_or(0) as u32,
-                    ms: now_ns().saturating_sub(tail.started) as f64 / 1e6,
-                });
-                self.alone_windows += 1;
-            }
-        }
+            Ok(())
+        })();
         let r = self.native.as_ref().ok_or(Error::State)?;
         let decode = r.groups.iter().any(|g| !g.known);
         for group in r.groups.iter() {
@@ -729,7 +732,7 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         }
         self.native = None;
         self.filler.land_swaps(decode);
-        Ok(())
+        result
     }
 
     /// Store fenced the complete frozen root into this private bank. Future

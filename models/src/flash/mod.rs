@@ -259,6 +259,7 @@ impl<'a> Model<'a> {
                     copies.push(InitSpan { source: Initialization::Payload(origin as u64), offset: canonical, bytes });
                     continue;
                 }
+                if state.storage[0] != 0 { continue; }
                 let tensors = &model.image.tensors;
                 for b in 0..tensors.banks() {
                     let bank = tensors.bank(b);

@@ -117,7 +117,10 @@ metadata offsets until placement. Resident declarations retain their Image VAs. 
 read these retained records directly and emit Memory Regions plus opaque workspace sizes. Access
 counter slices use the charged row count and execution bank count as their stride.
 One reset plan shares immutable payloads across banks and uses `zero_copies` for
-zero ranges and COPY capacity. State binding fills nonzero declarations after the
+zero ranges and COPY capacity. Native State offsets are independent of unplaced
+Tensor aliases: only resident declarations overlay captured payloads on reset
+regions. Native running state stays zero; page maps use their declared payload.
+State binding fills nonzero declarations after the
 activation owner clears coherent metadata once.
 Reset initializes running state and page maps; append produces Q8/scales and
 pooled rows before their readers, without resetting their full capacity.
@@ -570,33 +573,21 @@ source batch and helper drains.
 
 Ordinary serving records the existing `ROLE_ROUND_PROFILE` fields at the first
 and final output of each Request; `trace` records every round. Composed Flash
-windows also report the original head's first logit as `logit0_bits`, copied
-after the recorded operations into the drained known-token seed cell and read
-after the same Step fence. Trace builds seed target outputs with -1 so the
-existing device-output check reports a missing sampler write.
+windows also report the first sampled token's actual logit as
+`sample_logit_bits`. Every native window gathers each sampled logit into its
+drained known-token seed cell with the original indexed COPY kernel, after
+acceptance and MTP finish. The same Step fence precedes the CPU token-bound
+and finite-logit checks; neither output nor Commit publishes on failure.
+All builds seed target outputs with -1 to detect a missing sampler write.
+These checks retain legal token zero and do not change logits or sampling.
+After the Step drains, failed validation still releases its writer and round
+references before returning the error, so no returned binding slot remains borrowed.
+Opaque captured windows retain their original token-bound validation.
 These are sampled
 Step intervals, including overlapping GPU/CPU/fill/COPY time, not an additive
 TPOT partition or a whole-Request total. The default performance counter wire
 still has no per-stage producer; the raw boot log retains these endpoint samples.
 
-Trace builds record `TRACE_FLASH_STAGE` for the first prompt layer after its
-original Step fence. The existing failing trace has a finite attention mixer
-and a NaN FFN mixer in layer 0, so samples now follow that interval before
-later halves can reuse its buffers. Each record carries position, rows, site
-and the raw first four bytes:
-
-| Site | Original value |
-| --- | --- |
-| 0–1 | Attention HC mixed input and injection |
-| 2–5 | QKV, Z, alpha and beta projection outputs |
-| 6–10 | GDN gate, beta, convolved rows, recurrence output and FP16 output |
-| 11–14 | Attention output projection, written residual, scales and BF16 input |
-| 15–16 | FFN HC mixed input and injection |
-| 17–18 | Recurrent state and convolution history before GDN |
-
-Sites 10 and 14 pack the first two 16-bit values; other sites are FP32.
-The 19 cells occupy 76 coherent bytes only in trace builds. All sites are
-written by the prompt's original producers and COPYs; native windows and MTP
-do not overwrite them. A finite first value does not prove its entire tensor
-finite. Window, target-row and Commit records retain the original head output
-and acceptance context; the redundant draft-token trace is removed.
+The first-layer diagnostic COPYs are removed after the native reset payload
+overlap was identified. Original `TRACE_FLASH_STAGE` logs and their site
+definitions remain in `results/analysis/20261208-rq5-flash-first-layer.md`.

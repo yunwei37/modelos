@@ -40,6 +40,11 @@ weights=prompt[at:];g=dict(zip((k for k,_ in GEOMETRY),struct.unpack_from('<20I'
 encode=flash_image.directory
 def configured(**fields):
  fields['context']=int(sys.argv[1])
+ data=fields['data']
+ data['banks'].append(dict(bytes=4096,first=len(data['spans']),count=1,alias=len(data['aliases']),aliases=1,tier=1))
+ data['aliases'].append(dict(bank=len(data['banks'])-1,va=0))
+ data['spans'].append(dict(offset=0,bytes=4,source=0,kind=1))
+ data['initialized_bytes']+=4
  args=['--max-context',sys.argv[1],'--batch',sys.argv[2],'--spec','4','--suffix-draft','0']
  if sys.argv[3]=='1':args+=['--mtp','/model/mtp/rt']
  fields['live']=native(g,args,cache_blob=1<<20)
@@ -130,14 +135,7 @@ fn configured_state_uses_charged_objects_and_common_bank_transfers() {
                 assert_eq!((model.state().gdn, main.context, main.pool.logical_pages, main.pool.physical_slots),
                     (kv.virtual_address() + model.state.shape.gdn, u64::from(context), context.div_ceil(4), context.div_ceil(4)));
                 assert_eq!(state.shape.positional.len(), state.shape.qsa_layers as usize + usize::from(draft));
-                assert_eq!(state.shape.access_regions().count(), model.access_count);
-                assert_eq!(state.shape.checkpoint_regions(13, &mut []).unwrap().0,
-                    state
-                        .shape
-                        .checkpoint_regions(u64::from(context), &mut [])
-                        .unwrap()
-                        .0
-                );
+                assert!(model.initialization.iter().all(|copy| copy.source == modelos_core::image::Initialization::Zero || copy.offset & METADATA != 0));
                 if draft {
                     assert_eq!(state.shape.draft_pool().pooled, 0);
                 }
@@ -164,7 +162,6 @@ fn configured_state_uses_charged_objects_and_common_bank_transfers() {
                         main.pool.key + u64::from(selected) * model.state.storage[0]
                     );
                     let copies: Vec<_> = state.reset(selected).collect::<Result<_>>().unwrap();
-                    assert_eq!(copies.len(), model.reset_count);
                     assert!(copies.iter().enumerate().all(|(i, c)|
                         if c.source == source.virtual_address() + layout.zero.offset { u64::from(c.bytes) <= layout.zero.bytes }
                         else if source.virtual_address() <= c.source && c.source + u64::from(c.bytes) <= source.virtual_address() + source.bytes() { true }

@@ -140,6 +140,7 @@ pub(in crate::flash::runtime) fn exercise<'a>(
         for (i, &v) in values.iter().enumerate() {
             unsafe {
                 pointer.add(i).write(v);
+                window.targets[window.layout.capacity as usize + i].get().write(1.0f32.to_bits() as i32);
             }
         }
     }
@@ -152,9 +153,13 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     assert_eq!(output, [0xdeadbeef; 2]);
     assert_eq!(slot.requests[0].as_ref().unwrap().reservation.version(), first);
     assert!(slot.requests.iter().flatten().all(|r| r.reservation.version().position == 0));
-    let window = slot.native.as_ref().unwrap().window.as_ref().unwrap();
-    sample(window, cpu, host_va, &[101, 102, 103]);
-    let window = *window;
+    let window = slot.native.as_ref().unwrap().window.unwrap();
+    for bits in [0x7fffffff, f32::INFINITY.to_bits(), f32::NEG_INFINITY.to_bits()] {
+        sample(&window, cpu, host_va, &[0, 102, 103]);
+        unsafe { window.targets[window.layout.capacity as usize + 1].get().write(bits as i32); }
+        assert_eq!((publish(&mut slot, &mut output), output, slot.requests[0].as_ref().unwrap().reservation.version()), (Err(Error::Invalid), [0xdeadbeef; 2], first));
+    }
+    sample(&window, cpu, host_va, &[101, 102, 103]);
     publish(&mut slot, &mut output).unwrap();
     assert_eq!(output, [13, 22]);
     assert_eq!(slot.version(works[0]).unwrap().position, 2);
@@ -270,7 +275,6 @@ pub(in crate::flash::runtime) fn exercise<'a>(
     let mut window = frame.window;
     window.inputs = unsafe { frame.window.inputs.stage(&plan.tokens[..1], execution.window.capacity, plan.positions[..1].iter().copied()) };
     window.self_commit = false;
-    assert!(!window.self_commit);
     sample(&window, cpu, host_va, &[777]);
     slot.native = Some(round(maps, plan, &lease, window));
     publish(&mut slot, &mut output[..1]).unwrap();

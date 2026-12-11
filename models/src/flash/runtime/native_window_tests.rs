@@ -204,7 +204,7 @@ fn native_window_retains_each_layers_commit_inputs_and_connects_the_raw_residual
                             assert_eq!(declaration.seeds[0].unwrap().0.address(), seeds[0].unwrap().0.address());
                             let selected = declaration.selectors[0] as usize;
                             assert_eq!(selected, if token.is_some() { capacity as usize } else { 0 });
-                            assert_eq!(unsafe { window.targets[selected].get().read() }, token.map_or(if modelos_core::log::trace::ON { -1 } else { 37 }, |v| v as i32));
+                            assert_eq!(unsafe { window.targets[selected].get().read() }, token.map_or(-1, |v| v as i32));
                             if known == Some(false) && !self_commit {
                                 let greedy = modelos_core::model::speculation::Greedy { batch: 1, width: capacity as usize, wide: false };
                                 let table = unsafe { data.add((1+greedy.cells())*8).cast::<i32>() };

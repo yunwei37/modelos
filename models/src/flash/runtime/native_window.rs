@@ -181,7 +181,7 @@ impl<'a> NativeWindowFrame<'a> {
     /// and every seed/tail Mapping through the head, acceptance and Commit fence.
     /// None preserves an already-staged banked Commit table.
     pub unsafe fn prepare_acceptance(&self, known: Option<bool>, seeds: [Option<(MappedRange<'a>, Option<u32>)>; super::MAX_WINDOW], parts: Option<&[Option<super::NativeMtpFrame<'a>>; super::MAX_WINDOW]>) {
-        if modelos_core::log::trace::ON { for target in &self.targets[..self.inputs.rows() as usize] { target.get().write(-1); } }
+        for target in &self.targets[..self.inputs.rows() as usize] { target.get().write(-1); }
         let mut selectors = [0; super::MAX_WINDOW];
         for (row, seed) in seeds.iter().enumerate() {
             if let Some((_, token)) = seed {

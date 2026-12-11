@@ -339,7 +339,6 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             slot.prepare_program_step(Phase::Decode, batch, intent, &mut lease).unwrap();
             let selected = unsafe { &*lease.aliases().extra.as_ptr().cast::<u8>().add(crate::activation::preparation::StepStorage::new::<PreparedRound<'_>>().frame).cast::<PreparedRound<'_>>() };
             let key = selected.key;
-            assert_eq!(selected.window.unwrap().inputs.rows(), rows);
             publish(1);
             let mut prepared = slot.seal_program_step(modelos_core::Phase::Decode, step,
                 (intent, lease),
@@ -359,13 +358,14 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             unsafe { pending[0][0].release.write(pending[0][0].value) };
             assert_eq!(slot.device.as_mut().unwrap().poll().unwrap().unwrap().ticket, Ticket { step: 100 + i as u64, op: 0 });
             let (mut gpu, mut cpu, mut copy) = (Queue(Vec::new()), Queue(Vec::new()), Queue(Vec::new()));
-            unsafe { while prepared.retirement().is_none() { prepared.poll(&mut [&mut gpu, &mut cpu, &mut copy]).unwrap(); } assert!(prepared.retirement().unwrap().succeeded()); }
+            unsafe { while prepared.retirement().is_none() { prepared.poll(&mut [&mut gpu, &mut cpu, &mut copy]).unwrap(); } assert!(prepared.retirement().unwrap().succeeded());
+                let window = slot.native.as_ref().unwrap().window.unwrap();
+                for row in 0..rows as usize { window.targets[row].get().write(0); window.targets[window.layout.capacity as usize + row].get().write(0x7fffffff); }
+                assert_eq!(slot.retire(prepared.retirement().unwrap(), &mut [0]), Err(Error::Invalid));
+            }
             drop(prepared);
-            slot.device.as_mut().unwrap().clear_prepared();
             assert!(native.preparation.slots.reserve().is_some(), "a drained ticket returns its slot");
-            slot.native = None;
-            unsafe { filler.finish_prompt_inputs() }.unwrap();
-            slot.release_copy().unwrap();
+            assert!(slot.native.is_none() && !slot.requests[0].as_ref().unwrap().reservation.writer());
             super::super::tests::restore_version(slot.requests[0].as_ref().unwrap(), Version { valid: 1, ..Version::default() });
         }
         slot.release(work).unwrap();

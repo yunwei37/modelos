@@ -12,13 +12,13 @@ impl FlashSlot<'_> {
             .map(|window| unsafe { window.target_tokens(self.model.image().description().vocab) })
             .transpose()?
             .unwrap_or(&[]);
-        if trace::ON && r.window.is_none() {
-            let values = unsafe { core::slice::from_raw_parts(self.composition.host_pointer(HostBuffer::RoundValues).cast::<u32>(), 19) };
-            for (site, &value) in values.iter().enumerate() {
-                trace::positions(b"TRACE_FLASH_STAGE position=", &[
-                    (b"", u64::from(r.groups[0].work.position)), (b" rows=", u64::from(r.inputs.rows())),
-                    (b" site=", site as u64), (b" bits=", u64::from(value)),
-                ]);
+        if let Some(window) = r.window.filter(|_| r.captured.is_none()) {
+            for (row, value) in window.targets[window.layout.capacity as usize..][..targets.len()].iter().enumerate() {
+                let bits = unsafe { value.get().read_volatile() } as u32;
+                if !f32::from_bits(bits).is_finite() {
+                    note(b"ROLE_FLASH_OUTPUT row=", &[(b"", row as u64), (b" logit_bits=", u64::from(bits)), (b" position=", u64::from(r.groups[0].work.position))]);
+                    return Err(Error::Invalid);
+                }
             }
         }
         let tokens = r.inputs.tokens();
@@ -52,7 +52,7 @@ impl FlashSlot<'_> {
                         (b" lookup=", u64::from(tail.lookup.is_some())),
                         (b" matched=", tail.lookup.unwrap_or(0) as u64),
                         (b" bank=", u64::from(group.bank.selected())),
-                        (b" logit0_bits=", r.window.filter(|_| r.captured.is_none()).map_or(0, |window| unsafe { window.targets[window.layout.capacity as usize].get().read_volatile() as u32 as u64 })),
+                        (b" sample_logit_bits=", r.window.filter(|_| r.captured.is_none()).map_or(0, |window| unsafe { window.targets[window.layout.capacity as usize].get().read_volatile() as u32 as u64 })),
                     ],
                 );
                 if !tail.known {

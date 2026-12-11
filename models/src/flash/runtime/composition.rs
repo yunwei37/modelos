@@ -31,7 +31,6 @@ pub enum DeviceBuffer {
 #[repr(usize)]
 pub enum HostBuffer {
     RouteIds,
-    RoundValues,
     Slots,
     Identity,
     /// The worker's group table: a blob address, a start entry, and the
@@ -71,7 +70,7 @@ pub struct CompositionLayout<'a> {
     pub frame: Layout,
     pub staging: StagingLayout,
     pub(super) device: [Span; 3],
-    host: [Span; 22],
+    host: [Span; 21],
     draft_destinations: [u64; 2],
     pub(crate) inputs: NativeInputLayout<'a>,
     pub(crate) input_host: Span,
@@ -139,7 +138,7 @@ impl<'a> CompositionLayout<'a> {
             *slot = append(&mut device_layout, array::<u8>(size)?)?;
         }
         let mut frame = Layout::from_size_align(0, 256).map_err(|_| Error::Capacity)?;
-        let mut host = [Span::default(); 22];
+        let mut host = [Span::default(); 21];
         // Every selected bank's reset and the draft counter share one COPY fence.
         let reset_copies = model.reset_count * model.live().slots.count as usize;
         let copies = super::MAX_COPIES.max(reset_copies + 1);
@@ -149,7 +148,6 @@ impl<'a> CompositionLayout<'a> {
         let pairs = u64::from(entries);
         for (slot, size) in host.iter_mut().zip([
             pairs * 4,
-            u64::from(modelos_core::log::trace::ON) * 19 * 4,
             pairs * 4,
             pairs * 4,
             pairs * 8,
