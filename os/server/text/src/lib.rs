@@ -160,9 +160,9 @@ pub unsafe extern "C" fn mos_text_http_prepare(
             let Some(messages) = messages.as_array().filter(|v| !v.is_empty()) else { return -1; };
             let mut prompt = String::new();
             for message in messages {
-                let (Some(role @ ("system" | "user" | "assistant")), Some(content)) =
+                let (Some(role @ ("system" | "developer" | "user" | "assistant")), Some(content)) =
                     (message["role"].as_str(), message["content"].as_str()) else { return -1; };
-                std::fmt::Write::write_fmt(&mut prompt, format_args!("<|im_start|>{role}\n{content}<|im_end|>\n")).ok();
+                std::fmt::Write::write_fmt(&mut prompt, format_args!("<|im_start|>{}\n{content}<|im_end|>\n", if role == "developer" { "system" } else { role })).ok();
             }
             prompt.push_str("<|im_start|>assistant\n<think>\n\n</think>\n\n");
             prompt

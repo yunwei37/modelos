@@ -144,10 +144,7 @@ fn cumulative_decoder_frames_grow_the_same_buffer_and_release_after_terminal_flu
     )
     .unwrap();
     assert!(output.len() > 2048);
-    assert_eq!(
-        (fed.get(), released.get(), dropped.get()),
-        (1, 1, 1)
-    );
+    assert_eq!((fed.get(), released.get(), dropped.get()), (1, 1, 1));
     let written = p.received(client);
     assert!(written
         .windows(finish.len())
@@ -961,8 +958,7 @@ fn training_control_waits_for_its_complete_body_before_admission() {
     p.send(client, b"POST /modelos/control/training/7 HTTP/1.1\r\nContent-Length: 2\r\n\r\nA");
     assert_eq!(read(&mut connections, 1), Ok(1));
     let mut out = [0; 512];
-    assert_eq!(reply(&mut connections, &mut out), Ok(0));
-    assert!(!connections[0].served);
+    assert_eq!((reply(&mut connections, &mut out), connections[0].served), (Ok(0), false));
     p.send(client, b"B");
     read(&mut connections, 2).unwrap();
     assert_eq!(reply(&mut connections, &mut out), Ok(1));
@@ -972,18 +968,22 @@ fn training_control_waits_for_its_complete_body_before_admission() {
 #[test]
 fn probes_metrics_and_api_errors_use_the_original_transport() {
     let _serial = crate::platform::objects::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    for path in ["/v1/completions", "/v1/chat/completions"] {
+        let wire = answered(&std::format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n", http::BODY_BYTES + 1));
+        assert!(wire.starts_with("HTTP/1.1 413 ") && wire.contains("\"code\":\"request_too_large\""), "{wire}");
+    }
     let mut p = Peer::new(4);
     let (client, _) = p.connect();
     let mut c = [Connection { used: true, phase: Phase::Body, ..Connection::EMPTY }];
     let mut out = [0; 2048];
-    for (route, refusal, status, body) in [
+    for (route, refusal, status, body) in [(http::Route::OpenAi(true), Some(Refusal::TooLarge), "413 Content Too Large", "request_too_large"),
         (http::Route::Health, None, "200 OK", "{}"),
         (http::Route::Ready, None, "503 Service Unavailable", "model_unavailable"),
         (http::Route::Models, None, "200 OK", "\"object\":\"list\""),
         (http::Route::Metrics, None, "200 OK", "modelos_active_connections 1\n"),
         (http::Route::OpenAi(false), Some(Refusal::Busy), "429 Too Many Requests", "capacity_exceeded"),
         (http::Route::OpenAi(true), Some(Refusal::Unavailable), "503 Service Unavailable", "model_unavailable"),
-        (http::Route::OpenAi(true), Some(Refusal::Invalid), "400 Bad Request", "invalid_request_error"),
+        (http::Route::OpenAi(true), Some(openai_target(&mut Connection { used: true, phase: Phase::Body, length: 1, body: 1, have: 2, input: b"x{".to_vec(), ..Connection::EMPTY }).unwrap_err()), "400 Bad Request", "invalid_request_error"),
         (http::Route::OpenAi(false), Some(Refusal::Model), "404 Not Found", "model_not_found"),
     ] {
         c[0].route = route; c[0].refusal = refusal;
@@ -1010,12 +1010,12 @@ fn disconnected_waiters_retire_and_stream_cancellation_retries_once() {
     c[0].body = c[0].input.len(); c[0].have = c[0].body;
     p.abort(client);
     assert_eq!(cancel_gone(&mut c, |_, _| Err(Error::State)), 0);
-    assert!(!c[0].cancelled); assert_eq!((c[0].count, c[0].body), (1, 0));
+    assert_eq!((c[0].cancelled, c[0].count, c[0].body), (false, 1, 0));
     assert_eq!(cancel_gone(&mut c, |instance, session| { assert_eq!((instance, session), (2, 7)); Ok(1) }), 1);
     assert_eq!(cancel_gone(&mut c, |_, _| panic!("already cancelled")), 0);
     c[0] = Connection { used: true, phase: Phase::Adopt, route: http::Route::Generate(0), state_tokens: 8, ..Connection::EMPTY };
     assert_eq!(cancel_gone(&mut c, |_, _| panic!("unadmitted")), 0);
-    assert_eq!((c[0].phase, c[0].state_tokens), (Phase::Lost, 0));
+    assert_eq!((c[0].phase, c[0].state_tokens, c[0].live, c[0].text_id), (Phase::Lost, 0, 0, 0));
 }
 #[test]
 fn nonstreaming_completion_waits_and_returns_one_json_body() {

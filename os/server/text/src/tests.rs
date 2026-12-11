@@ -209,7 +209,7 @@ fn api_streams_json_stops_and_parameter_refusals_share_decoder_ownership() {
     };
     for chat in [false, true] { for streaming in [false, true] {
         let mut body = serde_json::json!({"model":"fixture","stream":streaming,"max_tokens":null,"max_completion_tokens":2,"n":1,"user":"client","seed":7,"stop":["absent","unused"],"stream_options":{"include_usage":true}});
-        if chat { body["messages"] = serde_json::json!([{"role":"user","content":"same"}]); body["logprobs"] = false.into(); }
+        if chat { body["messages"] = serde_json::json!([{"role":"developer","content":"same"},{"role":"user","content":"same"}]); body["logprobs"] = false.into(); }
         else { body["prompt"] = "same".into(); }
         let (n, wire) = prepare(body.clone()); assert!(n > 0); let id = wire[4];
         let mut out = [0u8; 2048];

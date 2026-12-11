@@ -138,7 +138,7 @@ The retained Program and operand ABI, exclusive Instance lifetime and training
 scope are documented in [the engine interface](../engine/README.md).
 
 `POST /v1/completions` accepts a string `prompt`; `POST /v1/chat/completions`
-accepts nonempty `messages` with string content and system/user/assistant roles.
+accepts nonempty `messages` with string content and system/developer/user/assistant roles; developer is encoded as system.
 Both select the registry's model name (or `native-copy-<id>`), as listed by
 `GET /v1/models`. Chat uses the existing Qwen ChatML transcript with thinking
 disabled; tokenizers without its markers are refused. Tool calls and structured
@@ -166,6 +166,7 @@ return 404, exhausted admission capacity 429, and unavailable models 503.
 Context overflow returns 400 with `error.code: context_length_exceeded`;
 malformed or unsupported input uses `invalid_request`. Both carry
 `error.type: invalid_request_error` and a human-readable `error.message`.
+Bodies over 4 MiB return 413 with `request_too_large` before allocating body storage.
 Legacy `/generate` retains its original waiting/admission and SSE dialect.
 
 `GET /healthz` returns 200 while the owner serves HTTP. `GET /readyz` returns

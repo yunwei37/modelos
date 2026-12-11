@@ -366,7 +366,8 @@ pub const NOT_FOUND: &[u8] = b"HTTP/1.1 404 Not Found\r\n";
 /// A `/generate` whose KV growth no reclaimable memory could back
 /// (`serve::reply`).
 pub const INSUFFICIENT_STORAGE: &[u8] = b"HTTP/1.1 507 Insufficient Storage\r\n";
-/// An API request that exceeds current admission capacity.
+/// API limits for body size and admission capacity.
+pub const TOO_LARGE: &[u8] = b"HTTP/1.1 413 Content Too Large\r\n";
 pub const TOO_MANY: &[u8] = b"HTTP/1.1 429 Too Many Requests\r\n";
 pub const UNAVAILABLE: &[u8] = b"HTTP/1.1 503 Service Unavailable\r\n";
 pub const BAD_REQUEST: &[u8] = b"HTTP/1.1 400 Bad Request\r\n";

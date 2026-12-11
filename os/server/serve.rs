@@ -43,10 +43,8 @@ pub fn openai_target(c: &mut Connection) -> core::result::Result<u64, Refusal> {
 /// Grow only this request's storage. A refused allocation is retryable;
 /// callers have not consumed the socket bytes that need this extra room.
 fn input_resize(input: &mut Vec<u8>, bytes: usize) -> bool {
-    if bytes > crate::server::stage::INPUT_BYTES {
-        return false;
-    }
-    if bytes > input.len() && input.try_reserve_exact(bytes - input.len()).is_err() {
+    if bytes > crate::server::stage::INPUT_BYTES
+        || bytes > input.len() && input.try_reserve_exact(bytes - input.len()).is_err() {
         return false;
     }
     input.resize(bytes, 0);
@@ -64,11 +62,7 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
         }
         let own = &mut connection.input;
         let want = if connection.phase == Phase::Body {
-            connection
-                .length
-                .checked_add(connection.body)
-                .ok_or(Error::Capacity)?
-                .max(connection.have)
+            (connection.length + connection.body).max(connection.have)
         } else if connection.have == own.len() {
             own.len().saturating_mul(2).max(1024).min(INPUT_BYTES)
         } else {
@@ -123,13 +117,13 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
                     connection.name[..name.len()].copy_from_slice(name);
                     connection.named = name.len();
                     connection.phase = if body > http::BODY_BYTES {
-                        connection.refusal = Some(Refusal::Invalid);
+                        connection.refusal = Some(Refusal::TooLarge);
                         connection.read_eof = true;
                         Phase::Adopt
-                    } else { Phase::Body };
-                    // Keep already-read pipelined bytes, but do not reserve a
-                    // maximum body for a small Content-Length.
-                    let _ = input_resize(own, (used + body).max(connection.have));
+                    } else {
+                        let _ = input_resize(own, (used + body).max(connection.have));
+                        Phase::Body
+                    };
                     moved += 1;
                 }
                 Progress::Invalid => {
@@ -915,6 +909,7 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                         Refusal::Unavailable => (http::UNAVAILABLE, "server_error", "model_unavailable", "Model is unavailable"),
                         Refusal::Model => (http::NOT_FOUND, "invalid_request_error", "model_not_found", "Unknown model"),
                         Refusal::Context { .. } => (http::BAD_REQUEST, "invalid_request_error", "context_length_exceeded", "Prompt and requested completion exceed the model context length"),
+                        Refusal::TooLarge => (http::TOO_LARGE, "invalid_request_error", "request_too_large", "Request body exceeds the 4 MiB limit"),
                         Refusal::Invalid => (http::BAD_REQUEST, "invalid_request_error", "invalid_request", "Malformed request or unsupported parameters"),
                     };
                     (status, write!(json, "{{\"error\":{{\"message\":\"{message}\",\"type\":\"{kind}\",\"param\":null,\"code\":\"{code}\"}}}}"))
@@ -927,6 +922,7 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                     http::BAD_REQUEST,
                     write!(&mut json, "{{\"error\":\"context_exceeded\",\"instance\":{instance},\"state_tokens\":{tokens},\"max_state_tokens\":{ceiling}}}"),
                 ),
+                Some(Refusal::TooLarge) => (http::TOO_LARGE, json.write_str("{\"error\":\"request_too_large\"}")),
                 Some(Refusal::Invalid | Refusal::Busy | Refusal::Unavailable | Refusal::Model) => (
                     http::BAD_REQUEST,
                     write!(&mut json, "{{\"error\":\"request_refused\",\"instance\":{instance}}}"),

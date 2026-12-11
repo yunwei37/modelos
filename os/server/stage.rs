@@ -105,6 +105,7 @@ pub enum Refusal {
     /// Its Instance refused it for good for another reason
     /// (`Error::Invalid`): 400.
     Invalid,
+    TooLarge,
     Busy,
     Unavailable,
     Model,
