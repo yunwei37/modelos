@@ -117,10 +117,23 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
                     });
                     connection.token_interval =
                         token_interval_ms.unwrap_or(0).saturating_mul(1_000_000);
-                    connection.name[..name.len()].copy_from_slice(name);
-                    connection.named = name.len();
-                    connection.phase = if body > http::BODY_BYTES {
-                        connection.refusal = Some(Refusal::TooLarge);
+                    let named = (|| {
+                        let mut bytes = name.iter().copied();
+                        let mut written = 0;
+                        while let Some(mut byte) = bytes.next() {
+                            if route == http::Route::Model && byte == b'%' {
+                                let mut decoded = [0];
+                                hex::decode_to_slice([bytes.next()?, bytes.next()?], &mut decoded).ok()?;
+                                byte = decoded[0];
+                            }
+                            *connection.name.get_mut(written)? = byte;
+                            written += 1;
+                        }
+                        Some(written)
+                    })();
+                    connection.named = named.unwrap_or(0);
+                    connection.phase = if named.is_none() || body > http::BODY_BYTES {
+                        connection.refusal = Some(if named.is_none() { Refusal::Invalid } else { Refusal::TooLarge });
                         connection.read_eof = true;
                         Phase::Adopt
                     } else {
@@ -869,15 +882,17 @@ fn write_control(json: &mut Buffer<'_>, connection: &Connection, active: usize) 
             }
             Ok(())
         }
-        Route::Models => {
-            json.write_str("{\"object\":\"list\",\"data\":[")?;
-            for (index, (info, _, instance)) in unsafe { engine::owner::registry::entries() }.filter(|(_, _, i)| i.is_some()).enumerate() {
+        Route::Models | Route::Model => {
+            let list = route == Route::Models;
+            if list { json.write_str("{\"object\":\"list\",\"data\":[")?; }
+            for (index, (info, _, instance)) in unsafe { engine::owner::registry::entries() }
+                .filter(|(info, _, i)| i.is_some() && (list || info.id == connection.instance)).enumerate() {
                 if index != 0 { json.write_char(',')?; }
                 let id = if info.copy { alloc::format!("native-copy-{}", info.id) }
                     else { core::str::from_utf8(instance.unwrap().image().name()).unwrap_or("unknown").into() };
                 write!(json, "{{\"id\":{},\"object\":\"model\",\"created\":0,\"owned_by\":\"modelos\"}}", serde_json::to_string(&id).map_err(|_| fmt::Error)?)?;
             }
-            json.write_str("]}")
+            if list { json.write_str("]}") } else { Ok(()) }
         }
         Route::ServerInfo => json.write_str("{\"internal_states\":[]}"),
         Route::Stats => {
@@ -912,13 +927,17 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
             continue;
         }
         if c.unsent.is_empty() {
+            let refusal = if control && c.route == http::Route::Model {
+                c.instance = unsafe { crate::engine::owner::registry::id_by_name(&c.name[..c.named]) }.unwrap_or(0);
+                refusal.or_else(|| (c.instance == 0).then_some(Refusal::Model))
+            } else { refusal };
             let mut json = Buffer {
                 bytes: out,
                 used: 0,
             };
             let instance = c.instance;
             let (status, written) = match refusal {
-                Some(refusal) if matches!(c.route, http::Route::OpenAi(_)) => {
+                Some(refusal) if matches!(c.route, http::Route::OpenAi(_) | http::Route::Model) => {
                     let (status, kind, code, message) = match refusal {
                         Refusal::Busy | Refusal::KvState { .. } => (http::TOO_MANY, "rate_limit_error", "capacity_exceeded", "Request capacity is exhausted"),
                         Refusal::Unavailable => (http::UNAVAILABLE, "server_error", "model_unavailable", "Model is unavailable"),

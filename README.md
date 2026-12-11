@@ -160,6 +160,7 @@ per model when updating an existing deployment.
    curl -fsS "$MODELOS_URL/readyz"
    curl -fsS "$MODELOS_URL/v1/models"
    export MODEL=Qwen3-0.6B  # replace with an id from /v1/models
+   curl -fsS "$MODELOS_URL/v1/models/$MODEL"
    curl -fsSN "$MODELOS_URL/v1/chat/completions" -H 'Content-Type: application/json' \
      -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}],\"max_completion_tokens\":16,\"temperature\":0,\"stream\":true}"
    curl -fsS "$MODELOS_URL/metrics"

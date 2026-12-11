@@ -141,13 +141,13 @@ fn the_harness_routes_and_unknown_paths() {
         ("POST /generate/5 HTTP/1.1", Route::Generate(5)),
         ("POST /v1/completions HTTP/1.1", Route::OpenAi(false)),
         ("POST /v1/chat/completions HTTP/1.1", Route::OpenAi(true)),
-        ("GET /v1/models HTTP/1.1", Route::Models),
+        ("GET /v1/models HTTP/1.1", Route::Models), ("GET /v1/models/fixture HTTP/1.1", Route::Model),
         ("GET /healthz HTTP/1.1", Route::Health), ("HEAD /healthz HTTP/1.1", Route::Health),
         ("GET /readyz HTTP/1.1", Route::Ready), ("HEAD /readyz HTTP/1.1", Route::Ready),
-        ("GET /metrics HTTP/1.1", Route::Metrics),
+        ("GET /metrics HTTP/1.1", Route::Metrics), ("HEAD /v1/models/fixture HTTP/1.1", Route::Model),
     ]);
     routes(&[("POST /server_info HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")),
-        ("GET /flush_cache HTTP/1.1", Route::MethodNotAllowed("POST")), ("GET /generate HTTP/1.1", Route::MethodNotAllowed("POST")),
+        ("POST /v1/models/fixture HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")), ("GET /flush_cache HTTP/1.1", Route::MethodNotAllowed("POST")), ("GET /generate HTTP/1.1", Route::MethodNotAllowed("POST")),
         ("GET /modelos/control/policy/3/deadline HTTP/1.1", Route::MethodNotAllowed("POST")),
         ("POST /modelos/control/class/4 HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")),
         ("GET /modelos/control/class/4/batch HTTP/1.1", Route::MethodNotAllowed("POST"))]);

@@ -109,7 +109,7 @@ def main():
             result.update(boot_tape(args.image, args.payload_offset))
         result['pass_'] = True
     except (OSError, ValueError, KeyError, TypeError, struct.error, subprocess.CalledProcessError) as error:
-        result['error'] = str(error)
+        result['error'] = f'Missing Image field: {error.args[0]}' if isinstance(error, KeyError) else str(error)
     if args.receipt and not args.receipt.exists():
         try:
             with args.receipt.open('x') as stream:

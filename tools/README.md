@@ -87,6 +87,7 @@ readiness. No SHA digest is computed.
 python3 tools/serve.py --image /workspaces/core/mtp-build/build-done.json --port 8000 --dry-run
 python3 tools/serve.py --image /workspaces/core/mtp-build/build-done.json --port 8000 --watchdog
 curl http://127.0.0.1:8000/v1/models
+curl http://127.0.0.1:8000/v1/models/MODEL_NAME_FROM_V1_MODELS
 curl http://127.0.0.1:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"MODEL_NAME_FROM_V1_MODELS","messages":[{"role":"system","content":"Answer briefly."},{"role":"user","content":"What is 2 + 2?"},{"role":"assistant","content":"4"},{"role":"user","content":"And 3 + 3?"}],"max_tokens":16,"temperature":0,"stream":true,"stream_options":{"include_usage":true}}'
@@ -130,6 +131,8 @@ when both return HTTP 2xx. `/healthz` reports that the HTTP owner is responding.
 `/readyz` returns 200 when at least one registered Instance is Ready, otherwise
 503, including when all models are parked. Readiness does not establish
 inference progress. `--health-path` and `--ready-path` select other probe routes.
+The base URL must name an HTTP(S) host with a valid port; malformed URLs are
+rejected before creating evidence.
 `/modelos_stats` and `/server_info` remain diagnostic routes and do not establish
 model readiness.
 

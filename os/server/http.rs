@@ -64,6 +64,7 @@ pub enum Route {
     /// OpenAI completions; true selects chat messages.
     OpenAi(bool),
     Models,
+    Model,
     Health,
     Ready,
     Metrics,
@@ -241,6 +242,11 @@ fn route_of(method: &str, path: &str) -> Option<Route> {
             "/flush_cache" => (FlushCache, "POST"),
             "/modelos_stats" => (Stats, "GET, HEAD"),
             "/server_info" => (ServerInfo, "GET, HEAD"),
+            path if path.starts_with("/v1/models/") => {
+                let name = &path[b"/v1/models/".len()..];
+                if name.is_empty() || name.len() > 3 * crate::server::stage::NAMED_BYTES { return Some(Unknown); }
+                (Model, "GET, HEAD")
+            }
             path => match path.strip_prefix("/generate/") {
                 Some(id) => (Generate(ordinal(id.as_bytes())?), "POST"),
                 None => return Some(Unknown),
@@ -274,6 +280,7 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
             };
             let route = route_of(method, path).unwrap_or(Route::Unknown);
             let name = match route {
+                Route::Model => path[b"/v1/models/".len()..].as_bytes(),
                 Route::Lifecycle(_, Name::Key) => {
                     path.rsplit('/').next().unwrap_or_default().as_bytes()
                 }

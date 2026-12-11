@@ -5,7 +5,6 @@ import asyncio
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import shlex
 import signal
 import subprocess
 import sys
@@ -14,6 +13,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.paths import paths, build_locks
+from tools.watchdog import fetch, recovery_command, stop_group
 
 
 async def forward(reader, writer):
@@ -69,7 +69,6 @@ async def serve(args, settings, directory):
                     data_disks=[row['path'] for row in settings.get('model_disks', [])]) as vm:
             watchdog = None
             try:
-                from tools.watchdog import fetch, stop_group
                 deadline = time.monotonic() + args.startup_timeout
                 while vm.poll() is None:
                     ready = await asyncio.to_thread(fetch, 'http://10.0.2.15:8000/readyz', 0.5)
@@ -121,8 +120,7 @@ def main():
     if args.restart_command and not args.watchdog:
         parser.error('--restart-command requires --watchdog')
     try:
-        if args.restart_command is not None and not shlex.split(args.restart_command):
-            parser.error('--restart-command must name a command')
+        recovery_command(args.restart_command)
     except ValueError as error:
         parser.error(str(error))
     stopped = signal.SIGINT
@@ -167,7 +165,7 @@ def main():
     except KeyboardInterrupt:
         return 128 + stopped
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
-        print(json.dumps(dict(error=str(error))), file=sys.stderr)
+        print(json.dumps(dict(error=f'Missing receipt field: {error.args[0]}' if isinstance(error, KeyError) else str(error))), file=sys.stderr)
         return 1
     finally:
         for number, handler in previous.items():

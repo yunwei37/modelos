@@ -32,6 +32,13 @@ def stop_group(process, timeout=2):
         process.wait()
 
 
+def recovery_command(value):
+    command = shlex.split(value) if value is not None else []
+    if value is not None and not command:
+        raise ValueError('--restart-command must name a command')
+    return command
+
+
 def fetch(url, timeout):
     started = time.monotonic()
     try:
@@ -68,14 +75,13 @@ def main():
         parser.error('Intervals/timeouts/failures must be positive; samples must be nonnegative')
     try:
         url = urlsplit(args.url)
+        url.port  # Validate the externally supplied port before creating evidence.
     except ValueError as error:
         parser.error(str(error))
-    if url.scheme not in ('http', 'https') or not url.netloc:
+    if url.scheme not in ('http', 'https') or not url.hostname:
         parser.error('VM URL must use HTTP or HTTPS')
     try:
-        command = shlex.split(args.restart_command) if args.restart_command else []
-        if args.restart_command is not None and not command:
-            parser.error('--restart-command must name a command')
+        command = recovery_command(args.restart_command)
     except ValueError as error:
         parser.error(str(error))
     consecutive, incident, sample = 0, False, 0

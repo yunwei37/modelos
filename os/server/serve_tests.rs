@@ -639,6 +639,12 @@ fn a_posted_policy_object_attaches_to_the_instance_it_names() {
     connections[0].route = http::Route::Ready; connections[0].phase = Phase::Body;
     reply(&mut connections, &mut out).unwrap();
     assert!(p.received(client).starts_with(http::OK));
+    drop(p);
+    for name in ["posted-policy", "%70osted-policy"] {
+        let wire = answered(&std::format!("GET /v1/models/{name} HTTP/1.1\r\n\r\n"));
+        assert!(wire.starts_with("HTTP/1.1 200 OK") && wire.ends_with("{\"id\":\"posted-policy\",\"object\":\"model\",\"created\":0,\"owned_by\":\"modelos\"}"), "{wire}");
+        std::println!("MODEL_LOOKUP_BEGIN\n{wire}\nMODEL_LOOKUP_END");
+    }
     unsafe {
         registry::get(id).unwrap().quiesce().unwrap();
         registry::get(id).unwrap().retire().unwrap();
@@ -879,24 +885,15 @@ fn a_waiting_requests_deadline_reaches_its_instance() {
 
 /// The body the control plane writes for the route `line` names.
 fn control_body(line: &str) -> std::string::String {
-    let mut c = Connection::EMPTY;
-    c.route = http::route(line.as_bytes());
     let mut out = std::vec![0u8; 512];
-    let mut json = Buffer {
-        bytes: &mut out,
-        used: 0,
-    };
-    write_control(&mut json, &c, 1).unwrap();
-    let used = json.used;
-    std::string::String::from_utf8(out[..used].to_vec()).unwrap()
+    let mut json = Buffer { bytes: &mut out, used: 0 };
+    write_control(&mut json, &Connection { route: http::route(line.as_bytes()), ..Connection::EMPTY }, 1).unwrap();
+    std::string::String::from_utf8(json.bytes[..json.used].to_vec()).unwrap()
 }
 
 #[test]
 fn the_harness_routes_answer_without_a_model() {
-    assert_eq!(
-        control_body("GET /server_info HTTP/1.1"),
-        "{\"internal_states\":[]}"
-    );
+    assert_eq!(control_body("GET /server_info HTTP/1.1"), "{\"internal_states\":[]}");
 }
 
 /// The whole reply a client reads for `request`, sent through the NIC and
@@ -976,7 +973,8 @@ fn training_control_waits_for_its_complete_body_before_admission() {
 #[test]
 fn probes_metrics_and_api_errors_use_the_original_transport() {
     let _serial = crate::platform::objects::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    for (path, status, bytes) in [("/healthz", "200 OK", 2), ("/readyz", "503 Service Unavailable", 103)] {
+    for (path, status, bytes) in [("/healthz", "200 OK", 2), ("/readyz", "503 Service Unavailable", 103),
+        ("/v1/models/%+1", "400 Bad Request", 136)] {
         let wire = answered(&std::format!("HEAD {path} HTTP/1.1\r\n\r\n"));
         let (head, body) = wire.split_once("\r\n\r\n").unwrap();
         assert!(head.contains(status) && head.contains(&std::format!("Content-Length: {bytes}")) && body.is_empty(), "{wire}");
@@ -995,6 +993,7 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         (http::Route::Health, None, "200 OK", "{}"),
         (http::Route::Ready, None, "503 Service Unavailable", "model_unavailable"),
         (http::Route::Models, None, "200 OK", "\"object\":\"list\""),
+        (http::Route::Model, None, "404 Not Found", "model_not_found"),
         (http::Route::Metrics, None, "200 OK", "modelos_active_connections 1\n"),
         (http::Route::OpenAi(false), Some(Refusal::Busy), "429 Too Many Requests", "capacity_exceeded"),
         (http::Route::OpenAi(true), Some(Refusal::Unavailable), "503 Service Unavailable", "model_unavailable"),
@@ -1007,6 +1006,7 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         let wire = std::string::String::from_utf8(p.received(client)).unwrap();
         assert!(wire.starts_with(&std::format!("HTTP/1.1 {status}\r\n")), "{wire}");
         assert!(wire.contains(body), "{wire}");
+        std::println!("API_RESPONSE_BEGIN\n{wire}\nAPI_RESPONSE_END");
         if route == http::Route::Metrics {
             std::println!("PROMETHEUS_SCRAPE_BEGIN\n{}PROMETHEUS_SCRAPE_END", wire.split_once("\r\n\r\n").unwrap().1);
             assert!(wire.contains("Content-Type: text/plain; version=0.0.4"));

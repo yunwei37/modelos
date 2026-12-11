@@ -369,12 +369,12 @@ pub unsafe extern "C" fn mos_text_http_event(
             if api.streaming { serde_json::json!({"index":0,"delta":{"role":"assistant","content":delta},"finish_reason":finish}) }
             else { serde_json::json!({"index":0,"message":{"role":"assistant","content":request.text},"finish_reason":finish,"logprobs":null}) }
         } else { serde_json::json!({"index":0,"text":if api.streaming { delta } else { &request.text },"finish_reason":finish,"logprobs":null}) };
-        let usage = serde_json::json!({"prompt_tokens":api.prompt_tokens,"completion_tokens":request.ids.len(),
+        let usage = || serde_json::json!({"prompt_tokens":api.prompt_tokens,"completion_tokens":request.ids.len(),
             "total_tokens":api.prompt_tokens + request.ids.len()});
         let mut data = serde_json::json!({"id":format!("{}-{}", if api.chat { "chatcmpl" } else { "cmpl" }, api.id),"object":if api.chat {
             if api.streaming { "chat.completion.chunk" } else { "chat.completion" }
         } else { "text_completion" },"created":0,"model":api.model,"choices":[choice]});
-        if !api.streaming { data["usage"] = usage.clone(); }
+        if !api.streaming { data["usage"] = usage(); }
         else if api.include_usage { data["usage"] = serde_json::Value::Null; }
         let result = (|| -> std::io::Result<()> {
             if api.streaming { writer.write_all(b"data: ")?; }
@@ -383,7 +383,7 @@ pub unsafe extern "C" fn mos_text_http_event(
                 writer.write_all(b"\n\n")?;
                 if terminal && api.include_usage {
                     data["choices"] = serde_json::json!([]);
-                    data["usage"] = usage;
+                    data["usage"] = usage();
                     writer.write_all(b"data: ")?;
                     serde_json::to_writer(&mut writer, &data)?;
                     writer.write_all(b"\n\n")?;

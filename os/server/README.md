@@ -140,7 +140,12 @@ scope are documented in [the engine interface](../engine/README.md).
 `POST /v1/completions` accepts a string `prompt`; `POST /v1/chat/completions`
 accepts nonempty `messages` with string content and system/developer/user/assistant roles; developer is encoded as system.
 Both select the registry's model name (or `native-copy-<id>`), as listed by
-`GET /v1/models`. Chat uses the existing Qwen ChatML transcript with thinking
+`GET /v1/models`. `GET /v1/models/<id>` returns the same model object for one
+registered model, including a retained (parked) model, or the standard 404
+`model_not_found` error. Model IDs accept URL percent encoding; malformed
+escapes or decoded names beyond the connection's name capacity return 400.
+Both model routes support HEAD and advertise `Allow: GET, HEAD` for unsupported
+methods. Chat uses the existing Qwen ChatML transcript with thinking
 disabled; tokenizers without its markers are refused. Tool calls and structured
 output are refused. The original engine is greedy: omitted/null temperature or
 `temperature: 0` and omitted/null `top_p` or `top_p: 1` are supported; other
@@ -158,8 +163,11 @@ The API defaults to one JSON response with prompt/completion/total usage.
 `stream_options.include_usage` adds a terminal usage chunk. `finish_reason` is
 `length` at the budget or `stop` for an EOS/stop sequence. Up to four nonempty
 stop strings are supported, including sequences split across token boundaries;
-possible stop prefixes are withheld. A matched stop cancels the existing engine
-Request and the final reply follows its terminal cancellation event. Response
+possible stop prefixes are withheld. Every successfully completed SSE body ends
+with exactly one `data: [DONE]` event. Frames are fully rendered before
+publication. A disconnected peer is cancelled and released without further
+writes; an encoding or transport failure closes the response without a success
+terminator. A matched stop cancels the existing engine Request and the final reply follows its terminal cancellation event. Response
 IDs are unique within this boot; creation times are zero because this component
 has no wall-clock input. Invalid input returns an error object; missing models
 return 404, exhausted admission capacity 429, and unavailable models 503.
