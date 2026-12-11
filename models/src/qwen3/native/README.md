@@ -22,7 +22,8 @@ COPY operands once for recording or replay; cached Programs only patch these
 ports, without composing the graph. Singleton final-layer row selection stays
 in Rust. After the final
 KV write, hidden-only chunks omit the unused output projection, FFN and norm. Metadata overwrites each live token/index
-entry directly, leaving only query-prefix/counter storage to clear. The composer
+entry directly. Only the leading query-prefix zero needs initialization;
+subsequent prefix entries are overwritten by the current extend requests. The composer
 records each evaluated stage into the GPU's sole `Sequence`. These recipes allocate no device storage and perform no upload or
 publication. Dependencies are the OS Image, GPU entry and retained Mapping ports.
 The optional adapter tape sizes its per-layer hidden/intermediate storage from

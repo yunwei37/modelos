@@ -233,6 +233,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         let span = |f: Field| l.spans[f as usize];
         for (field, width, planes) in [(Field::Ids, 8, 1), (Field::DraftIds, 4, 1),
             (Field::Store, 8, 1), (Field::Positions, 8, 3)] {
+            if matches!(field, Field::DraftIds) && !drafting { continue; }
             let at = span(field).offset as usize;
             out[at..at + rows * width * planes].chunks_exact_mut(rows * width)
                 .for_each(|plane| plane[logical as usize * width..].fill(0));
@@ -312,7 +313,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                     let at = span(field).offset as usize + row * 8;
                     out[at..at + 8].copy_from_slice(&u64::from(value).to_le_bytes());
                 }
-                put(out, span(Field::DraftIds), row, token);
+                if drafting { put(out, span(Field::DraftIds), row, token); }
                 if verifying { put(out, span(Field::Gdn), row, slot); }
                 for axis in 0..3 {
                     let at = span(Field::Positions).offset as usize + (axis * rows + row) * 8;

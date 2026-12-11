@@ -43,18 +43,16 @@ impl Layout {
         zeros: MappedRange<'_>,
         mut emit: impl FnMut(CopyOperands) -> Result<()>,
     ) -> Result<()> {
-        if rows.is_empty() {
-            return Ok(());
-        }
+        let Some(&first_row) = rows.first() else { return Ok(()); };
         for rank in 0..self.gdn_layers {
             let (conv, recurrent) = self.gdn(rank, state);
             for (bank, cell) in [(conv, self.conv_cell), (recurrent, self.recurrent_cell)]
                 .into_iter().skip(usize::from(prefill)) {
-                let first = bank.sub(u64::from(self.canonical_slot(rows[0])) * cell, cell);
-                for (i, &row) in rows.iter().enumerate() {
-                    let destination = bank.address() + u64::from(self.canonical_slot(row)) * cell;
+                let first = bank.sub(u64::from(self.canonical_slot(first_row)) * cell, cell);
+                for (i, run) in rows.chunk_by(|a, b| *b == *a + 1).enumerate() {
+                    let destination = bank.address() + u64::from(self.canonical_slot(run[0])) * cell;
                     let source = if i == 0 { zeros } else { first };
-                    for copy in zero_copies(source.address(), destination, cell, source.bytes()) {
+                    for copy in zero_copies(source.address(), destination, cell * run.len() as u64, source.bytes()) {
                         emit(copy)?;
                     }
                 }

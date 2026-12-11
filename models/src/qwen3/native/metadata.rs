@@ -83,8 +83,7 @@ impl Metadata<'_> {
             (rows + w.count, indices + w.position + u32::from(i < decode_rows as usize)));
         let requests = work.len() as u32;
         let l = Layout::shape(rows, indices, requests + 1 + u32::from(decode_rows != 0 && decode_rows != requests), requests - decode_rows);
-        let out = &mut out[..l.bytes as usize];
-        out[l.qo as usize..l.indices as usize].fill(0);
+        wide(out, l.qo, 0);
         let mut row = 0u64;
         let mut index = 0u32;
         let mut extend = 0u32;

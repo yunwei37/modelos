@@ -62,6 +62,9 @@ it supplies zero history and writes the complete convolution state, including
 short prompts. Only recurrence is cleared before that parallel prompt kernel;
 decode retains both convolution and recurrence initialization. These copies
 use the common zero-prefix encoder on the same Program and completion fence.
+Adjacent fresh leases share a contiguous clear in each state bank, allowing
+that encoder to double the initialized prefix across row boundaries. Gaps and
+previously live rows stay outside each clear.
 
 Decode recurrence updates its bound state in place. The final norm may reuse
 dead projection scratch, as the original worker does.
@@ -436,6 +439,8 @@ bound covers both recipes, cold clears and padded matrix/head rows.
 
 The coherent metadata port writes multi-token Work, GDN chunks, initial-state
 flags and varlen attention tables without an intermediate dense serialization.
+Only draft preparation writes and clears its 32-bit DraftIds plane; target
+rounds use the separate 64-bit IDs and leave that unused plane untouched.
 It clears physical token padding and the current launch's validity range;
 unused table capacity is not consumed. Logical query rows and padded physical
 rows remain distinct. Chunk-offset CPU aliases require eight-byte alignment,
