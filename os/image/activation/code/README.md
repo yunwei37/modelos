@@ -40,3 +40,7 @@ Code reads module extents and owner indices from the Body's parsed metadata.
 Each first owner allocates, maps and relocates once; aliases reuse its mapping.
 Uploaded borrows the same parsed entries for Resources and wake bindings, which
 only relocate cached relative resources and create the current constant bank.
+
+Graph wake rebinding skips Upload's leading command Mapping before selecting
+tensor banks. The full operand list still retains that command and every bank;
+the model's tensor tags keep the same bank order as cold Body residency.

@@ -335,7 +335,7 @@ impl<'c> Code<'c> {
 }
 
 impl<'c> Code<'c> {
-    /// Bind the same fenced tensor views on first activation and every wake.
+    /// Bind tensor banks on first activation and wake, excluding Upload commands.
     /// Uploaded modules retain their original proof; Resources follows this
     /// tensor upload before initializing or restoring state.
     /// # Safety
@@ -345,7 +345,7 @@ impl<'c> Code<'c> {
         if !body.is_native() {
             let mappings = tensors.cache_mappings()?;
             if body.banks.rebind {
-                super::residency::bind_tensors(body, mappings, body.banks.programs.is_some())?;
+                super::residency::bind_tensors(body, &mappings[1..], body.banks.programs.is_some())?;
                 if body.banks.pool_published {
                     body.model().set_ram_tier_mappings(body.banks.pool.as_ref().unwrap().mappings()?);
                 }
