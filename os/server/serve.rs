@@ -914,7 +914,8 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                         Refusal::Busy | Refusal::KvState { .. } => (http::TOO_MANY, "rate_limit_error", "capacity_exceeded", "Request capacity is exhausted"),
                         Refusal::Unavailable => (http::UNAVAILABLE, "server_error", "model_unavailable", "Model is unavailable"),
                         Refusal::Model => (http::NOT_FOUND, "invalid_request_error", "model_not_found", "Unknown model"),
-                        _ => (http::BAD_REQUEST, "invalid_request_error", "invalid_request", "Malformed request, unsupported parameters or context exceeded"),
+                        Refusal::Context { .. } => (http::BAD_REQUEST, "invalid_request_error", "context_length_exceeded", "Prompt and requested completion exceed the model context length"),
+                        Refusal::Invalid => (http::BAD_REQUEST, "invalid_request_error", "invalid_request", "Malformed request or unsupported parameters"),
                     };
                     (status, write!(json, "{{\"error\":{{\"message\":\"{message}\",\"type\":\"{kind}\",\"param\":null,\"code\":\"{code}\"}}}}"))
                 }

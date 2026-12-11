@@ -158,6 +158,9 @@ Request and the final reply follows its terminal cancellation event. Response
 IDs are unique within this boot; creation times are zero because this component
 has no wall-clock input. Invalid input returns an error object; missing models
 return 404, exhausted admission capacity 429, and unavailable models 503.
+Context overflow returns 400 with `error.code: context_length_exceeded`;
+malformed or unsupported input uses `invalid_request`. Both carry
+`error.type: invalid_request_error` and a human-readable `error.message`.
 Legacy `/generate` retains its original waiting/admission and SSE dialect.
 
 `GET /healthz` returns 200 while the owner serves HTTP. `GET /readyz` returns

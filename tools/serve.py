@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Serve a prepared ModelOS boot Image through the existing VM launcher."""
+import argparse
+import asyncio
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools.paths import paths, build_locks
+
+
+async def forward(reader, writer):
+    try:
+        while data := await reader.read(65536):
+            writer.write(data)
+            await writer.drain()
+        if writer.can_write_eof():
+            writer.write_eof()
+    except (OSError, asyncio.CancelledError):
+        writer.close()
+        raise
+
+
+async def serve(args, settings, directory):
+    from eval.guest import launch
+    async def relay(reader, writer):
+        peer = None
+        try:
+            upstream, peer = await asyncio.open_connection('10.0.2.15', 8000)
+            await asyncio.gather(forward(reader, peer), forward(upstream, writer))
+        except OSError:
+            pass
+        finally:
+            writer.close()
+            if peer:
+                peer.close()
+
+    # Bind before reserving the GPU, so a port conflict cannot boot a guest.
+    async with await asyncio.start_server(relay, args.host, args.port, start_serving=False) as server:
+        with launch(['qemu-system-x86_64'], directory / 'guest',
+                    timing_disk=settings['disk'], firmware_disk=settings['disk'], nvme=True,
+                    profile=args.profile, role_memory_mib=settings.get('required_memory_mib'),
+                    data_disks=[row['path'] for row in settings.get('model_disks', [])]) as vm:
+            watchdog = None
+            try:
+                from tools.watchdog import fetch
+                deadline = time.monotonic() + args.startup_timeout
+                while vm.poll() is None:
+                    ready = await asyncio.to_thread(fetch, 'http://10.0.2.15:8000/readyz', 0.5)
+                    if ready['status'] == 200:
+                        break
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError('Model readiness timeout; see guest/eval-boot.log')
+                    await asyncio.sleep(0.5)
+                if vm.poll() is not None:
+                    raise RuntimeError('VM exited before readiness; see guest/eval-boot.log')
+                await server.start_serving()
+                if args.watchdog:
+                    with (directory / 'watchdog.jsonl').open('x') as log:
+                        watchdog = subprocess.Popen(settings['watchdog_argv'], stdout=log, stderr=log)
+                print(json.dumps(dict(url=settings['url'], evidence=str(directory), status='ready')), flush=True)
+                while vm.poll() is None:
+                    if watchdog and watchdog.poll() is not None:
+                        raise RuntimeError('Watchdog exited; see watchdog.jsonl')
+                    await asyncio.sleep(0.5)
+                return vm.poll()
+            finally:
+                if watchdog and watchdog.poll() is None:
+                    watchdog.terminate()
+                    try:
+                        watchdog.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        watchdog.kill()
+                        watchdog.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--image', type=Path, default=paths['build'] / 'build-done.json',
+                        help='Boot receipt with disk/model_disks/memory, or a raw UEFI boot disk')
+    parser.add_argument('--model-disk', type=Path, action='append', help='Attached model disks in device order; overrides receipt')
+    parser.add_argument('--memory-mib', type=int, help='Guest RAM; defaults to receipt, otherwise 32768 MiB')
+    parser.add_argument('--profile', choices=['small', 'offload'], default='small')
+    parser.add_argument('--startup-timeout', type=float, default=180, help='Seconds to wait for /readyz before watchdog starts')
+    parser.add_argument('--host', default='127.0.0.1')
+    parser.add_argument('--port', type=int, default=8000)
+    parser.add_argument('--watchdog', action='store_true', help='Retain health incidents with tools/watchdog.py')
+    parser.add_argument('--restart-command', help='Explicit watchdog recovery command, parsed without a shell')
+    parser.add_argument('--evidence-root', type=Path, default=paths['jobs'])
+    parser.add_argument('--dry-run', action='store_true', help='Print the launch plan without creating files or launching a VM')
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535 or (args.memory_mib is not None and args.memory_mib <= 0) or not 0 < args.startup_timeout < float('inf'):
+        parser.error('Port must be 1..65535; memory and startup timeout must be positive and finite')
+    if args.restart_command and not args.watchdog:
+        parser.error('--restart-command requires --watchdog')
+    try:
+        record = json.loads(args.image.read_text()) if args.image.suffix == '.json' else dict(disk=str(args.image.resolve()))
+        if not isinstance(record, dict):
+            raise ValueError('Image receipt must be a JSON object')
+        if record.get('pass_') is False:
+            raise ValueError('Image build did not finish')
+        base = args.image.resolve().parent
+        settings = dict(disk=str((base / record['disk']).resolve()))
+        if args.model_disk is not None:
+            settings['model_disks'] = [dict(path=str(p.resolve())) for p in args.model_disk]
+        else:
+            settings['model_disks'] = [dict(path=str((base / row['path']).resolve())) for row in record.get('model_disks', [])]
+        if args.memory_mib is not None:
+            settings['required_memory_mib'] = args.memory_mib
+        else:
+            settings['required_memory_mib'] = record.get('requested_memory_mib') or record.get('required_memory_mib')
+        if settings['required_memory_mib'] is not None and (type(settings['required_memory_mib']) is not int or settings['required_memory_mib'] <= 0):
+            raise ValueError('Receipt memory must be a positive integer in MiB')
+        url_host = {'0.0.0.0': '127.0.0.1', '::': '::1'}.get(args.host, args.host)
+        if ':' in url_host:
+            url_host = '[' + url_host.strip('[]') + ']'
+        settings['url'] = f'http://{url_host}:{args.port}'
+        directory = args.evidence_root / ('serve-' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ'))
+        settings['watchdog_argv'] = [sys.executable, str(ROOT / 'tools/watchdog.py'), settings['url'], '--evidence-root', str(directory)]
+        if args.restart_command:
+            shlex.split(args.restart_command)
+            settings['watchdog_argv'] += ['--restart-command', args.restart_command]
+        if args.dry_run:
+            print(json.dumps(dict(settings, profile=args.profile, evidence=str(directory)), indent=2))
+            return 0
+        directory.mkdir(parents=True)
+        (directory / 'launch.json').write_text(json.dumps(settings, indent=2) + '\n')
+        with build_locks(paths['build']):
+            return asyncio.run(serve(args, settings, directory))
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+        print(json.dumps(dict(error=str(error))), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

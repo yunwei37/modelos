@@ -155,7 +155,7 @@ pub unsafe extern "C" fn mos_text_http_prepare(
             for message in messages {
                 let (Some(role @ ("system" | "user" | "assistant")), Some(content)) =
                     (message["role"].as_str(), message["content"].as_str()) else { return -1; };
-                prompt.push_str(&format!("<|im_start|>{role}\n{content}<|im_end|>\n"));
+                std::fmt::Write::write_fmt(&mut prompt, format_args!("<|im_start|>{role}\n{content}<|im_end|>\n")).ok();
             }
             prompt.push_str("<|im_start|>assistant\n<think>\n\n</think>\n\n");
             prompt
@@ -357,7 +357,7 @@ pub unsafe extern "C" fn mos_text_http_event(
                 .filter(|prefix| request.text.ends_with(prefix)).map(str::len).max().unwrap_or(0);
             end -= held;
         }
-        let delta = &request.text[api.frame_start.min(end)..end];
+        let Some(delta) = request.text.get(api.frame_start.min(end)..end) else { return -6; };
         let choice = if api.chat {
             if api.streaming { serde_json::json!({"index":0,"delta":{"role":"assistant","content":delta},"finish_reason":finish}) }
             else { serde_json::json!({"index":0,"message":{"role":"assistant","content":request.text},"finish_reason":finish,"logprobs":null}) }

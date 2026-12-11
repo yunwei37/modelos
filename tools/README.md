@@ -22,6 +22,7 @@ receipt, a report or an artifact.
 | `export_release.py` | A tagged tree without history |
 | `pack_image.py` | One-command native Image assembly, read-only directory verification and GPU boot-tape CRC32 checks |
 | `watchdog.py` | Bounded HTTP health probes, retained incident evidence and an explicit recovery command |
+| `serve.py` | Boot a prepared Image with the existing VM launcher and expose its HTTP server on a local port |
 
 ## Depends on
 
@@ -79,6 +80,38 @@ streams each embedded kind-4 tape against its stored CRC32. It accepts the boot
 producer's `image.json` (including its UEFI payload offset), or a disk path with
 `--payload-offset BYTES`. It executes no operations and establishes no device
 readiness. No SHA digest is computed.
+
+## Serve a prepared Image
+
+```bash
+python3 tools/serve.py --image /workspaces/core/mtp-build/build-done.json --port 8000 --dry-run
+python3 tools/serve.py --image /workspaces/core/mtp-build/build-done.json --port 8000 --watchdog
+curl http://127.0.0.1:8000/v1/models
+curl http://127.0.0.1:8000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"MODEL_NAME_FROM_V1_MODELS","messages":[{"role":"system","content":"Answer briefly."},{"role":"user","content":"What is 2 + 2?"},{"role":"assistant","content":"4"},{"role":"user","content":"And 3 + 3?"}],"max_tokens":16,"temperature":0,"stream":true,"stream_options":{"include_usage":true}}'
+```
+
+Use the prepared boot receipt: its `disk`, ordered `model_disks` and requested
+or required memory select the existing boot and model disks without copying or
+building them. A raw UEFI boot disk also works with repeated `--model-disk`
+arguments in the Image's device order and, when needed, `--memory-mib`.
+`--profile offload` selects the existing offload CPU profile. The launcher
+requires the same KVM, VFIO GPU, TAP/vhost, firmware and CPU access as GPU jobs.
+
+The command stays in the foreground. It reserves the GPU and guest memory
+through the existing launcher, waits up to `--startup-timeout` seconds (180 by
+default) for `/readyz`, then prints the local URL. `--host` defaults to
+127.0.0.1; `--port` selects the listening port. A byte relay forwards both JSON
+and SSE, including legacy `/generate` and `/modelos_stats`, to guest port 8000.
+Ctrl-C closes the listener and guest and returns 130. Launch settings and guest
+logs remain under a fresh `serve-TIMESTAMP` in `--evidence-root` (default jobs).
+`--dry-run` prints the plan without launching, reserving devices or writing files.
+
+`--watchdog` runs the existing watchdog only after readiness, keeping its JSON
+lines and incident evidence beside the guest logs. It observes by default;
+`--restart-command 'COMMAND ARGUMENTS'` explicitly supplies its recovery action,
+with the parsing and timeout behavior described below. No scheduled job is installed.
 
 ## VM health watchdog
 
