@@ -5,14 +5,12 @@ use modelos_core::{model::join::{Table, Target}, Error, Result};
 /// Original captured group ports, borrowed through the Walk's route fence.
 pub(super) struct ResidentRows<'a> {
     pub ids: &'a [i32],
-    pub width: usize,
     pub resident: modelos_core::model::experts::resident::ResidentSources<'a>,
     pub layer: u32,
     pub pointers: &'a mut [u64],
     pub starts: &'a mut [i32],
     pub destinations: &'a mut [i32],
     pub tokens: &'a mut [i32],
-    pub missing_output: &'a mut [f32],
 }
 /// Materialize the original groups by reading published destinations. The
 /// current cache assignment remains the source proof; a target alone is not.
@@ -40,7 +38,6 @@ pub(super) unsafe fn resident_rows(
             let i = tables.identity[at as usize] as usize;
             p.destinations[entries] = i as i32;
             p.tokens[entries] = tables.source[at as usize];
-            p.missing_output[i * p.width..(i + 1) * p.width].fill(0.0);
             entries += 1;
         }
         groups += 1;
@@ -87,20 +84,17 @@ mod tests {
             split[expert] = Target::Resident;
         }
         let (mut pointers, mut starts, mut dst, mut tokens) = ([0; 8], [0; 9], [0; 8], [0; 8]);
-        let mut output = [1.; 16];
         let (groups, entries, missed) = unsafe {
             resident_rows(
                 Table { strategy: Strategy::Resident, split: &split, pcie: 0, room: 0 },
                 ResidentRows {
                     ids: &ids,
-                    width: 2,
                     resident: modelos_core::model::experts::resident::ResidentSources::after_activation(0x100000, 16,
                         core::slice::from_raw_parts(res.as_ptr().cast(), 16), &offsets, 4), layer: 0,
                     pointers: &mut pointers,
                     starts: &mut starts,
                     destinations: &mut dst,
                     tokens: &mut tokens,
-                    missing_output: &mut output,
                 },
                 &mut super::super::prompt::Tables {
                     counts: &mut [0; 16], offsets: &mut [0; 17], order: &mut [0; 16],
@@ -125,7 +119,6 @@ mod tests {
             let mut starts = [0; 7];
             let mut dst = [0; 6];
             let mut tokens = [0; 6];
-            let mut output = [17.; 12];
             let mut misses = [0; 4];
             // Expert0 is deliberately sent to CPU despite an owned cache slot.
             // Expert1 has a probe destination; only2 is a resident GPU group.
@@ -142,14 +135,12 @@ mod tests {
                     bank.layer(1),
                     ResidentRows {
                         ids: &keys,
-                        width: 2,
                         resident: modelos_core::model::experts::resident::ResidentSources::after_activation(0x100000, 4,
                             core::slice::from_raw_parts([1i32, -1, 0, -1].as_ptr().cast(), 4), &[128, 4096], 2), layer: 0,
                         pointers: &mut pointers,
                         starts: &mut starts,
                         destinations: &mut dst,
                         tokens: &mut tokens,
-                        missing_output: &mut output,
                     },
                     &mut super::super::prompt::Tables {
                         counts: &mut [0; 4], offsets: &mut [0; 5], order: &mut [0; 4],
@@ -162,11 +153,10 @@ mod tests {
             assert_eq!(result, (1, if scan { 6 } else { 2 }, 3));
             assert_eq!(pointers[0], 0x100080);
             assert_eq!(&misses[..3], &[0, 1, 3]);
-            if scan { assert_eq!((&dst[..], &tokens[..], &output[..]), (&[0, 1, 2, 3, 4, 5][..], &[0, 0, 1, 1, 2, 2][..], &[0.; 12][..])); }
+            if scan { assert_eq!((&dst[..], &tokens[..]), (&[0, 1, 2, 3, 4, 5][..], &[0, 0, 1, 1, 2, 2][..])); }
             else {
                 assert_eq!(&dst[..2], &[0, 2]);
                 assert_eq!(&tokens[..2], &[0, 1]);
-                assert_eq!(output, [0., 0., 17., 17., 0., 0., 17., 17., 17., 17., 17., 17.]);
             }
         }
     }

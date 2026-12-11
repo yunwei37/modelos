@@ -24,9 +24,6 @@ use modelos_core::{
     resources::{Device, Move, Producer, Release, Rows, Ticket},
 };
 
-/// The most entries one group holds: the grouped kernels stage this many
-/// rows of activations.
-const GROUP_ENTRIES: usize = 8;
 /// Ring blobs one layer's PCIe share fills: the ring's two intervals.
 const RING: usize = 2 * GROUP;
 
@@ -108,11 +105,10 @@ impl<'a> PromptBody<'a> {
                     self.resident.blob(layer, expert).ok_or(Error::State)?
                 };
                 let first = tables.offsets[expert as usize];
-                for start in (first..first + tables.counts[expert as usize]).step_by(GROUP_ENTRIES) {
-                    pointers.add(groups).write(address);
-                    starts.add(groups).write(start);
-                    groups += 1;
-                }
+                if tables.counts[expert as usize] == 0 { continue; }
+                pointers.add(groups).write(address);
+                starts.add(groups).write(first);
+                groups += 1;
             }
             starts.add(groups).write(summary.gpu_rows);
             c.host_pointer(HostBuffer::GroupCounts).cast::<u32>().write(groups as u32);

@@ -135,45 +135,48 @@ impl Fills {
     /// fence. Helpers share one Expert without sharing output rows.
     pub(crate) fn take(&self, fence: u64, mut compute: impl FnMut(u32, usize, i32, Share, Rows) -> Result<()>) {
         use modelos_core::model::experts::source::READING;
-        let mut start = 0;
-        loop {
-            let cursor = self.board.load(Ordering::Acquire);
-            if cursor >> 32 != fence { return; }
-            let count = (self.board_jobs.load(Ordering::Relaxed) >> 1) as usize;
-            let claimed = cursor as u32 as usize;
-            if claimed >= count { return; }
-            let mask = if self.source.failed.load(Ordering::Acquire) == 0 { READING | 3 } else { READING };
-            let entries = self.source.count.load(Ordering::Relaxed) as usize;
-            if claimed < entries { start = claimed; }
-            let Some((entry, value)) = (start..entries).chain(0..start).find_map(|entry| {
+        let cursor = self.board.load(Ordering::Acquire);
+        if cursor >> 32 != fence || cursor as u32 >= self.board_jobs.load(Ordering::Relaxed) >> 1 { return; }
+        let entries = self.source.count.load(Ordering::Relaxed) as usize;
+        let start = (cursor as u32 as usize).min(entries);
+        let mask = if self.source.failed.load(Ordering::Acquire) == 0 { READING | 3 } else { READING };
+        // Visit each source once per turn, draining its original row batches.
+        // Completed sources are not searched again for every remaining batch.
+        for entry in (start..entries).chain(0..start) {
+            loop {
                 let value = self.source.ready[entry].load(Ordering::Acquire);
-                (value & mask == 3 & mask).then_some((entry, value))
-            }) else { return; };
-            start = entry;
-            // Reserve fence credit before touching a claim bit: a late helper
-            // cannot claim from a new batch through the previous row view.
-            if self.board.compare_exchange(cursor, cursor + 1, Ordering::AcqRel, Ordering::Acquire).is_err() { continue; }
-            let rows = unsafe { (*self.board_rows.get()).assume_init() };
-            let expert = (self.source.entries[entry].load(Ordering::Relaxed) % self.source.tier.experts()) as i32;
-            let total = unsafe { rows.counts.add(expert as usize).read() };
-            let first = (value >> 2) * MAX_ROWS as u32;
-            let count = (total - first).min(MAX_ROWS as u32);
-            let next = if first + count == total { value & 3 | READING } else { value + 4 };
-            if self.source.ready[entry].compare_exchange(value, next, Ordering::AcqRel, Ordering::Acquire).is_err() {
-                self.board.fetch_sub(1, Ordering::AcqRel);
-                continue;
-            }
-            let step = self.board_step.load(Ordering::Relaxed);
-            self.progress.store(step << 16 | 4 << 8 | entry as u32 & 0xff, Ordering::Relaxed);
-            if count != 0 {
-                let slot = self.source.slots[entry].load(Ordering::Relaxed) as usize;
-                if mask == READING || compute(step, slot, expert, rows, Rows { first, count }).is_err() {
-                    self.board_jobs.fetch_or(1, Ordering::Release);
+                if value & mask != 3 & mask { break; }
+                let cursor = self.board.load(Ordering::Acquire);
+                if cursor >> 32 != fence { return; }
+                if cursor as u32 >= self.board_jobs.load(Ordering::Relaxed) >> 1 { return; }
+                // Reserve fence credit before touching a claim bit: a late helper
+                // cannot claim from a new batch through the previous row view.
+                if self.board.compare_exchange(cursor, cursor + 1, Ordering::AcqRel, Ordering::Acquire).is_err() { continue; }
+                let rows = unsafe { (*self.board_rows.get()).assume_init() };
+                let expert = (self.source.entries[entry].load(Ordering::Relaxed) % self.source.tier.experts()) as i32;
+                let total = unsafe { rows.counts.add(expert as usize).read() };
+                let first = (value >> 2) * MAX_ROWS as u32;
+                let count = (total - first).min(MAX_ROWS as u32);
+                let next = if first + count == total { value & 3 | READING } else { value + 4 };
+                if self.source.ready[entry].compare_exchange(value, next, Ordering::AcqRel, Ordering::Acquire).is_err() {
+                    self.board.fetch_sub(1, Ordering::AcqRel);
+                    continue;
                 }
+                let step = self.board_step.load(Ordering::Relaxed);
+                self.progress.store(step << 16 | 4 << 8 | entry as u32 & 0xff, Ordering::Relaxed);
+                if count != 0 {
+                    let slot = self.source.slots[entry].load(Ordering::Relaxed) as usize;
+                    if mask == READING || self.source.failed.load(Ordering::Acquire) != 0
+                        || compute(step, slot, expert, rows, Rows { first, count }).is_err() {
+                        self.board_jobs.fetch_or(1, Ordering::Release);
+                    }
+                }
+                self.board_done.fetch_add(1, Ordering::AcqRel);
+                if next & READING != 0 { break; }
             }
-            self.board_done.fetch_add(1, Ordering::AcqRel);
         }
     }
+
     /// Workers observe the owner's source fence without accessing its reader,
     /// allocator or device rings, which stay on the serialized owner core.
     fn poll_ple(&self) -> core::task::Poll<Result<()>> {
@@ -832,13 +835,11 @@ impl<'a> Walk<'a> {
                 policy,
                 join::ResidentRows {
                     ids: core::slice::from_raw_parts(self.ids, n),
-                    width: self.width,
                     resident: self.resident_view, layer: step,
                     pointers: core::slice::from_raw_parts_mut(self.ptr, self.cap as usize),
                     starts: core::slice::from_raw_parts_mut(self.start, self.cap as usize + 1),
                     destinations: core::slice::from_raw_parts_mut(self.dst, self.cap as usize),
                     tokens: core::slice::from_raw_parts_mut(self.tok, self.cap as usize),
-                    missing_output: core::slice::from_raw_parts_mut(self.ymiss, n * self.width),
                 },
                 &mut tables, self.top_k,
                 &mut misses,
@@ -906,7 +907,6 @@ impl<'a> Walk<'a> {
                     for (token, i) in self.window().rows(expert as usize) {
                         self.dst.add(entries).write_volatile(i as i32);
                         self.tok.add(entries).write_volatile(token as i32);
-                        core::ptr::write_bytes(self.ymiss.add(i * self.width), 0, self.width);
                         entries += 1;
                     }
                     Ok(())

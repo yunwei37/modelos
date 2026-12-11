@@ -398,8 +398,8 @@ worker, COPY and compute drainage. Reset and layer lists use the same
 
 Miss assignment and release load only the published `count` prefix; the
 request and completion release/acquire protocol still orders its cells.
-Helpers read failure once per source scan: that snapshot either permits only
-fully landed sources or drains failed entries without arithmetic. Ready-word
+Workers observe source failure at the start of each turn and before arithmetic,
+permitting only landed sources or draining failed entries without arithmetic. Ready-word
 acquires, exclusive claims and the final source failure/drain fence stay intact.
 
 Source owners publish residency on slot replacement and kept GPU eligibility
@@ -571,9 +571,12 @@ The composition frame charges the shared input bytes and one coherent ready
 word per capacity row. The next layer resets those words after every preceding
 source batch and helper drains.
 
-The CPU source worker resumes its scan at the last selected expert once
-eight-row claims outnumber sources, retaining its original atomic fence and
-claim protocol. Single-batch sources keep their original scan starts.
+The CPU source worker visits each source once per turn and drains its eight-row
+batches under the original atomic fence and claim protocol. Completed entries
+are not searched again for each later batch. Prompt GPU groups retain each
+Expert's full interval; the grouped kernels stage eight rows at a time internally.
+Resident and fetched decode outputs are written directly by the GPU down kernel;
+only explicitly skipped CPU rows are zeroed by the worker.
 
 The existing `TRACE_STEP` records prefill and window positions, rows and banks.
 `TRACE_FLASH_LAYER` identifies the layer after PLE and its route doorbell are

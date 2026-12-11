@@ -146,6 +146,17 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         filler.fills.source.failed.store(0, core::sync::atomic::Ordering::Release);
         assert_eq!(walk.run(crate::flash::walk::ROUND, u64::MAX - 2, Rows { first: 0, count: 1 }), core::task::Poll::Ready(Ok(())));
         assert_eq!(filler.fills.completed.load(core::sync::atomic::Ordering::Acquire), u64::MAX - 2);
+        let g = model.prompt().weights().geometry();
+        let held: Vec<_> = (0..g.experts).map(|_| core::cell::UnsafeCell::new(0)).collect();
+        unsafe { PromptBody::bind(&model, &composition, ResidentSources::after_activation(0x100000, g.experts, &held, &[0], 1));
+            composition.join_bank().publish(&std::vec![0; g.layers as usize], &std::vec![0; (g.layers * g.experts) as usize], 0, 0).unwrap();
+            for (pair, id) in core::slice::from_raw_parts_mut(composition.host_pointer(HostBuffer::RouteIds).cast::<i32>(), 17 * g.top_k as usize).iter_mut().enumerate() { *id = (pair % g.top_k as usize) as i32; } }
+        slot.prompt_body(17, &mut Step::open(41, &[]), g.layers as usize, unsafe { &*native.flags.get()[1] }, &mut || panic!("resident groups need no COPY")).unwrap();
+        let body = unsafe { &*composition.host_pointer(HostBuffer::MtpBatch).cast::<PromptBody<'_>>() };
+        assert!(unsafe { body.step(&mut walk, 0) }.unwrap());
+        assert_eq!(unsafe { composition.host_pointer(HostBuffer::GroupCounts).cast::<u32>().read() }, g.top_k);
+        assert_eq!(unsafe { core::slice::from_raw_parts(composition.host_pointer(HostBuffer::GroupStarts).cast::<u32>(), g.top_k as usize + 1) }, &(0..=g.top_k).map(|e| e * 17).collect::<Vec<_>>());
+        unsafe { PromptBody::bind(&model, &composition, resident); }
         slot.state_banks[0] = Some(&bank);
         slot.registry = crate::flash::program::Registry { entries: &entries };
         slot.windows = windows;

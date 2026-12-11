@@ -36,7 +36,6 @@ fn prompt_cpu_batches_use_grouped_slots_and_full_expert_cardinality() {
             };
             let mut r = unsafe { share.rows(2) };
             let singleton = r.len() == 1;
-            assert_eq!(r.len(), tokens);
             assert_eq!(unsafe { share.rows(1) }.len(), 0);
             assert_eq!(singleton, tokens == 1);
             let mut input = [usize::MAX; MAX_ROWS];
@@ -59,9 +58,6 @@ fn prompt_cpu_batches_use_grouped_slots_and_full_expert_cardinality() {
                         if captured { (seen + i) * 2 } else { tokens + seen + i }
                     );
                 }
-                // In particular the one-row tail after 8/16/64/128
-                // rows must not select the original singleton kernel.
-                assert_eq!(singleton, tokens == 1);
                 seen += n;
                 batches += 1;
             }
