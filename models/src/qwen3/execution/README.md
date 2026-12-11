@@ -121,6 +121,9 @@ decode prefix and extend tile count for the same reason. Dense preparation
 collects the decode prefix, maximum extend and sample presence in its row pass.
 Hybrid recording binds operands in the graph's fixed-size stack table; each
 stage borrows it without a temporary heap allocation.
+Dense head selection uses the row total to recognize contiguous last rows.
+Hybrid preparation assigns reservations and totals index lengths in its row
+pass; template-key dimensions share one pass instead of rescanning the work.
 
 The `actual_image_06b_http128_waits_for_the_original_kv_pool` CPU fixture
 uses the Image's initial physical token capacity rather than allocating its

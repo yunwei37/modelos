@@ -185,7 +185,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
             config.decode_rows = if extend != 0 { leading } else { 0 };
             config.max_extend = if config.phase == 0 { extend.max(1) } else { 1 };
             config.tokens = slot.storage().readback.address();
-            if last.windows(2).all(|rows| rows[1] == rows[0] + 1) {
+            if config.rows - batch[0].count == config.outputs - 1 {
                 config.selected = config.hidden + u64::from(last[0]) * u64::from(config.hidden_size) * 2;
             }
             let mut forward = crate::qwen3::native::model::Forward { config, layers: rounds.layers };

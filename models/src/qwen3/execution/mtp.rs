@@ -108,6 +108,9 @@ impl<'a> MtpRound<'a> {
     fn template_key(&self, prime_rows: &[u32; ROWS], attention_blocks: u32, copies: usize) -> modelos_core::model::graph::TemplateKey {
         let mut dimensions = [0; 20];
         for i in 0..self.count {
+            dimensions[ROWS] += 1 + (u64::from(self.work[i].count) << 8)
+                + (u64::from(self.work[i].position == 0) << 40)
+                + (u64::from(self.verify && self.states[i].previous != 0) << 48);
             dimensions[i] = u64::from(if self.pass(i, true) { prime_rows[i] } else { 0 })
                 | (u64::from(self.pass(i, true) && self.prime_sample(i)) << 32)
                 | (u64::from(self.pass(i, false)) << 33)
@@ -115,10 +118,6 @@ impl<'a> MtpRound<'a> {
         }
         dimensions[ROWS + 2] = attention_blocks.into();
         dimensions[ROWS + 3] = copies as u64;
-        dimensions[ROWS] = self.count as u64
-            | (u64::from(self.work[..self.count].iter().map(|w| w.count).sum::<u32>()) << 8)
-            | ((self.work[..self.count].iter().filter(|w| w.position == 0).count() as u64) << 40)
-            | ((self.states[..self.count].iter().filter(|s| self.verify && s.previous != 0).count() as u64) << 48);
         modelos_core::model::graph::TemplateKey {
             shape: match (self.phase == Phase::Decode, self.passes != 0) {
                 (true, true) => crate::qwen::arch::HYBRID_DECODE_CLASS,
@@ -253,11 +252,6 @@ impl<'a> Binding<'a> {
             let prepared = extra_cpu.add(layout.frame).cast::<Prepared<'a>>();
             let frame = core::ptr::addr_of_mut!((*prepared).flight).cast::<Flight<'a>>();
             let assignment_cpu = core::ptr::addr_of_mut!((*prepared).assignments).cast::<&'a KvReservation>();
-            for (i, &w) in batch.iter().enumerate() {
-                // The owner retains this reservation through every pass of the Step.
-                assignment_cpu.add(i).write(&*(self.inputs.reservation(w) as *const _));
-            }
-            let assignments = core::slice::from_raw_parts(assignment_cpu, batch.len());
             core::ptr::addr_of_mut!((*prepared).candidates).write(core::array::from_fn(|_| UnsafeCell::new(0)));
             let candidates = core::ptr::addr_of_mut!((*prepared).candidates).cast::<UnsafeCell<u32>>();
             let mut candidate = 0;
@@ -279,10 +273,14 @@ impl<'a> Binding<'a> {
                 first_draft: 0,
             };
             let mut decode = 0;
+            let mut real_indices = 0;
             for (i, (&w, passes)) in batch.iter().zip(intent.request_passes()).enumerate() {
+                // The owner retains this reservation through every pass of the Step.
+                let reservation = &*(self.inputs.reservation(w) as *const KvReservation);
+                assignment_cpu.add(i).write(reservation);
                 let prompt = self.inputs.prompt(w);
                 round.prompt[i] = prompt.len() as u32;
-                round.capacity[i] = self.inputs.reservation(w).capacity();
+                round.capacity[i] = reservation.capacity();
                 let rows = passes[0].target_rows;
                 for pass in &passes[1..] {
                     round.passes |= 1 << (2 * i + usize::from(pass.pass - 1));
@@ -308,10 +306,12 @@ impl<'a> Binding<'a> {
                     };
                 }
                 let end = input.position + input.count;
+                real_indices += end;
                 round.next[i] = prompt.get(end as usize).copied().unwrap_or(0);
                 round.sampled |= end >= round.prompt[i];
                 decode += u32::from(w.position >= round.prompt[i]);
             }
+            let assignments = core::slice::from_raw_parts(assignment_cpu, batch.len());
             round.assignments = assignments;
             let aliases = slot.aliases();
             let (readback, output) = (aliases.storage.readback, &*aliases.readback);
@@ -363,7 +363,6 @@ impl<'a> Binding<'a> {
                     &mut scratch_layout,
                 )?;
             let index_destination = target.inputs.tables.indices.address();
-            let real_indices = round.work[..batch.len()].iter().map(|w| w.position + w.count).sum::<u32>();
             let sinks = written.summary.indices - real_indices;
             let index_uploads = self.inputs.index_copies(&round.work[..batch.len()], index_destination,
                 round.work[..batch.len()].iter().map(|w| w.position + w.count))
