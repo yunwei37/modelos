@@ -121,7 +121,7 @@ impl Trace<'_, '_, '_> {
                     "native_quantize" => native_mmvq::QUANTIZE_KEY,
                     "native_shared_swiglu" => native_moe::SWIGLU_KEY,
                     "native_shared_scale" => native_moe::SCALE_KEY,
-                    "native_router" => native_moe::router_key(rows).unwrap(),
+                    "native_router" => if rows == 1 { 263 } else { 264 },
                     _ => COMBINE_KEY,
                 };
                 let calls = V::tests::observe(&V::Vocabulary {
@@ -193,7 +193,7 @@ fn mtp_ffn_graph_connects_original_router_shared_and_resident_s2_calls() {
                     assert_eq!(raw,a.bytes,"{}",c["kind"]);assert_eq!(c["grid"],serde_json::json!(a.grid));assert_eq!(c["block"],serde_json::json!(a.block));
                     let name=model.prompt().kernel(a.role).unwrap().name;
                     let key=match c["kind"].as_str().unwrap() {"q81"=>native_mmvq::QUANTIZE_KEY,"swiglu"=>native_moe::SWIGLU_KEY,"scale"=>native_moe::SCALE_KEY,
-                        "scalar"|"router"=>native_mmvf::key(1).unwrap(),"route"=>native_moe::router_key(1).unwrap(),"resident"=>288,
+                        "scalar"|"router"=>native_mmvf::key(1).unwrap(),"route"=>263,"resident"=>288,
                         "quant"=>289,"gu"=>290,"swiglu0"=>291,"down0"=>292,
                         "combine"=>COMBINE_KEY,_=>if c["kind"]=="down" {225} else {224}};
                     assert!(name.ends_with(crate::flash::runtime::tests::kernel_name(key)));assert!(c["name"].as_str().unwrap().ends_with(crate::flash::runtime::tests::kernel_name(key)));

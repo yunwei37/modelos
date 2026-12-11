@@ -51,7 +51,7 @@ fn native_router_keeps_original_single_and_multi_arguments() {
             for c in calls.iter().filter(|c| c["kind"] == "route") {
                 let rows = c["rows"].as_u64().unwrap() as u32;
                 let mut raw: Vec<u8> = serde_json::from_value(c["parameters"].clone()).unwrap();
-                let calls = V::tests::observe(&vocabulary, "native_router", 0, rows, &operands, router_key(rows).unwrap());
+                let calls = V::tests::observe(&vocabulary, "native_router", 0, rows, &operands, if rows == 1 { 263 } else { 264 });
                 let actual = &calls[0];
                 for i in 0..3 { raw[i*8..i*8+8].copy_from_slice(&operands[i].value.to_le_bytes()); }
                 assert_eq!(raw, actual.bytes);

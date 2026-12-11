@@ -14,13 +14,6 @@ pub struct GroupTables<'a> {
     pub(crate) tokens: MappedRange<'a>,
     pub(crate) destinations: MappedRange<'a>,
 }
-pub(crate) fn router_key(rows: u32) -> Result<u32> {
-    Ok(match rows {
-        1 => 263,
-        2..=8 => 264,
-        _ => return Err(Error::Invalid),
-    })
-}
 
 /// Strata's verify window plan (`resident_plan`, `verify_kernels.cu`): when
 /// every routed Expert of a layer is in the residency table, the layer's

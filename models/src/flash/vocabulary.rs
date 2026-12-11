@@ -610,7 +610,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
             }
             "native_router" => {
                 let (logits, ids, weights) = (range(0)?, range(1)?, range(2)?);
-                let entry = role(super::native_moe::router_key(rows)?)?;
+                let entry = role(if rows == 1 { 263 } else { 264 })?;
                 let args = Recipe::arguments::<256>([
                     (8, logits.address()), (8, ids.address()), (8, weights.address()),
                 ].into_iter().chain((rows > 1).then_some((4, u64::from(rows)))));
@@ -1216,7 +1216,11 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                 use super::native_moe::{ExpertLayout, Grouped, grouped_gu_key, grouped_down_key};
                 let f = self.model.experts().format(layer).map_err(|_| gpu::Error::Invalid)?;
                 let layout = ExpertLayout::from_format(&f);
-                let grid_y = (rows * 10).min(super::walk::prompt::GROUP as u32);
+                // The staging ring bounds copied blobs, not parallel resident groups.
+                // Keep the small verify grid; prompt groups can run independently.
+                let grid_y = (rows * self.model.live().top_k).min(
+                    if rows <= 8 { super::walk::prompt::GROUP as u32 }
+                    else { self.model.experts().experts() });
                 let gu_role = self.registry.role(self.model.prompt.program_role(grouped_gu_key(layout.gu_type)?))?;
                 let down_role = self.registry.role(self.model.prompt.program_role(grouped_down_key(layout.down_type)?))?;
                 let args = Grouped {
