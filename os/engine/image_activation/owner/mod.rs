@@ -271,11 +271,12 @@ impl Owner {
                 images.serve_faults(space, &faults[..drained]);
             }
         }
+        let weights = matches!(self.creation_state(), crate::image::activation::registration::CreationState::Vacant);
         let block = match (self.retained_activations.as_mut(), self.gpu_space.as_mut()) {
-            (Some(images), Some(Ok(_))) => match self.copies.place_blocks(images) {
+            (Some(images), Some(Ok(_))) => match self.copies.place_blocks(images, weights) {
                 Ok(progress) => progress,
                 Err(code) => {
-                    crate::log::note(b"ROLE_KV_BLOCK move_refused code=", &[(b"", code as u64)]);
+                    crate::log::note(b"ROLE_MEMORY_BLOCK move_refused code=", &[(b"", code as u64)]);
                     false
                 }
             },
@@ -1776,7 +1777,7 @@ mod cold_tests {
                 assert!(!owner.body_admitted);
                 assert!(matches!(owner.pending_room, Some((super::Stage::Body, _))));
                 assert!(owner.yield_room().unwrap());
-                let saved = owner.retained_activations.as_ref().unwrap().suspended_wake(id).unwrap();
+                let saved = owner.retained_activations.as_ref().unwrap().slots.iter().find(|o| o.instance == id && o.suspended.is_some()).unwrap();
                 assert_eq!(saved.body.as_ref().unwrap().programs().unwrap().as_ptr(), programs);
                 assert_eq!(saved.body.as_ref().unwrap().next_step_id().unwrap(), cursor);
                 assert_eq!(registry::get(id).unwrap().placement_request(), request);

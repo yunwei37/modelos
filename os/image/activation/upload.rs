@@ -151,8 +151,10 @@ impl<'c> Upload<'c> {
         let (compiled, code, _) = unsafe { body.code_requests()? };
         let (_, local) = super::resources::Resources::local_layout(compiled.local_bytes)?;
         let mandatory = local + code.iter().map(|ask| ask.bytes).sum::<u64>();
-        let free = unsafe { objects::with_memory(|m| m.stats(Tier::Vram).free_bytes) }.saturating_sub(mandatory);
-        Ok(Self::part_targets(bytes, (if share == 0 { u64::MAX } else { share }).min(free),
+        let room = unsafe { objects::with_memory(|m|
+            crate::memory::tier::share_room(share, m.owned(body.instance, Tier::Vram).1)
+                .min(m.stats(Tier::Vram).free_bytes)) }.saturating_sub(mandatory);
+        Ok(Self::part_targets(bytes, room,
             core::array::from_fn(|i| body.source(i as u32).offset % 512 == 0)))
     }
     /// Keep a prefix of whole disk staging extents within the share. RAM
@@ -457,6 +459,33 @@ impl<'c> Upload<'c> {
     pub(crate) fn has_staging(&self) -> bool {
         self.cache.is_none() && self.map_count > self.base_maps()
     }
+    /// Promote a native RAM weight extent through the existing mapped Move.
+    /// The drained selection transfers borrowed staging to its allocation slot;
+    /// Body then takes the ordinary cold-wake path if those sources are needed.
+    pub(crate) unsafe fn weight_placement(
+        &mut self, body: &mut Body, share: u64, drained: bool,
+    ) -> Option<&'static Mapping> {
+        if self.cache.is_some() { return None; }
+        let index = objects::with_memory(|m| {
+            let room = crate::memory::tier::share_room(share, m.owned(body.instance, Tier::Vram).1)
+                .min(m.largest_free_aligned(Tier::Vram, LARGE).unwrap_or(0));
+            (0..self.target_counts[0]).find(|&index| {
+                let object = m.get((*self.refs.add(index)).object()).unwrap();
+                object.location.tier == Tier::Ram && object.bytes <= room
+            })
+        })?;
+        let mapping = *self.refs.add(index);
+        if drained {
+            for read in core::slice::from_raw_parts_mut(body.reads, body.count) {
+                if read.buffer.as_ref().is_some_and(|b| b.object() == mapping.object()) {
+                    objects::with_memory(|m| m.unpin(read.buffer.take().unwrap().into_lease()));
+                    (*self.slots.add(index)).adopt(mapping.object());
+                }
+            }
+        }
+        Some(mapping)
+    }
+
     /// The fence the next stage continues after: a native upload's own id
     /// once its Moves fenced in the body's Step, a cache upload's last Step.
     pub fn completed_step(&self) -> Result<u64> {

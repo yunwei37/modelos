@@ -630,11 +630,9 @@ mod metadata_admission_tests {
             assert!(vram != 0 && vram + local + 4096 <= free, "weights leave the real code and local demand free");
             assert!(objects::with_memory(|m| m.occupancy().0) == before.1.0,
                 "the Program table shares the original read-table record");
-            let next = body.next_step_id().unwrap();
+            assert!(body.next_step_id().is_ok());
             assert!(body.retire().unwrap());
-            let (returned, returned_next) = body.into_parts(next);
-            assert_eq!(returned_next, next);
-            drop(returned);
+            drop(body.disk);
             for peer in peers {
                 objects::with_memory(|m| m.free(peer)).unwrap();
             }

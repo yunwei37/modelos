@@ -8,7 +8,7 @@ All reserved sources join the targets in one MMU slot batch beside disk reads,
 including when some targets borrow RAM staging instead of allocating VRAM;
 the final upload fence still waits for every disk load.
 The native prefix fits both the Instance share and current free VRAM after
-code and shader-local demand. Zero physical room keeps tensors in their RAM
+already owned VRAM, code and shader-local demand. Zero physical room keeps tensors in their RAM
 staging; it does not mean an unlimited share. KV also falls back to RAM when
 the remaining physical VRAM cannot hold it beside local storage and metadata.
 mapping references are published once when that batch fences. Each COPY borrows
@@ -102,3 +102,13 @@ source at a time, copy at their original bank offset, wait for Copy and MMU
 retirement, then release their RAM backing. Cold loading preserves each bank's
 continuous GPU alias, including banks larger than a RAM staging piece. Fast
 park/wake reuses the resident banks without reading or uploading them again.
+
+Native RAM weight tails use the existing mapped block Move when free VRAM
+fits inside the current Instance share. Selection drains compute and prefix
+work, transfers borrowed staging ownership to the tensor allocation, and copies
+through a temporary alias before replacing the original VA. The original
+Mapping stays pinned through COPY, replacement and alias retirement fences.
+No heat sample or new timer is needed. Pending lifecycle placements and the
+occupied activation pipeline take priority over promotion. A park after staging
+ownership transferred follows the existing cold-reader path. Weight movement
+is recorded as `ROLE_WEIGHT_BLOCK`; access-counter KV records stay separate.

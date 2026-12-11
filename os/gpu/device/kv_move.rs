@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! A placed KV block's ordinary COPY Step, followed by replacement of its
+//! A placed tensor or KV block's COPY Step, followed by replacement of its
 //! original VA. The activation owner ticks this beside the original queues.
 use crate::{
     gpu::{copy, device::{mover::Mover, space::{Reservation, Space}},
@@ -29,7 +29,7 @@ pub(crate) struct BlockMove {
 }
 impl BlockMove {
     /// # Safety
-    /// The source is a whole placed demand block, kept stationary by its
+    /// The source is a whole placed block with one mapping pin, held by its
     /// activation. Instance submission/admission are held and all old users
     /// drained. Keep that hold through completion, including on error.
     pub(crate) unsafe fn begin(
@@ -128,7 +128,8 @@ impl BlockMove {
                         }
                         if !reset {
                             let heat = objects::with_memory(|m| m.block_heat(object.id, crate::platform::envelope::now_ns()));
-                            crate::log::note(b"ROLE_KV_BLOCK moved instance=", &[(b"", self.instance),
+                            crate::log::note(if object.kind == crate::memory::Kind::Tensor { b"ROLE_WEIGHT_BLOCK moved instance=" } else { b"ROLE_KV_BLOCK moved instance=" },
+                                &[(b"", self.instance),
                                 (b" object=", u64::from(object.id.slot)), (b" from=", object.location.tier as u64),
                                 (b" to=", tier as u64), (b" bytes=", object.bytes), (b" heat=", heat)]);
                         }

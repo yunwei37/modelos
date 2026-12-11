@@ -470,10 +470,6 @@ impl Body {
         self.prepared = 0;
         Ok(true)
     }
-    /// Return the original reader and the next Step id after its backing retired.
-    pub(crate) fn into_parts(self, next: u64) -> (SourceDisk, u64) {
-        (self.disk, next)
-    }
 }
 
 /// One charged Read/native Program/demand frame. Its size
@@ -525,7 +521,7 @@ struct ProgramTable {
 #[must_use = "Retain original body/reader/Step owners through actual drainage or reset"]
 pub struct Body {
     pub(crate) banks: super::residency::Banks,
-    disk: SourceDisk,
+    pub(crate) disk: SourceDisk,
     source: &'static crate::memory::Lease,
     segment: ModelSource,
     metadata: Option<MemoryRegion<CoherentRam>>,

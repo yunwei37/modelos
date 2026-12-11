@@ -778,7 +778,7 @@ mod tests {
         let q = unsafe { Quiescent::after_work_fence() };
         let body = if cfg!(feature = "no-large-pages") { 40 << 20 } else { 6 << 20 };
         let bytes = body + 3 * PAGE;
-        let id = m.allocate(Kind::Program, Tier::Vram, bytes, LARGE).unwrap();
+        let id = m.allocate(Kind::Tensor, Tier::Vram, bytes, LARGE).unwrap();
         let original = m.get(id).unwrap().location.address;
         let mapping = pt.map(&mut m, &mut hw, id, va, &q).ok().unwrap()
             .finish(&mut pt, &mut hw).ok().unwrap();
@@ -798,13 +798,13 @@ mod tests {
         let user = m.pin(id).unwrap();
         assert_eq!(unsafe { m.begin_mapped_move(mapping.owner(), Tier::Ram) }.err(), Some(Error::Busy));
         m.unpin(user);
-        for reset in [true, false] {
-            let plan = unsafe { m.begin_mapped_move(mapping.owner(), Tier::Ram) }.unwrap();
+        for (reset, tier, version) in [(true, Tier::Ram, 1), (false, Tier::Ram, 2), (false, Tier::Vram, 3)] {
+            let plan = unsafe { m.begin_mapped_move(mapping.owner(), tier) }.unwrap();
             let alias = va + (128 << 20);
             let mut update = pt.update_move(&mut m, &mut hw, &plan, &mapping, Some(Range { address: alias, bytes }), 0).unwrap();
             hw.ready = false;
             assert!(!update.poll(&mut hw).unwrap());
-            assert_eq!(m.get(id).unwrap().location.address, original);
+            assert_eq!(m.get(id).unwrap().location, plan.object().location);
             assert_eq!(m.pin(id).err(), Some(Error::Busy));
             hw.ready = true;
             assert!(update.poll(&mut hw).unwrap());
@@ -828,7 +828,8 @@ mod tests {
             assert!(update.poll(&mut hw).unwrap());
             if reset { m.abort_move(plan).unwrap(); } else { m.commit_move(plan).unwrap(); }
             let moved = m.get(id).unwrap();
-            assert_eq!((moved.location.tier, moved.version), (if reset { Tier::Vram } else { Tier::Ram }, if reset { 1 } else { 2 }));
+            assert_eq!((moved.location.tier, moved.version), (if reset { Tier::Vram } else { tier }, version));
+            assert_eq!(m.stats(Tier::Ram).allocated_bytes, if moved.location.tier == Tier::Ram { bytes } else { 0 });
             assert_eq!(if page == PAGE { small_word(&hw, 0x80000, va) } else { large_word(&hw, 0x80000, va).0 }, pte(moved.location));
             assert_eq!(small_word(&hw, 0x80000, va + body), pte(at(moved.location.tier, moved.location.address + body)));
             assert_eq!(small_word(&hw, 0x80000, alias), 0);

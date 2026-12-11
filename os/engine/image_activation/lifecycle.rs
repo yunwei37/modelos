@@ -566,8 +566,7 @@ impl Resident {
                 return Ok(true);
             }
             let body = self.body.take().unwrap();
-            let (disk, next) = body.into_parts(self.next);
-            self.image.return_parts(disk, next);
+            self.image.return_parts(body.disk, self.next);
         }
         if self.image.graph().is_some() {
             self.image.retire_graph_context()?;
@@ -964,10 +963,12 @@ impl Retained {
     /// One placement-table change at a time on the shared COPY pool. A hold
     /// requested while compute runs drains at its ordinary completion hook.
     pub(crate) unsafe fn block_placement(
-        &self, only: Option<u64>,
+        &mut self, only: Option<u64>, weights: bool, kv: bool,
     ) -> Option<(u64, &'static crate::gpu::page_tables::Mapping, crate::memory::Tier)> {
         use crate::engine::{objects::InstanceState, owner::registry};
-        for owner in self.slots.iter().filter(|owner| owner.suspended.is_none() && only.is_none_or(|id| owner.instance == id)
+        let weights = weights && !self.slots.iter().any(|owner|
+            registry::get(owner.instance).is_ok_and(|i| i.placement_request().is_some()));
+        for owner in self.slots.iter_mut().filter(|owner| owner.suspended.is_none() && only.is_none_or(|id| owner.instance == id)
             && owner.down.is_none() && owner.shrinking.is_none() && owner.operation.is_none()
             && !owner.growing)
         {
@@ -975,8 +976,15 @@ impl Retained {
             if instance.state != InstanceState::Ready || instance.engine.training_active() { continue }
             let Some(resources) = owner.resources.as_ref() else { continue };
             let share = registry::vram_share(owner.instance).unwrap_or(0);
-            if let Some((mapping, tier)) = resources.block_placement(share, crate::platform::envelope::now_ns(), instance) {
-                return Some((owner.instance, mapping, tier));
+            if let (true, Some(upload), Some(body)) = (weights, owner.upload.as_mut(), owner.body.as_mut()) {
+                if let Some(mapping) = upload.weight_placement(body, share, only.is_some()) {
+                    return Some((owner.instance, mapping, crate::memory::Tier::Vram));
+                }
+            }
+            if kv {
+                if let Some((mapping, tier)) = resources.block_placement(share, crate::platform::envelope::now_ns(), instance) {
+                    return Some((owner.instance, mapping, tier));
+                }
             }
         }
         None
@@ -1227,27 +1235,16 @@ impl Retained {
     pub(crate) unsafe fn reclaim_suspended(&mut self) -> bool {
         // Select the head before testing room. A fitting earlier wake must
         // not quiesce live neighbours on behalf of a later blocked Image.
-        let cold = self.slots.iter().filter(|o| o.suspended.is_none() && o.wakeable()).filter_map(|o| {
-            crate::engine::owner::registry::get(o.instance)
-                .ok()?
-                .placement_request()
-                .filter(|r| r.resident)?;
-            super::waiting(o.instance)
-        });
-        let pending = self
-            .slots
-            .iter()
-            .filter(|w| w.suspended.is_some())
-            .filter_map(|w| super::waiting(w.instance));
+        let waiting = self.slots.iter().filter(|o| o.suspended.is_some()
+            || o.wakeable() && super::request(o).is_some_and(|r| r.resident))
+            .filter_map(|o| super::waiting(o.instance));
         // In-share wakes first (`budget::wake_next_within`): a wake over
         // its published share must not hold the floor's wakes behind it.
-        let Some(head) = self.wake_next_within(cold.chain(pending)) else {
+        let Some(head) = self.wake_next_within(waiting) else {
             return false;
         };
-        let Some(wake) = self.suspended_wake(head.instance) else {
-            return false;
-        };
-        let Some(pause) = wake.suspended.as_ref() else {
+        let Some(pause) = self.slots.iter().find(|o| o.instance == head.instance)
+            .and_then(|o| o.suspended.as_ref()) else {
             return false;
         };
         let peers = (pause.stage == super::owner::Stage::UploadStarted).then_some(head.instance);
@@ -1266,9 +1263,6 @@ impl Retained {
             .map_or(0, |r| {
                 r.fixed_vram_bytes().saturating_add(r.kv_vram_bytes())
             })
-    }
-    pub(crate) fn suspended_wake(&self, instance: u64) -> Option<&Resident> {
-        self.slots.iter().find(|w| w.instance == instance && w.suspended.is_some())
     }
     /// Move the owner selected by `parked` and its resident request into the
     /// vacant common pipeline, without repeating its room admission.

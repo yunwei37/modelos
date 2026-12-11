@@ -109,13 +109,14 @@ impl Copies {
         Ok(progress)
     }
     pub(super) unsafe fn place_blocks(
-        &mut self, images: &mut super::super::Retained,
+        &mut self, images: &mut super::super::Retained, weights: bool,
     ) -> Result<bool> {
         if self.block.is_some() { return Ok(false) }
         let now = crate::platform::envelope::now_ns();
-        if self.block_request.is_none() && now >= self.block_at && !cfg!(feature = "no-counter-placement") {
-            self.block_request = images.block_placement(None).map(|row| row.0);
-            self.block_at = now.saturating_add(crate::memory::access::HALF_LIFE_NS);
+        let kv = now >= self.block_at && !cfg!(feature = "no-counter-placement");
+        if self.block_request.is_none() {
+            self.block_request = images.block_placement(None, weights, kv).map(|row| row.0);
+            if kv { self.block_at = now.saturating_add(crate::memory::access::HALF_LIFE_NS); }
         }
         let Some(id) = self.block_request else { return Ok(false) };
         let instance = crate::engine::owner::registry::get(id)?;
@@ -125,7 +126,7 @@ impl Copies {
             || instance.engine.native.as_ref().is_some_and(|native| !native.is_idle()) { return Ok(false) }
         // Only this fenced publication consumes the table. Samples observed
         // while the predecessor drained can change both heat and the choice.
-        let Some((_, mapping, tier)) = images.block_placement(Some(id)) else {
+        let Some((_, mapping, tier)) = images.block_placement(Some(id), weights, !cfg!(feature = "no-counter-placement")) else {
             instance.kv_placement = false;
             self.block_request = None;
             return Ok(false);

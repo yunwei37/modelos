@@ -47,13 +47,10 @@ pub(crate) unsafe fn register(registration: &Registration) -> Result<u64> {
     }
 }
 
-/// The actual registered request of a parked Instance, or the one its
-/// suspended pipeline kept.
-unsafe fn request(images: &owner::Owner, id: u64) -> Option<crate::step::PlacementRequest> {
-    super::owner::registry::get(id)
-        .ok()?
-        .placement_request()
-        .or_else(|| images.retained_activations.as_ref()?.suspended_wake(id).map(|r| r.request))
+/// The registered placement, or the request kept by this suspended owner.
+unsafe fn request(owner: &Resident) -> Option<crate::step::PlacementRequest> {
+    super::owner::registry::get(owner.instance).ok()?.placement_request()
+        .or_else(|| owner.suspended.as_ref().map(|_| owner.request))
 }
 /// The registered waiting facts shared by wake and reclaim.
 unsafe fn waiting(id: u64) -> Option<crate::engine::policy::budget::Waiting> {
@@ -77,52 +74,32 @@ pub(crate) unsafe fn service_creation(images: &mut owner::Owner) -> bool {
     match images.creation_state() {
         CreationState::Catalogue => return false,
         CreationState::Occupied(current) => {
-            if images.retain_failed_native().unwrap_or(false) {
-                return true;
-            }
-            if current.is_some_and(|id| {
-                loading::load_operation(id).is_ok_and(|op| op.state == loading::State::Failed)
-            }) {
-                if let Some(next) = (&*core::ptr::addr_of!(QUEUE)).next() {
-                    let _ = (&mut *core::ptr::addr_of_mut!(QUEUE)).fail(next.operation, Error::Engine);
-                    return true;
-                }
-            }
-            return false;
+            if images.retain_failed_native().unwrap_or(false) { return true; }
+            let queue = &mut *core::ptr::addr_of_mut!(QUEUE);
+            return current.filter(|&id| queue.get(id).is_ok_and(|op| op.state == loading::State::Failed))
+                .and_then(|_| queue.next())
+                .is_some_and(|next| { let _ = queue.fail(next.operation, Error::Engine); true });
         }
         CreationState::Vacant => (),
     }
-    // Wake retained owners before new copies, in the budget's reclaim order.
-    let mut next = images.retained_activations.as_ref().and_then(|retained| {
-        retained.wake_next_within(retained.parked().filter_map(|r| {
-            request(images, r.instance)?.resident.then_some(r.instance)
-        }).filter_map(|id| waiting(id)))
-    });
-    // Reclaim for the head while a fitting wake uses the vacant pipeline.
-    if let Some(head) = next {
-        let need = images.retained_activations.as_ref().unwrap().slots.iter()
-            .find(|r| r.instance == head.instance).unwrap().wake_ram;
-        let free = crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes);
-        if need > free {
-            images.retained_activations.as_mut().unwrap().request_room(crate::memory::Tier::Ram, head.instance);
-            // Keep the original placement while RAM is unavailable. Clearing it
-            // makes HTTP admission route and post the same wake again every pass.
-            let free = crate::platform::objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes);
-            let retained = images.retained_activations.as_ref().unwrap();
-            next = retained.wake_next_within(retained.parked().filter_map(|r| {
-                (r.instance != head.instance && r.wake_ram <= free
-                    && request(images, r.instance)?.resident).then_some(r.instance)
-            }).filter_map(|id| waiting(id)));
-            if next.is_none() {
-                return true;
+    let next = if let Some(retained) = images.retained_activations.as_mut() {
+        let eligible = |r: &Resident| request(r)?.resident.then(|| waiting(r.instance)).flatten();
+        let mut next = retained.wake_next_within(retained.parked().filter_map(eligible));
+        if let Some(head) = next {
+            let need = retained.slots.iter().find(|r| r.instance == head.instance).unwrap().wake_ram;
+            let free = || crate::platform::objects::with_memory(|m| m.stats(crate::memory::Tier::Ram).free_bytes);
+            if need > free() {
+                retained.request_room(crate::memory::Tier::Ram, head.instance);
+                let room = free();
+                next = retained.wake_next_within(retained.parked()
+                    .filter(|r| r.instance != head.instance && r.wake_ram <= room).filter_map(eligible));
+                if next.is_none() { return true; }
             }
         }
-    }
-    if let Some((instance, request)) = next.and_then(|w| Some((w.instance, request(images, w.instance)?))) {
-        // The selected head or fitting replacement already has RAM this turn.
-        if images.wake(instance, request).is_err() {
-            fail_placement(instance);
-        }
+        next.and_then(|w| Some((w.instance, request(retained.slots.iter().find(|r| r.instance == w.instance)?)?)))
+    } else { None };
+    if let Some((instance, request)) = next {
+        if images.wake(instance, request).is_err() { fail_placement(instance); }
         return true;
     }
     let Some(operation) = (&*core::ptr::addr_of!(QUEUE)).next() else {
