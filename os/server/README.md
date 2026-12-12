@@ -163,9 +163,10 @@ batches, token-ID prompts and non-string message content return 400.
 
 The API defaults to one JSON response with prompt/completion/total usage.
 `stream: true` selects SSE deltas and the original `[DONE]` terminator;
-`stream_options.include_usage` adds a terminal usage chunk. `finish_reason` is
+`stream_options.include_usage` adds a terminal usage chunk for streaming responses;
+valid stream options are ignored when `stream` is false or omitted. `finish_reason` is
 `length` at the budget or `stop` for an EOS/stop sequence. Up to four nonempty
-stop strings are supported, including sequences split across token boundaries;
+stop strings are supported, including multibyte UTF-8 and sequences split across token boundaries;
 possible stop prefixes are withheld. Every successfully completed SSE body ends
 with exactly one `data: [DONE]` event. Frames are fully rendered before
 publication. A disconnected peer is cancelled and released without further

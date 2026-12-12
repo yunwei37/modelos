@@ -70,9 +70,10 @@ keep one Image per model and one boot base; replace the existing model through
 the existing in-place publisher when updating its records. Never delete job
 outputs, measurements, captures or other raw evidence.
 
-Every command prints JSON (`pass_`, command, result or error), returns 0 on
-success and 1 on a failed check, and optionally creates a new receipt without
-overwriting one. `verify` uses the existing directory serializer to compare the
+Each parsed command prints JSON (`pass_`, command, result or error), returns 0
+on success and 1 on a failed check, and optionally creates a new receipt without
+overwriting one. Invalid command syntax writes a usage error to stderr and
+returns 2. `verify` uses the existing directory serializer to compare the
 header, file size and published metadata with `image.json`. It does not compare
 weight/ELF bodies or establish numerical correctness. `boot-tape-check` reads
 the current version-5 MOSGPU01 descriptor, checks its stored header CRC32 and
