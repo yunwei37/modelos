@@ -139,7 +139,7 @@ pub(crate) struct Flight<'a> {
 struct Prepared<'a> {
     flight: MaybeUninit<Flight<'a>>,
     assignments: [MaybeUninit<&'a KvReservation>; ROWS],
-    candidates: [UnsafeCell<u32>; ROWS],
+    candidates: [MaybeUninit<UnsafeCell<u32>>; ROWS],
     arguments: &'a [u64],
     indices: u64,
 }
@@ -252,7 +252,6 @@ impl<'a> Binding<'a> {
             let prepared = extra_cpu.add(layout.frame).cast::<Prepared<'a>>();
             let frame = core::ptr::addr_of_mut!((*prepared).flight).cast::<Flight<'a>>();
             let assignment_cpu = core::ptr::addr_of_mut!((*prepared).assignments).cast::<&'a KvReservation>();
-            core::ptr::addr_of_mut!((*prepared).candidates).write(core::array::from_fn(|_| UnsafeCell::new(0)));
             let candidates = core::ptr::addr_of_mut!((*prepared).candidates).cast::<UnsafeCell<u32>>();
             let mut candidate = 0;
             let mut round = MtpRound {

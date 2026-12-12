@@ -39,7 +39,8 @@ lowering, output read loop or model-side CUDA command cache remains.
 After every model's polls and submissions, the owner prepares dense and hybrid
 successor rows, COPY operands and immutable Programs in the other charged slot. Hybrid candidate
 tokens and original reservation references stay in that slot, accessed through the lease's
-extra CPU alias. The predecessor's admitted passes
+extra CPU alias. Candidate storage initializes each live cell before borrowing it,
+without clearing the unused suffix. The predecessor's admitted passes
 supply the successor's MTP capacity; actual tokens and acceptance tables are
 filled at seal. Preparation never claims a writer
 or changes the preceding Step's input frame. Seal patches returned decode tokens,
