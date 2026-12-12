@@ -130,9 +130,7 @@ unsafe fn wait_room(
         return false;
     }
     if let (ResourcePlan::NeedsRoom(tier), Some(images)) = (admission, images) {
-        if images.request_room(tier, asker) {
-            return true;
-        }
+        images.request_room(tier, asker);
     }
     if let Ok(room) = suspended::Room::allocations(records, asks) {
         *pending = Some((stage, room));
@@ -1755,10 +1753,40 @@ mod cold_tests {
                     retained.slots[1].wake_ram = free + 1;
                     let tier = if stage == Stage::ReadyRam { Tier::Ram } else { Tier::Vram };
                     if tier == Tier::Ram { registry::set_vram_share(id, 8 << 20).unwrap(); }
-                    assert!(retained.request_room(tier, small_id));
-                    assert!(matches!(retained.slots[0].down, Some(super::super::lifecycle::Down::Pressure(t)) if t == tier));
+                    if tier == Tier::Vram {
+                        registry::get(id).unwrap().bind_model_activation(crate::engine::objects::tests::host::gpu(false, None).0).ok().unwrap();
+                        let handle = registry::get(id).unwrap().admit(crate::engine::objects::Admission {
+                            session: 1, sharing_scope: 1, request: 1, output: 1, first_deadline: 10, token_interval: 5,
+                        }, &[1]).unwrap();
+                        registry::entries().find(|(info, _, _)| info.id == id).unwrap().1.write_policy_vram_share(u64::MAX);
+                        assert!(!retained.request_room(tier, small_id));
+                        registry::get(small_id).unwrap().note_waiting_deadline(1);
+                        registry::set_vram_share(id, u64::MAX).unwrap();
+                        let hz = crate::platform::envelope::ticks_per_second();
+                        crate::platform::envelope::set_ticks_per_second(1_000_000_000);
+                        assert!(!retained.request_room(tier, small_id));
+                        registry::entries().find(|(info, _, _)| info.id == id).unwrap().1.vram_share_set = false;
+                        let mut pending = None;
+                        assert!(super::wait_room(Some(&mut retained), &mut pending, super::Stage::ResourcesStarted,
+                            0, Ok([(tier, crate::memory::Ask::from((64 << 20, 4096)))].into_iter()), small_id));
+                        crate::platform::envelope::set_ticks_per_second(hz);
+                        assert!(pending.is_some());
+                        assert_eq!(registry::get(id).unwrap().state(), crate::InstanceState::Quiescing);
+                        assert!(matches!(retained.slots[0].down, Some(super::super::lifecycle::Down::Draining)));
+                        let instance = registry::get(id).unwrap();
+                        instance.cancel(1, handle).unwrap();
+                        let mut events = vec![None; instance.event_capacity()];
+                        while instance.holds_requests() {
+                            crate::engine::owner_loop::post(instance, 0).unwrap();
+                            crate::engine::owner_loop::poll(instance, &mut events, 0).unwrap();
+                        }
+                        instance.engine.detach_model().unwrap();
+                    } else {
+                        assert!(retained.request_room(tier, small_id));
+                        assert!(matches!(retained.slots[0].down, Some(super::super::lifecycle::Down::Pressure(t)) if t == tier));
+                        assert_eq!(registry::get(id).unwrap().state(), crate::InstanceState::Parking);
+                    }
                     assert!(retained.settling(small_id));
-                    assert_eq!(registry::get(id).unwrap().state(), crate::InstanceState::Parking);
                     while !retained.slots[0].body.as_mut().unwrap().retire().unwrap() {}
                     drop(retained); drop(entries);
                     crate::platform::objects::with_memory(|m| {

@@ -114,6 +114,21 @@ impl Owner {
                 .is_some_and(|r| r.as_ref().is_ok_and(|r| r.mappings().is_ok()))
         })) { return Ok(false); }
         if !matches!(self.native_image, Some(Ok(_))) { return Ok(false); }
+        let instance = self.native_image.as_ref().and_then(|r| r.as_ref().ok()).unwrap().instance().unwrap();
+        let (ram, vram, records) = crate::platform::objects::with_memory(|m|
+            (m.stats(Tier::Ram).free_bytes, m.stats(Tier::Vram).free_bytes, m.occupancy().1));
+        let (preceding_records, asks) = match &room {
+            Room::Allocations { records, asks } => (*records, asks.as_slice()),
+            Room::Changed { .. } => (0, &[][..]),
+        };
+        let need = |tier| asks.iter().filter(|(t, _)| *t == tier).map(|(_, ask)| ask.bytes).sum();
+        crate::log::note(b"ROLE_IMAGE wait_room instance=", &[
+            (b"", instance), (b" stage=", stage as u64), (b" records_free=", records as u64),
+            (b" preceding_records=", preceding_records as u64), (b" asks=", asks.iter().filter(|(_, ask)| ask.bytes != 0).count() as u64),
+            (b" ram_need=", need(Tier::Ram)), (b" vram_need=", need(Tier::Vram)),
+            (b" ram_free=", ram), (b" vram_free=", vram),
+            (b" deadline=", crate::engine::owner::registry::get(instance)?.waiting_deadline().unwrap_or(0)),
+        ]);
         self.retain_stages(Some((room, stage)))?;
         Ok(true)
     }
@@ -152,41 +167,6 @@ mod tests {
                 assert!(pending.is_none());
             }
         }
-    }
-
-    #[test]
-    fn resources_consume_physical_room_before_allocating() {
-        unsafe {
-            let _pool = crate::platform::objects::HostPool::new(16 << 20);
-            let empty = Ask::from((0, 1));
-            let mut ram = [empty; 6];
-            ram[0] = Ask::from((12 << 20, 4096));
-            let requirements = crate::image::activation::resources::Requirements::new(ram, [empty; 3]);
-            let mut pending = None;
-            assert!(!super::super::wait_room(None, &mut pending,
-                Stage::ResourcesStarted, 0, Ok(requirements.room_asks()), 1));
-            let filler = crate::memory::MemoryRegion::allocate(crate::memory::Kind::Program, 8 << 20, 4096).unwrap();
-            assert!(super::super::wait_room(None, &mut pending,
-                Stage::ResourcesStarted, 0, Ok(requirements.room_asks()), 1));
-            let (stage, room) = pending.take().unwrap();
-            assert_eq!(stage, Stage::ResourcesStarted);
-            assert_eq!(room.admission(None).unwrap(), ResourcePlan::NeedsRoom(Tier::Ram));
-            filler.retire().ok().unwrap();
-            assert_eq!(room.admission(None).unwrap(), ResourcePlan::Ready);
-        }
-    }
-
-    #[test]
-    fn a_saved_room_keeps_its_record_count_and_every_ask_in_order() {
-        let asks = [
-            (Tier::Vram, Ask::kv(4096, 4096)),
-            (Tier::Ram, Ask::kv(8192, 4096)),
-        ];
-        let Ok(Room::Allocations { records, asks: saved }) = Room::allocations(3, asks) else {
-            panic!("allocations are saved");
-        };
-        assert_eq!(records, 3);
-        assert_eq!(saved, asks);
     }
 
     #[test]

@@ -147,8 +147,11 @@ Wake eligibility is evaluated during selection; reading the selected owner's RAM
 need uses that same retained entry. Both suspended and parked wakes restore their
 Body, Code and Resources through one handoff before resuming their stage progress.
 Live and buffered demand may borrow an idle dynamic peer's unused RAM/VRAM share
-through the same fenced park/eviction; live or queued peers and explicit shares retain their existing
-floor and record-pressure rules. Runlist priority uses current token deadlines.
+through the same fenced park/eviction. An overdue wake can close a dynamic
+VRAM peer's admission even within its floor; accepted Requests drain before
+parking. Explicit shares retain their existing floor and record-pressure rules.
+Runlist priority uses current token deadlines and preserves acknowledged
+preemption modes; it does not repeatedly request an unacknowledged mode.
 Pacing permits concurrent long work when the acknowledged compute runlists let
 the shorter Step preempt it. Shared FIFOs remain exclusive in ranked posting.
 Fenced activation receives the retained runtime reference; reactivation keeps

@@ -1074,8 +1074,9 @@ impl Retained {
             }
         }
         let now = crate::platform::envelope::role_now_ns();
-        let demanded = crate::engine::owner::registry::get(exclude)
-            .is_ok_and(|i| i.holds_requests() || i.pending_state_tokens() != 0);
+        let waiter = crate::engine::owner::registry::get(exclude).ok();
+        let demanded = waiter.as_ref().is_some_and(|i| i.holds_requests() || i.pending_state_tokens() != 0);
+        let overdue = waiter.is_some_and(|i| i.waiting_deadline().is_some_and(|due| due < now));
         // The floor guards VRAM bytes. When the one ledger is short of Object
         // records, parking (and the RAM eviction after it) is what frees them,
         // so the floor yields: RQ1 count-12's setup left 25 records for an
@@ -1099,17 +1100,18 @@ impl Retained {
             if !instance.engine.prefix.is_idle() {
                 return None;
             }
-            // A VRAM cap protects VRAM; idle RAM can yield under either policy.
-            let borrow_idle = (demanded || tier == crate::memory::Tier::Ram || instance.state() == crate::InstanceState::Drained) && !instance.holds_requests()
-                && instance.pending_state_tokens() == 0
-                && (tier == crate::memory::Tier::Ram || crate::engine::owner::registry::explicit_vram_share(owner.instance)
-                    .is_ok_and(|share| share.is_none()));
+            // An overdue wake closes a dynamic donor's admission even within
+            // its floor. Accepted Requests drain; explicit caps keep their bytes.
+            let borrow = (tier == crate::memory::Tier::Vram && overdue
+                || (demanded || tier == crate::memory::Tier::Ram || instance.state() == crate::InstanceState::Drained)
+                    && !instance.holds_requests() && instance.pending_state_tokens() == 0)
+                && (tier == crate::memory::Tier::Ram || crate::engine::owner::registry::explicit_vram_share(owner.instance).is_ok_and(|share| share.is_none()));
             let held = crate::platform::objects::with_memory(|m| m.owned(owner.instance, tier).1);
             let share = match tier {
                 crate::memory::Tier::Ram => crate::platform::objects::with_memory(|m| m.ram_share(owner.instance)).unwrap_or(0),
                 _ => crate::engine::owner::registry::vram_share(owner.instance).unwrap_or(0),
             };
-            if !crate::engine::policy::budget::may_displace(tier, held, share, records_short, borrow_idle) {
+            if !crate::engine::policy::budget::may_displace(tier, held, share, records_short, borrow) {
                 return None;
             }
             Some((
@@ -1156,7 +1158,7 @@ impl Retained {
                 };
                 if draining {
                     if instance.state() == crate::InstanceState::Ready
-                        && (within || crate::engine::policy::budget::drain_pays(worth(exclude), [worth(owner.instance)]))
+                        && (overdue || within || crate::engine::policy::budget::drain_pays(worth(exclude), [worth(owner.instance)]))
                         && instance.quiesce().is_ok()
                     {
                         owner.down = Some(Down::Draining);

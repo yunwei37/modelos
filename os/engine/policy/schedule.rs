@@ -97,11 +97,6 @@ impl Table {
             if !(0..Runlists::MAX).any(|i| i != at && compute(i)) {
                 return None;
             }
-            let mode = if self.preemption {
-                Preemption::Cta
-            } else {
-                Preemption::Fence
-            };
             let plan = held
                 .with_priority(|i| {
                     if i == at {
@@ -110,19 +105,8 @@ impl Table {
                         Priority::Low
                     }
                 })
-                .with_preemption(|_| Some(mode));
-            (plan != *held).then(|| {
-                crate::log::note(
-                    b"ROLE_SCHEDULE high instance=",
-                    &[
-                        (b"", high.id),
-                        (b" deadline=", high.deadlines.0.unwrap_or(0)),
-                        (b" contenders=", candidates.len() as u64),
-                        (b" now=", now),
-                    ],
-                );
-                plan
-            })
+                .with_preemption(|at| held.get(at).map(|list| if self.preemption { list.preemption } else { Preemption::Fence }));
+            (plan != *held).then_some(plan)
         })
     }
 }
@@ -167,6 +151,8 @@ mod tests {
         assert_eq!(moved.get(1).unwrap().priority, Priority::Low);
         for at in 2..4 { assert_eq!(moved.get(at), held.get(at)); }
         assert_eq!(Table::DEFAULT.choose(&mut [contender], &moved, 0), None);
+        let fenced = moved.with_preemption(|_| Some(Preemption::Fence));
+        assert_eq!(Table::DEFAULT.choose(&mut [contender], &fenced, 0), None);
         let copy = Candidate { channel: 2, ..contender };
         assert_eq!(Table::DEFAULT.choose(&mut [copy], &held, 0), None);
         let lone = Runlists::of([Channel::Compute, Channel::Copy].into_iter());

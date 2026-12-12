@@ -70,7 +70,12 @@ no Body forwarding port. Park and restore each append one listed state Move;
 the original span layout still governs exact copy sizes and unmapping. Room
 readiness belongs to the saved allocation plan across suspension and wake.
 The pending wait and Suspension name the same Stage that drives the pipeline;
-there is no second set of wait-site identities.
+there is no second set of wait-site identities. Starting peer reclaim still
+saves the room plan and yields the quiet pipeline. Overdue waiting deadlines
+allow dynamic VRAM donors to close admission and drain accepted Requests even
+within their floor; explicit shares retain their existing protection. Each
+suspension records its stage, preceding/free records, allocation count,
+RAM/VRAM asks and free bytes, and waiting deadline in `ROLE_IMAGE wait_room`.
 Engine boot
 retains disk/System/GPU startup and passes their original ports into it. The
 callback runs every stage each pass in dependency order (`f0babd42`), so a

@@ -141,11 +141,11 @@ pub fn drain_pays(waiter: Option<u128>, cover: impl IntoIterator<Item = Option<u
 }
 
 /// A tier's published share protects demanded and explicitly capped peers.
-/// Real queued demand may borrow an idle dynamic peer's share (`borrow_idle`),
-/// through the same fenced park/eviction, never by draining its live Requests.
+/// Queued demand may borrow an idle dynamic peer's share; an overdue VRAM
+/// wake can also close its admission and drain accepted Requests (`borrow`).
 /// Object-record pressure retains its VRAM escape independently of bytes.
-pub fn may_displace(tier: crate::memory::Tier, held: u64, share: u64, records_short: bool, borrow_idle: bool) -> bool {
-    held > (if borrow_idle { 0 } else { share }) || (tier == crate::memory::Tier::Vram && records_short)
+pub fn may_displace(tier: crate::memory::Tier, held: u64, share: u64, records_short: bool, borrow: bool) -> bool {
+    held > (if borrow { 0 } else { share }) || (tier == crate::memory::Tier::Vram && records_short)
 }
 
 /// One idle Instance that could park.
