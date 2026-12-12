@@ -14,6 +14,10 @@ impl<'a> PositionRows<'a> {
     pub(super) fn words(&self) -> &'a [i32] {
         self.words
     }
+    /// Reusable prompt grid bound, including every query's final pooled block.
+    pub(super) fn score_reach(&self) -> u32 {
+        (self.words.chunks_exact(4).map(|row| row[2] as u32).max().unwrap() + 1).next_power_of_two()
+    }
     /// # Safety
     /// The owner has published exactly these words at mapped, retains its backing
     /// and excludes all writers through the same submitted Step's drainage.

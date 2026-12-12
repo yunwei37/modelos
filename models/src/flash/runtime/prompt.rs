@@ -241,9 +241,12 @@ impl<'a> FlashSlot<'a> {
 
     /// Record and bind the compute while the owner still prepares the Step.
     /// All reset COPY dependencies belong to the same initial Step.
-    fn prepare_prompt_program(&mut self, round: &PromptRound<'a>, slot: modelos_core::model::program::SlotLease<'a, 'a>, key: modelos_core::model::graph::TemplateKey) -> Result<os_model::program::BoundProgram<'a, 'a, 'a>> {
+    fn prepare_prompt_program(&mut self, round: &PromptRound<'a>, slot: modelos_core::model::program::SlotLease<'a, 'a>, mut key: modelos_core::model::graph::TemplateKey) -> Result<os_model::program::BoundProgram<'a, 'a, 'a>> {
         let c = self.composition;
         let positions = round.inputs.live(crate::flash::vocabulary::NATIVE_WINDOW_STEPS)?.unwrap();
+        if round.window.is_none() {
+            key.dimensions[4] = u64::from(unsafe { round.inputs.position_rows(positions) }.score_reach());
+        }
         let copied = c.prelude_copies(|copies| {
             let mut count = 0;
             for group in round.groups.iter().filter(|group| group.reset) {

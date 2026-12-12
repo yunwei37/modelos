@@ -67,22 +67,11 @@ impl super::Model<'_> {
         // must still belong to a retained Mapping and exclude recorder storage.
 
         for group in groups {
-            let tail = group
-                .bank
-                .range(r.tail, tail_bytes)
-                .map_err(|_| Error::Invalid)?;
-            let dead = group
-                .bank
-                .range(r.dead, width * 4)
-                .map_err(|_| Error::Invalid)?;
-            let pooled = group
-                .bank
-                .range(r.pooled, blocks * width * 4)
-                .map_err(|_| Error::Invalid)?;
-            let block_positions = group
-                .bank
-                .range(r.block_position, 4)
-                .map_err(|_| Error::Invalid)?;
+            let [tail, dead, pooled, block_positions] = [
+                (r.tail, tail_bytes), (r.dead, width * 4),
+                (r.pooled, blocks * width * 4), (r.block_position, 4),
+            ].map(|(address, bytes)| group.bank.range(address, bytes).map_err(|_| Error::Invalid));
+            let (tail, dead, pooled, block_positions) = (tail?, dead?, pooled?, block_positions?);
             let copy = self.recipe.launch_frame::<256>(self.recipe.entry(b"qsa_snapshot")?,
                 &[(tail_bytes / 16) as i64],
                 &[group.slice(p.snapshot, tail_bytes).address(), tail.address()])?;

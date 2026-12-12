@@ -1136,7 +1136,7 @@ impl<'a> Vocabulary<'_, 'a, '_> {
                     let query = qi.address() + u64::from(t0) * u64::from(iq) * 4;
                     let table = steps.address() + u64::from(t0) * 16;
                     let ids = ids.address() + u64::from(t0) * u64::from(cap) * 4;
-                    let reach = index.pooled_rows;
+                    let reach = index.pooled_rows.min(self.positions.unwrap().score_reach());
                     let shared = (16 * (iq + 4) + 32 * (g.idx_dim + 4)) * 4;
                     let a = Recipe::arguments::<256>([
                         (8, pool[5].address()), (8, query), (8, table), (8, u64::from(nq)),

@@ -165,9 +165,10 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let template_key = |round: &PromptRound<'_>| {
             let draft = round.native_tail.as_ref().map_or_else(|| round.draft.as_ref().map_or((0, 0), |d| (d.capacity, d.rows)), |t| (t.generated, 0));
             let mut key = modelos_core::model::graph::TemplateKey { shape: if round.window.is_none() { crate::flash::arch::PREFILL_CLASS } else { crate::flash::arch::EXECUTION_CLASS }, mask: u32::MAX, dimensions: [0; 20] };
-            key.dimensions[..4].copy_from_slice(&[u64::from(round.inputs.rows()), u64::from(draft.0) | (u64::from(draft.1) << 32),
+            key.dimensions[..5].copy_from_slice(&[u64::from(round.inputs.rows()), u64::from(draft.0) | (u64::from(draft.1) << 32),
                 round.captured.map_or(0, |e| u64::from(e.0) + 1),
-                (u64::from(round.inputs.rows() > 1 && round.native_tail.as_ref().is_some_and(|tail| tail.known)) << 4) | (u64::from(round.resident) << 5)]);
+                (u64::from(round.inputs.rows() > 1 && round.native_tail.as_ref().is_some_and(|tail| tail.known)) << 4) | (u64::from(round.resident) << 5),
+                if round.window.is_none() { u64::from(((round.inputs.position() + round.inputs.rows()) / model.state.shape.index_block + 1).next_power_of_two()) } else { 0 }]);
             key
         };
         let mut previous = None;
@@ -212,8 +213,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             let prelude = unsafe { &*composition.host_pointer(HostBuffer::Prelude).cast::<PreludeCopies>() };
             let copies = unsafe { core::slice::from_raw_parts(prelude.list.get().cast::<CopyOperands>(), prelude.declared.list().1 as usize) };
             let resets = if round.groups[0].reset { model.native_state().unwrap().reset(0).collect::<Result<Vec<_>>>().unwrap() } else { Vec::new() };
-            assert_eq!(&copies[..resets.len()], &resets);
-            assert_eq!(copies.len(), resets.len() + usize::from(round.native_tail.as_ref().unwrap().parts[0].is_some()));
+            assert_eq!((&copies[..resets.len()], copies.len()), (&resets[..], resets.len() + usize::from(round.native_tail.as_ref().unwrap().parts[0].is_some())));
             if let Some(frame) = round.native_tail.as_ref().and_then(|tail| tail.parts[0].as_ref()) {
                 let copy = *copies.last().unwrap();
                 let mut offsets = [0; modelos_core::model::graph::MAX_BUFFERS];
@@ -232,10 +232,10 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             if position == 170 || position == 172 { assert_eq!(previous, Some(installed), "reuse the installed five-row Program"); }
             previous = Some(installed);
         }
-        let sequence: std::vec::Vec<_> = (0..400).collect();
+        let sequence: std::vec::Vec<_> = (0..5000).collect();
         slot.reserve(work, &sequence, 128).unwrap();
         let mut prompt_installed = None;
-        for position in [17, 33, 49] {
+        for position in [17, 33, 49, 260, 276, 4096, 4112] {
             let rows = 260;
             let inputs = unsafe { composition.inputs.stage(&sequence[position as usize..(position + rows) as usize], composition.layout().capacity, position..position + rows) };
             let work = Work { position, count: rows, token: sequence[position as usize],
@@ -254,7 +254,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                     work, bank: &bank, first: 0, rows,
                     known: true, answer: None, reset: false,
                 }]),
-                resident: position == 49, device_plan: false,
+                resident: position >= 49, device_plan: false,
                 operands: &maps, inputs, window: None,
                 native_tail: None,
                 draft: Some(draft), fronts: [const { None }; MAX_WINDOW],
@@ -265,7 +265,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
                 composition.host_pointer(HostBuffer::MtpCopies).cast::<CopyOperands>(), expected.len()) }, expected);
             let key = template_key(&round);
             let installed = unsafe { native.preparation.template.cached(&key, None, None, &[]) }.unwrap().0.unwrap() as *const _;
-            if let Some(previous) = prompt_installed { if position == 49 { assert_ne!(previous, installed); } else { assert_eq!(previous, installed); } }
+            if let Some(previous) = prompt_installed { if position == 49 || position == 260 || position == 4096 { assert_ne!(previous, installed); } else { assert_eq!(previous, installed); } }
             prompt_installed = Some(installed);
         }
         slot.release(work).unwrap();
