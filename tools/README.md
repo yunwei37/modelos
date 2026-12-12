@@ -109,7 +109,10 @@ through the existing launcher, waits up to `--startup-timeout` seconds (180 by
 default) for `/readyz`, then prints the local URL. `--host` defaults to
 127.0.0.1; `--port` selects the listening port. A byte relay forwards both JSON
 and SSE, including legacy `/generate` and `/modelos_stats`, to guest port 8000.
-Upstream HTTP status, headers and response bytes pass through unchanged. An
+Upstream HTTP status, headers and response bytes pass through unchanged.
+The relay adds no CORS or request framing support: configure browser CORS at
+the reverse proxy, buffer chunked request bodies, and remove Expect headers.
+The guest immediately rejects Transfer-Encoding and Expect with HTTP 400. An
 unreachable guest receives a JSON 503 before any upstream bytes are forwarded.
 Ctrl-C closes the listener and guest and returns 130; SIGTERM does the same
 and returns 143. The watchdog and its recovery processes are terminated too.

@@ -290,7 +290,7 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
             let (mut closing, mut keep_alive) = (false, false);
             for header in request.headers {
                 let name = header.name;
-                if name.eq_ignore_ascii_case("transfer-encoding") {
+                if name.eq_ignore_ascii_case("transfer-encoding") || name.eq_ignore_ascii_case("expect") {
                     return Progress::Invalid;
                 }
                 if name.eq_ignore_ascii_case("connection") {

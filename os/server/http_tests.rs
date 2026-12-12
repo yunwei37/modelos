@@ -43,8 +43,10 @@ fn a_control_route_needs_no_body_and_a_doubled_length_is_a_conflict() {
 
 #[test]
 fn transfer_encoding_is_a_framing_conflict_for_the_owner() {
-    let (bytes, have) = head("POST /generate HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n");
-    assert_eq!(http::head(&bytes, have, http::HEAD_BYTES), http::Progress::Invalid);
+    for header in ["Transfer-Encoding: chunked", "Expect: 100-continue", "eXpEcT: custom"] {
+        let (bytes, have) = head(&std::format!("POST /generate HTTP/1.1\r\n{header}\r\n\r\n"));
+        assert_eq!(http::head(&bytes, have, http::HEAD_BYTES), http::Progress::Invalid);
+    }
     for (version, headers, expected) in [("1.1", "", false), ("1.0", "", true),
         ("1.0", "Connection: keep-alive\r\n", false), ("1.1", "Connection: UpGrAdE, ClOsE\r\n", true),
         ("1.1", "Connection: close\r\nConnection: keep-alive\r\n", true)] {
@@ -54,15 +56,6 @@ fn transfer_encoding_is_a_framing_conflict_for_the_owner() {
     }
 }
 
-#[test]
-fn an_sse_frame_is_one_chunk_with_its_size_in_hex() {
-    let mut out = [0u8; 128];
-    out[http::CHUNK_HEAD..http::CHUNK_HEAD + 9].copy_from_slice(b"data: x\n\n");
-    let frame = http::chunk(9, &mut out).unwrap();
-    assert_eq!(&out[frame], b"9\r\ndata: x\n\n\r\n");
-    let mut small = [0u8; 4];
-    assert!(http::chunk(9, &mut small).is_none());
-}
 #[test]
 fn every_lifecycle_route_names_its_verb_and_its_instance() {
     use http::{Name, Route, Verb};
@@ -283,6 +276,7 @@ fn chunks_frame_retained_payloads_in_unpadded_hex() {
     let mut out = [0u8; 64];
     for (payload, expected) in [
         (b"".as_slice(), b"0\r\n\r\n".as_slice()),
+        (b"data: x\n\n", b"9\r\ndata: x\n\n\r\n"),
         (b"xxxxxxxxxxxxxxxx", b"10\r\nxxxxxxxxxxxxxxxx\r\n"),
     ] {
         out[http::CHUNK_HEAD..http::CHUNK_HEAD + payload.len()].copy_from_slice(payload);

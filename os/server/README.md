@@ -188,6 +188,11 @@ no response body. Recognized paths with an unsupported method return a JSON
 405 error and an Allow header. HTTP/1.1 connections persist by default;
 Connection: close sends the current response, discards pipelined successors
 and closes normally. HTTP/1.0 persists only with explicit keep-alive.
+Nonempty request bodies require Content-Length. Transfer-Encoding and Expect headers
+return 400 and close the connection immediately, without waiting for a body;
+proxies must buffer chunked uploads and remove Expect before forwarding.
+Browser CORS requires a reverse proxy: the owner has no OPTIONS preflight
+route or Access-Control response headers.
 `GET /metrics` uses Prometheus text 0.0.4 and exposes owner CPU cycles and
 interrupts, currently accepted connections, live engine requests, successfully
 admitted engine rows and HTTP responses with 4xx/5xx status. Each family has

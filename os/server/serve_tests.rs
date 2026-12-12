@@ -979,6 +979,10 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         let (head, body) = wire.split_once("\r\n\r\n").unwrap();
         assert!(head.contains(status) && head.contains(&std::format!("Content-Length: {bytes}")) && body.is_empty(), "{wire}");
     }
+    for header in ["Expect: 100-continue", "eXpEcT: custom", "Transfer-Encoding: chunked"] {
+        let wire = answered(&std::format!("POST /v1/completions HTTP/1.1\r\n{header}\r\nContent-Length: 100\r\n\r\n"));
+        assert!(wire.starts_with("HTTP/1.1 400 ") && wire.contains("Connection: close\r\n"), "{wire}");
+    }
     let wire = answered("PUT /v1/completions HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}");
     assert!(wire.starts_with("HTTP/1.1 405 ") && wire.contains("Allow: POST\r\n") && wire.contains("method_not_allowed"));
     for path in ["/v1/completions", "/v1/chat/completions"] {
