@@ -463,8 +463,6 @@ pub(crate) struct Walk<'a> {
     #[cfg(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor"))]
     formats: [Option<(modelos_core::engine::cpu::Format, modelos_core::engine::cpu::Layout)>; MAX_LAYERS],
     pub(crate) fills: *const Fills,
-    /// The RAM tier, read for the blobs it already holds (`slot_of`).
-    tier: *const modelos_core::memory::tier::RamTier,
     scratch: *mut Scratch,
     quantized: *mut u8,
     ready: &'a [AtomicU32],
@@ -475,6 +473,9 @@ pub(crate) struct Walk<'a> {
     tail_eligible: bool,
     /// The plan's staging slots bound a layer's PCIe groups.
     staging_cap: usize,
+    /// Source offset, batch size, request and uncounted CPU start across AP turns.
+    pub(super) dispatch: Option<(usize, usize, u32, Option<u64>)>,
+    cpu_count: usize,
 }
 
 /// Mark the residency table's entries past the cache's `filled` slots as
@@ -604,7 +605,6 @@ impl<'a> Walk<'a> {
             #[cfg(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor"))]
             formats,
             fills: &filler.fills,
-            tier: &filler.fills.source.tier,
             scratch,
             quantized: unsafe { composition.host_pointer(HostBuffer::Input)
                 .add(composition.layout().capacity as usize * width * 4) },
@@ -613,6 +613,8 @@ impl<'a> Walk<'a> {
                 composition.layout().capacity as usize) },
             tail_eligible: false,
             staging_cap: plan.staging_cap as usize,
+            dispatch: None,
+            cpu_count: 0,
         };
         // The device plan reads each slot's offset beside the residency table.
         let offsets = view(residency.offsets_va(), u64::from(residency.layers) * u64::from(residency.experts) * 8)?
@@ -648,42 +650,39 @@ impl<'a> Walk<'a> {
         walk.tail_eligible = resident < total && resident * 10 < total * 9;
         Ok(walk)
     }
-    /// The GPU address of (`layer`, `expert`)'s blob where the pool holds it
-    /// in a chunk the GPU maps and keeps it.
-    pub(crate) fn pool_gpu(&self, layer: u32, expert: u32) -> Option<u64> {
-        unsafe { &*self.tier }.kept_gpu(layer, expert).map(|gpu| gpu.0)
-    }
     /// A helper's walk: the same views, its own scratch.
     pub(crate) fn helper(&self, scratch: *mut Scratch) -> Self {
         Self { scratch, ..*self }
     }
-    /// Stream the ordered layer sources through the existing RAM tier. Each
-    /// blob releases its CPU readers as its parts land, beside later reads.
-    /// The next batch reuses slots only after both readers and writers drain.
-    pub(crate) fn dispatch(&self, step: u32, mut experts: &[u32], rows: Share, mut prepared: Option<(usize, u32, u64)>) -> Result<()> {
+    /// Stream ordered sources through the existing RAM tier, landing CPU work in place.
+    /// Pending returns false with the original keys and rows pinned across AP turns.
+    /// Reuse slots only after both source writers and CPU readers drain.
+    pub(crate) fn dispatch(&mut self, step: u32, experts: &[u32], rows: Share) -> Result<bool> {
         let fills = unsafe { &*self.fills };
         let source = &fills.source;
-        while !experts.is_empty() {
-            let (n, request, started) = prepared.take()
-                .map_or_else(|| fills.begin_dispatch(step, experts, rows), Ok)?;
-            self.mark(step, 3, n);
-            let board = fills.board.load(Ordering::Acquire);
-            let jobs = fills.board_jobs.load(Ordering::Relaxed) >> 1;
-            while fills.board_done.load(Ordering::Acquire) < jobs {
-                fills.take(board >> 32, |step, slot, expert, rows, batch| self.compute(step, slot, expert, rows, batch));
-                unsafe { modelos_core::platform::wait::mos_role_wait_word(fills.board_done.as_ptr(), jobs, 4096); }
+        let mut offset = self.dispatch.map_or(0, |batch| batch.0);
+        while offset < experts.len() {
+            let (first, n, request, started) = self.dispatch.map_or_else(||
+                fills.begin_dispatch(step, &experts[offset..], rows)
+                    .map(|(n, request, started)| (offset, n, request, Some(started))), Ok)?;
+            self.dispatch = Some((first, n, request, started));
+            fills.progress.store(step << 16 | 3 << 8 | n as u32 & 0xff, Ordering::Relaxed);
+            fills.take(fills.board.load(Ordering::Acquire) >> 32,
+                |step, slot, expert, rows, batch| self.compute(step, slot, expert, rows, batch));
+            if fills.board_done.load(Ordering::Acquire) < fills.board_jobs.load(Ordering::Acquire) >> 1 { return Ok(false); }
+            if let Some(started) = started {
+                fills.pool_ns.fetch_add(super::runtime::now_ns().saturating_sub(started), Ordering::Relaxed);
+                fills.pool_jobs.fetch_add(experts[first..first + n].iter().filter(|&&e| unsafe { rows.counts.add(e as usize).read() } != 0).count() as u64, Ordering::Relaxed);
+                self.dispatch = Some((first, n, request, None));
             }
-            fills.pool_ns.fetch_add(super::runtime::now_ns().saturating_sub(started), Ordering::Relaxed);
-            fills.pool_jobs.fetch_add(experts[..n].iter().filter(|&&e| unsafe { rows.counts.add(e as usize).read() } != 0).count() as u64, Ordering::Relaxed);
-            while source.quiet.load(Ordering::Acquire) != request {
-                unsafe { modelos_core::platform::wait::mos_role_wait_word(source.quiet.as_ptr(), request, 4096); }
-            }
+            if source.quiet.load(Ordering::Acquire) != request { return Ok(false); }
+            self.dispatch = None;
             if source.failed.load(Ordering::Acquire) != 0 || fills.board_jobs.load(Ordering::Acquire) & 1 != 0 {
                 return Err(Error::Engine);
             }
-            experts = &experts[n..];
+            offset = first + n;
         }
-        Ok(())
+        Ok(true)
     }
 
     /// The preceding layer drained; helpers elect one input producer per row.
@@ -697,7 +696,7 @@ impl<'a> Walk<'a> {
     fn compute(&self, step: u32, slot: usize, expert: i32, rows: Share, batch: Rows) -> Result<()> {
         let (format, layout) = self.formats[step as usize].unwrap();
         let blob = unsafe {
-            let blob = (*self.tier)
+            let blob = (*self.fills).source.tier
                 .slot_address(slot as u32)
                 .ok_or(Error::Invalid)?;
             core::slice::from_raw_parts(blob, layout.blob_bytes)
@@ -757,13 +756,6 @@ impl<'a> Walk<'a> {
         }
         core::task::Poll::Ready(result)
     }
-    /// Where the walk is: `step << 16 | phase << 8 | slot`.
-    fn mark(&self, step: u32, phase: u32, slot: usize) {
-        unsafe { &*self.fills }.progress.store(
-            step << 16 | phase << 8 | (slot as u32 & 0xff),
-            Ordering::Relaxed,
-        );
-    }
     /// Advance the same round ticket when its next routed layer is ready.
     /// Pending keeps the AP available to its other registered queues.
     fn walk_round(&mut self, kernel: u64, args: u64, rows: Rows) -> core::task::Poll<Result<()>> {
@@ -773,8 +765,8 @@ impl<'a> Walk<'a> {
         let body = (kernel == PROMPT).then(|| unsafe {
             &*(args as *const super::runtime::PromptBody<'_>)
         });
-        // A prefetched source failure still owes the accepted COPY its fence.
-        let copying = body.is_some_and(|body| body.groups.get().is_some());
+        // Pending source/CPU work and COPY drain before reporting source failure.
+        let copying = self.dispatch.is_some() || body.is_some_and(|body| body.groups.get().is_some());
         let fills = unsafe { &*self.fills };
         if !copying {
             if let Poll::Ready(result) = fills.poll_ple() { result?; }
@@ -799,125 +791,127 @@ impl<'a> Walk<'a> {
             if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
                 return Poll::Pending;
             }
+            fills.progress.store(k << 16 | 1 << 8, Ordering::Relaxed);
             if let Some(body) = body {
-                self.mark(k, 1, 0);
                 if !unsafe { body.step(self, k, rows.count) }? { return Poll::Pending; }
             } else {
-                self.walk_step(k, rows)?;
+                if !self.walk_step(k, rows)? { return Poll::Pending; }
             }
             fills.walked.store(k + 1, Ordering::Release);
         }
     }
 
-    fn walk_step(&mut self, step: u32, rows: Rows) -> Result<()> {
-        self.mark(step, 1, 0);
-        let n = rows.count as usize * self.top_k as usize;
-        let fills = unsafe { &*self.fills };
-        let tail = fills.round_tail.load(Ordering::Relaxed) as usize;
-        let policy = unsafe { self.composition.join_bank().layer(step) };
-        let (_, mut tables) = unsafe { self.composition.routing(rows.count) };
-        let mut misses = [0u32; MAX_MISSES];
-        let (groups, mut entries, mut missed) = unsafe {
-            join::resident_rows(
-                policy,
-                join::ResidentRows {
-                    ids: core::slice::from_raw_parts(self.ids, n),
-                    resident: self.resident_view, layer: step,
-                    pointers: core::slice::from_raw_parts_mut(self.ptr, self.cap as usize),
-                    starts: core::slice::from_raw_parts_mut(self.start, self.cap as usize + 1),
-                    destinations: core::slice::from_raw_parts_mut(self.dst, self.cap as usize),
-                    tokens: core::slice::from_raw_parts_mut(self.tok, self.cap as usize),
-                },
-                &mut tables, self.top_k,
-                &mut misses,
-            )
-        }?;
-        let counts = &*tables.counts;
-        // The adaptive tier's counts (Strata's `expert_pool_dispatch_multi`):
-        // every routed (token, Expert) of a decode round adds one.
-        if fills.round_decode.load(Ordering::Relaxed) != 0 {
-            if let Some(usage) = unsafe { (*self.tier).usage() } {
-                let row = step as usize * self.experts as usize;
-                for (usage, &count) in usage[row..].iter_mut().zip(counts) {
-                    *usage += count as f32;
+    fn walk_step(&mut self, step: u32, rows: Rows) -> Result<bool> {
+        if self.dispatch.is_none() {
+            let n = rows.count as usize * self.top_k as usize;
+            let fills = unsafe { &*self.fills };
+            let tail = fills.round_tail.load(Ordering::Relaxed) as usize;
+            let policy = unsafe { self.composition.join_bank().layer(step) };
+            let (_, mut tables) = unsafe { self.composition.routing(rows.count) };
+            let mut misses = [0u32; MAX_MISSES];
+            let (groups, mut entries, mut missed) = unsafe {
+                join::resident_rows(
+                    policy,
+                    join::ResidentRows {
+                        ids: core::slice::from_raw_parts(self.ids, n),
+                        resident: self.resident_view, layer: step,
+                        pointers: core::slice::from_raw_parts_mut(self.ptr, self.cap as usize),
+                        starts: core::slice::from_raw_parts_mut(self.start, self.cap as usize + 1),
+                        destinations: core::slice::from_raw_parts_mut(self.dst, self.cap as usize),
+                        tokens: core::slice::from_raw_parts_mut(self.tok, self.cap as usize),
+                    },
+                    &mut tables, self.top_k,
+                    &mut misses,
+                )
+            }?;
+            let counts = &*tables.counts;
+            // The adaptive tier's counts (Strata's `expert_pool_dispatch_multi`):
+            // every routed (token, Expert) of a decode round adds one.
+            if fills.round_decode.load(Ordering::Relaxed) != 0 {
+                if let Some(usage) = unsafe { (*self.fills).source.tier.usage() } {
+                    let row = step as usize * self.experts as usize;
+                    for (usage, &count) in usage[row..].iter_mut().zip(counts) {
+                        *usage += count as f32;
+                    }
                 }
             }
-        }
-        // The route tail skip (Strata's `expert_pool_dispatch_multi`,
-        // `STRATA_ROUTE_TAIL_SKIP`): a missed Expert that every row of a
-        // one-Request decode window routes at rank `tail` or lower is
-        // neither read nor computed. Its rows stay zero, so it adds nothing,
-        // and the other Experts keep the weights the router gave them (no
-        // renormalisation).
-        if policy.strategy == modelos_core::model::join::Strategy::Probe
-            && tail != 0 && self.tail_eligible && missed != 0 {
-            let top_k = self.top_k as usize;
-            let mut kept = 0usize;
-            let share = self.window();
-            for k in 0..missed {
-                let rows = unsafe { share.rows(misses[k] as usize) };
-                if rows.clone().all(|(_, i)| i % top_k >= tail) {
-                    for (_, i) in rows {
-                        unsafe {
-                            core::ptr::write_bytes(self.ymiss.add(i * self.width), 0, self.width)
-                        };
+            // The route tail skip (Strata's `expert_pool_dispatch_multi`,
+            // `STRATA_ROUTE_TAIL_SKIP`): a missed Expert that every row of a
+            // one-Request decode window routes at rank `tail` or lower is
+            // neither read nor computed. Its rows stay zero, so it adds nothing,
+            // and the other Experts keep the weights the router gave them (no
+            // renormalisation).
+            if policy.strategy == modelos_core::model::join::Strategy::Probe
+                && tail != 0 && self.tail_eligible && missed != 0 {
+                let top_k = self.top_k as usize;
+                let mut kept = 0usize;
+                let share = self.window();
+                for k in 0..missed {
+                    let rows = unsafe { share.rows(misses[k] as usize) };
+                    if rows.clone().all(|(_, i)| i % top_k >= tail) {
+                        for (_, i) in rows {
+                            unsafe {
+                                core::ptr::write_bytes(self.ymiss.add(i * self.width), 0, self.width)
+                            };
+                        }
+                    } else {
+                        misses[kept] = misses[k];
+                        kept += 1;
                     }
-                } else {
-                    misses[kept] = misses[k];
-                    kept += 1;
                 }
+                missed = kept;
             }
-            missed = kept;
+            // Already-kept PCIe sources stay pinned through the Program's reads;
+            // CPU source streaming cannot evict them.
+            unsafe {
+                self.start.add(groups).write_volatile(entries as i32);
+            }
+            let (cpu, fetches) = unsafe {
+                join::probe_rows(
+                    policy,
+                    join::ProbeRows {
+                        layer: step,
+                        misses: &mut misses[..missed],
+                        room: self.staging_cap.min(64),
+                        pending: &fills.pending,
+                        pending_state: &fills.pending_state,
+                        resident: self.resident_view,
+                        counts,
+                    },
+                    |expert| fills.source.tier.kept_gpu(step, expert).map(|gpu| gpu.0),
+                    |q, expert, blob, into| {
+                        self.ptr2.add(q).write_volatile(blob);
+                        self.dst2.add(q).write_volatile(into);
+                        self.start2.add(q).write_volatile(entries as i32);
+                        for (token, i) in self.window().rows(expert as usize) {
+                            self.dst.add(entries).write_volatile(i as i32);
+                            self.tok.add(entries).write_volatile(token as i32);
+                            entries += 1;
+                        }
+                        Ok(())
+                    },
+                )
+            }?;
+            let cpu = &misses[fetches..fetches + cpu];
+            if !cpu.is_empty() { self.open_inputs(rows.count); }
+            self.dispatch = (!cpu.is_empty()).then(|| fills.begin_dispatch(step, cpu, self.window()))
+                .transpose()?.map(|(n, request, started)| (0, n, request, Some(started)));
+            self.cpu_count = cpu.len();
+            unsafe { core::ptr::copy_nonoverlapping(cpu.as_ptr(), self.composition.host_pointer(HostBuffer::Order).cast(), cpu.len()); }
+            unsafe {
+                self.start2.add(fetches).write_volatile(entries as i32);
+                self.counts.write_volatile(groups as i32);
+                self.counts.add(1).write_volatile(entries as i32);
+                self.counts.add(2).write_volatile(fetches as i32);
+            }
+            fence(Ordering::SeqCst);
+            unsafe {
+                (*self.flag_a).store(step + 1, Ordering::Release);
+                (*self.flag_b).store(step + 1, Ordering::Release);
+            }
         }
-        // Already-kept PCIe sources stay pinned through the Program's reads;
-        // CPU source streaming cannot evict them.
-        unsafe {
-            self.start.add(groups).write_volatile(entries as i32);
-        }
-        let (cpu, fetches) = unsafe {
-            join::probe_rows(
-                policy,
-                join::ProbeRows {
-                    layer: step,
-                    misses: &mut misses[..missed],
-                    room: self.staging_cap.min(64),
-                    pending: &fills.pending,
-                    pending_state: &fills.pending_state,
-                    resident: self.resident_view,
-                    counts,
-                },
-                |expert| self.pool_gpu(step, expert),
-                |q, expert, blob, into| {
-                    self.ptr2.add(q).write_volatile(blob);
-                    self.dst2.add(q).write_volatile(into);
-                    self.start2.add(q).write_volatile(entries as i32);
-                    for (token, i) in self.window().rows(expert as usize) {
-                        self.dst.add(entries).write_volatile(i as i32);
-                        self.tok.add(entries).write_volatile(token as i32);
-                        entries += 1;
-                    }
-                    Ok(())
-                },
-            )
-        }?;
-        let cpu = &misses[fetches..fetches + cpu];
-        if !cpu.is_empty() { self.open_inputs(rows.count); }
-        let prepared = (!cpu.is_empty()).then(|| fills.begin_dispatch(step, cpu, self.window())).transpose()?;
-        unsafe {
-            self.start2.add(fetches).write_volatile(entries as i32);
-            self.counts.write_volatile(groups as i32);
-            self.counts.add(1).write_volatile(entries as i32);
-            self.counts.add(2).write_volatile(fetches as i32);
-        }
-        fence(Ordering::SeqCst);
-        unsafe {
-            (*self.flag_a).store(step + 1, Ordering::Release);
-            (*self.flag_b).store(step + 1, Ordering::Release);
-        }
-        self.mark(step, 2, cpu.len());
-        self.dispatch(step, cpu, self.window(), prepared)?;
-        self.mark(step, 5, missed);
-        Ok(())
+        let cpu = unsafe { core::slice::from_raw_parts(self.composition.host_pointer(HostBuffer::Order).cast(), self.cpu_count) };
+        self.dispatch(step, cpu, self.window())
     }
 }
 

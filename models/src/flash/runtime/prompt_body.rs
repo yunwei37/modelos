@@ -39,8 +39,8 @@ pub(crate) struct PromptBody<'a> {
     #[cfg(target_os = "linux")]
     pub(in crate::flash::runtime) vendor_copy: UnsafeCell<Option<crate::linux::VendorCopy<'a>>>,
     pub(crate) ticket: Cell<Ticket>,
-    // Some(gpu) retains source preparation; None retains only the CPU-tail COPY.
-    pub(crate) groups: Cell<Option<(Summary, Option<u32>, Option<(usize, u32, u64)>)>>,
+    // Some(n) owes n source copies; Some(0) awaits CPU; None owes the CPU-tail COPY.
+    pub(crate) groups: Cell<Option<(Summary, Option<u32>)>>,
 }
 
 impl<'a> PromptBody<'a> {
@@ -77,7 +77,7 @@ impl<'a> PromptBody<'a> {
         let policy = c.join_bank().layer(layer);
         let list = (&*c.host_pointer(HostBuffer::Prelude).cast::<PreludeCopies>()).list.get().cast::<CopyOperands>();
         let cached = self.groups.get();
-        let (summary, gpu, mut prepared) = if let Some(groups) = cached { groups } else {
+        let (summary, gpu) = if let Some(groups) = cached { groups } else {
             let (ids, mut tables) = c.routing(rows);
             let summary = tables.build(ids, g.top_k, policy, false)?;
             let ring = c.device(DeviceBuffer::StreamRing).address();
@@ -91,7 +91,7 @@ impl<'a> PromptBody<'a> {
                 let address = if policy.target(expert) == Target::Probe {
                     let address = ring + gpu as u64 * blob_bytes;
                     *list.get_mut(gpu).ok_or(Error::Capacity)? = CopyOperands {
-                        source: walk.pool_gpu(layer, expert).ok_or(Error::State)?,
+                        source: (&*walk.fills).source.tier.kept_gpu(layer, expert).ok_or(Error::State)?.0,
                         destination: address,
                         bytes: u32::try_from(blob_bytes).map_err(|_| Error::Capacity)?,
                     };
@@ -107,7 +107,7 @@ impl<'a> PromptBody<'a> {
             }
             starts.add(groups).write(summary.gpu_rows);
             c.host_pointer(HostBuffer::GroupCounts).cast::<u32>().write(groups as u32);
-            (summary, Some(gpu as u32), None)
+            (summary, Some(gpu as u32))
         };
         let cpu = core::slice::from_raw_parts(c.host_pointer(HostBuffer::Order).cast::<u32>()
             .add(summary.gpu_experts), summary.experts - summary.gpu_experts);
@@ -117,21 +117,23 @@ impl<'a> PromptBody<'a> {
         };
         if cached.is_none() {
             if summary.cpu_rows != 0 { walk.open_inputs(rows); }
-            prepared = (!cpu.is_empty()).then(|| (&*walk.fills).begin_dispatch(layer, cpu, share)).transpose()?;
-            self.groups.set(Some((summary, gpu, prepared)));
+            walk.dispatch = (!cpu.is_empty()).then(|| (&*walk.fills).begin_dispatch(layer, cpu, share))
+                .transpose()?.map(|(n, request, started)| (0, n, request, Some(started)));
+            self.groups.set(Some((summary, gpu)));
         }
         if let Some(gpu) = gpu {
             if gpu != 0 && !self.copy(&Move::EMPTY.listed(list as u64, gpu))? { return Ok(false); }
+            self.groups.set(Some((summary, Some(0))));
             fence(Ordering::SeqCst);
             (*walk.flag_a).store(layer + 1, Ordering::Release);
-            walk.dispatch(layer, cpu, share, prepared)?;
+            if !walk.dispatch(layer, cpu, share)? { return Ok(false); }
             let bytes = self.model.experts().format(layer).map_err(|_| Error::Invalid)?.n as u64 * 4;
             list.write(CopyOperands {
                 source: c.host(HostBuffer::Routed).address() + u64::from(summary.gpu_rows) * bytes,
                 destination: c.device(DeviceBuffer::Routed).address() + u64::from(summary.gpu_rows) * bytes,
                 bytes: (u64::from(summary.cpu_rows) * bytes) as u32,
             });
-            self.groups.set(Some((summary, None, None)));
+            self.groups.set(Some((summary, None)));
         }
         if summary.cpu_rows != 0 && !self.copy(&Move::EMPTY.listed(list as u64, 1))? { return Ok(false); }
         self.groups.set(None);

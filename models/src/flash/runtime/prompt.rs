@@ -149,6 +149,9 @@ impl<'a> FlashSlot<'a> {
                     (b" rows=", u64::from(rows)),
                     (b" bank=", u64::from(bank.selected())),
                     (b" reset=", u64::from(reset)),
+                    (b" pool_ns=", self.filler.fills.pool_ns.load(core::sync::atomic::Ordering::Relaxed)),
+                    (b" pool_jobs=", self.filler.fills.pool_jobs.load(core::sync::atomic::Ordering::Relaxed)),
+                    (b" resident=", u64::from(self.filler.resident.get())),
                 ],
             );
             unsafe { modelos_core::log::trace::step_objects(serial, operands) };

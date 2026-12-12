@@ -585,9 +585,12 @@ batches under the original atomic fence and claim protocol. Completed entries
 are not searched again for each later batch. Prompt GPU groups retain each
 Expert's full interval; the grouped kernels stage eight rows at a time internally.
 Resident and fetched decode outputs are written directly by the GPU down kernel;
-only explicitly skipped CPU rows are zeroed by the worker.
+only explicitly skipped CPU rows are zeroed by the worker. The layer walk retains
+its current batch across Pending AP turns, letting other Instance rings and
+platform rendezvous run while CPU/source completion is pending.
 
-The existing `TRACE_STEP` records prefill and window positions, rows and banks.
+The existing `TRACE_STEP` records prefill and window positions, rows, banks,
+resident experts and cumulative CPU/source pool time and expert jobs.
 `TRACE_FLASH_LAYER` identifies the layer after PLE and its route doorbell are
 ready, before CPU source/COPY work, without repeating on pending COPY polls.
 Ordinary serving records the existing `ROLE_ROUND_PROFILE` fields at the first
