@@ -108,9 +108,9 @@ fits inside the current Instance share. Selection drains compute and prefix
 work, transfers borrowed staging ownership to the tensor allocation, and copies
 through a temporary alias before replacing the original VA. The original
 Mapping stays pinned through COPY, replacement and alias retirement fences.
-No heat sample or new timer is needed. Pending lifecycle placements and the
-occupied activation pipeline take priority over promotion. A park after staging
-ownership transferred follows the existing cold-reader path. Weight movement
+No heat sample or new timer is needed. A pending placement holds only its own
+owner; other Ready owners can promote within their shares while activation
+progresses. A park after staging ownership transferred uses the cold-reader path. Weight movement
 is recorded as `ROLE_WEIGHT_BLOCK`; access-counter KV records stay separate.
 Native admission sizes a finite share independently of transient free VRAM,
 less its held objects and upcoming code/local allocations. The same physical

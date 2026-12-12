@@ -269,9 +269,8 @@ impl Owner {
                 images.serve_faults(space, &faults[..drained]);
             }
         }
-        let weights = matches!(self.creation_state(), crate::image::activation::registration::CreationState::Vacant);
         let block = match (self.retained_activations.as_mut(), self.gpu_space.as_mut()) {
-            (Some(images), Some(Ok(_))) => match self.copies.place_blocks(images, weights) {
+            (Some(images), Some(Ok(_))) => match self.copies.place_blocks(images) {
                 Ok(progress) => progress,
                 Err(code) => {
                     crate::log::note(b"ROLE_MEMORY_BLOCK move_refused code=", &[(b"", code as u64)]);

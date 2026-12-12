@@ -963,20 +963,18 @@ impl Retained {
     /// One placement-table change at a time on the shared COPY pool. A hold
     /// requested while compute runs drains at its ordinary completion hook.
     pub(crate) unsafe fn block_placement(
-        &mut self, only: Option<u64>, weights: bool, kv: bool,
+        &mut self, only: Option<u64>, kv: bool,
     ) -> Option<(u64, &'static crate::gpu::page_tables::Mapping, crate::memory::Tier)> {
         use crate::engine::{objects::InstanceState, owner::registry};
-        let weights = weights && !self.slots.iter().any(|owner|
-            registry::get(owner.instance).is_ok_and(|i| i.placement_request().is_some()));
         for owner in self.slots.iter_mut().filter(|owner| owner.suspended.is_none() && only.is_none_or(|id| owner.instance == id)
             && owner.down.is_none() && owner.shrinking.is_none() && owner.operation.is_none()
             && !owner.growing)
         {
             let Ok(instance) = registry::get(owner.instance) else { continue };
-            if instance.state != InstanceState::Ready || instance.engine.training_active() { continue }
+            if instance.state != InstanceState::Ready || instance.engine.training_active() || instance.placement_request().is_some() { continue }
             let Some(resources) = owner.resources.as_ref() else { continue };
             let share = registry::vram_share(owner.instance).unwrap_or(0);
-            if let (true, Some(upload), Some(body)) = (weights, owner.upload.as_mut(), owner.body.as_mut()) {
+            if let (Some(upload), Some(body)) = (owner.upload.as_mut(), owner.body.as_mut()) {
                 if let Some(mapping) = upload.weight_placement(body, share, only.is_some()) {
                     return Some((owner.instance, mapping, crate::memory::Tier::Vram));
                 }
