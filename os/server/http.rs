@@ -278,6 +278,7 @@ pub fn head(bytes: &[u8], have: usize, capacity: usize) -> Progress<'_> {
             let (Some(method), Some(path)) = (request.method, request.path) else {
                 return Progress::Invalid;
             };
+            let path = path.split_once('?').map_or(path, |(path, _)| path);
             let route = route_of(method, path).unwrap_or(Route::Unknown);
             let name = match route {
                 Route::Model => path[b"/v1/models/".len()..].as_bytes(),

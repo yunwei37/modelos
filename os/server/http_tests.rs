@@ -17,7 +17,7 @@ fn head(text: &str) -> (std::vec::Vec<u8>, usize) {
 fn a_complete_generate_head_carries_the_two_scheduling_headers() {
     for (headers, deadline, interval) in [
         ("X-Deadline-Ms: 2000\r\nX-Token-Interval-Ms: 100\r\n", Some(2000), Some(100)),
-        ("x-deadline-ms: 0\r\n", Some(0), None),
+        ("x-deadline-ms: 0\r\ncOnTeNt-TyPe: application/json; charset=utf-8\r\n", Some(0), None),
         ("", None, None),
         ("X-Deadline-Ms: soon\r\nX-Token-Interval-Ms: fast\r\n", None, None),
         ("X-Deadline-Ms: 1\r\nX-Deadline-Ms: 2\r\n", None, None),
@@ -134,10 +134,10 @@ fn the_harness_routes_and_unknown_paths() {
         ("POST /generate/5 HTTP/1.1", Route::Generate(5)),
         ("POST /v1/completions HTTP/1.1", Route::OpenAi(false)),
         ("POST /v1/chat/completions HTTP/1.1", Route::OpenAi(true)),
-        ("GET /v1/models HTTP/1.1", Route::Models), ("GET /v1/models/fixture HTTP/1.1", Route::Model),
+        ("GET /v1/models?limit=10 HTTP/1.1", Route::Models), ("GET /v1/models/fixture?key=value HTTP/1.1", Route::Model),
         ("GET /healthz HTTP/1.1", Route::Health), ("HEAD /healthz HTTP/1.1", Route::Health),
         ("GET /readyz HTTP/1.1", Route::Ready), ("HEAD /readyz HTTP/1.1", Route::Ready),
-        ("GET /metrics HTTP/1.1", Route::Metrics), ("HEAD /v1/models/fixture HTTP/1.1", Route::Model),
+        ("GET /metrics?name[]=modelos_active_requests HTTP/1.1", Route::Metrics), ("HEAD /v1/models/fixture HTTP/1.1", Route::Model),
     ]);
     routes(&[("POST /server_info HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")),
         ("POST /v1/models/fixture HTTP/1.1", Route::MethodNotAllowed("GET, HEAD")), ("GET /flush_cache HTTP/1.1", Route::MethodNotAllowed("POST")), ("GET /generate HTTP/1.1", Route::MethodNotAllowed("POST")),
@@ -152,7 +152,7 @@ fn the_harness_routes_and_unknown_paths() {
         b"POST /modelos_gpu_path/captured HTTP/1.1",
         b"POST /modelos_gpu_path/native HTTP/1.1",
         b"POST /modelos_gpu_path/sideways HTTP/1.1",
-        b"GET /nowhere HTTP/1.1",
+        b"GET /v1/chat/completions/ HTTP/1.1",
         b"POST /modelos/control/drain HTTP/1.1",
     ] {
         let route = http::route(line);

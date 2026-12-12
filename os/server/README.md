@@ -160,6 +160,7 @@ One choice is served per request (`n: 1` or null). Optional
 has no random sampling to seed. Chat accepts `logprobs: false`; requested
 probabilities remain unsupported. Completion prompt
 batches, token-ID prompts and non-string message content return 400.
+Chat messages may contain an empty string in `content`.
 
 The API defaults to one JSON response with prompt/completion/total usage.
 `stream: true` selects SSE deltas and the original `[DONE]` terminator;
@@ -186,7 +187,10 @@ Legacy `/generate` retains its original waiting/admission and SSE dialect.
 200 when a registered Instance is Ready, otherwise 503 with the standard error
 envelope. Neither drives work. HEAD sends the same status and Content-Length as GET, with
 no response body. Recognized paths with an unsupported method return a JSON
-405 error and an Allow header. HTTP/1.1 connections persist by default;
+405 error and an Allow header. HTTP/1.1 connections persist by default.
+Header names are case insensitive; JSON bodies also accept
+`Content-Type: application/json; charset=utf-8`. Query strings do not change
+routing; trailing slashes and unknown paths return the JSON 404 error envelope.
 Connection: close sends the current response, discards pipelined successors
 and closes normally. HTTP/1.0 persists only with explicit keep-alive.
 Nonempty request bodies require Content-Length. Transfer-Encoding and Expect headers

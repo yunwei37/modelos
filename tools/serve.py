@@ -16,15 +16,11 @@ from tools.watchdog import fetch, recovery_command, stop_group, termination_sign
 
 
 async def forward(reader, writer):
-    try:
-        while data := await reader.read(65536):
-            writer.write(data)
-            await writer.drain()
-        if writer.can_write_eof():
-            writer.write_eof()
-    except (OSError, asyncio.CancelledError):
-        writer.close()
-        raise
+    while data := await reader.read(65536):
+        writer.write(data)
+        await writer.drain()
+    if writer.can_write_eof():
+        writer.write_eof()
 
 
 async def serve(args, settings, directory):
@@ -82,7 +78,9 @@ async def serve(args, settings, directory):
                 if args.watchdog:
                     with (directory / 'watchdog.jsonl').open('x') as log:
                         watchdog = subprocess.Popen(settings['watchdog_argv'], stdout=log, stderr=log, start_new_session=True)
-                print(json.dumps(dict(url=settings['url'], evidence=str(directory), status='ready')), flush=True)
+                print(json.dumps(dict(url=settings['url'], evidence=str(directory), status='ready',
+                    endpoints={path: settings['url'] + path for path in
+                               ('/v1/models', '/v1/chat/completions', '/healthz', '/readyz', '/metrics')})), flush=True)
                 while vm.poll() is None:
                     if watchdog and watchdog.poll() is not None:
                         raise RuntimeError(f'Watchdog exited; see {directory / "watchdog.jsonl"}')

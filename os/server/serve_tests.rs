@@ -973,7 +973,7 @@ fn training_control_waits_for_its_complete_body_before_admission() {
 #[test]
 fn probes_metrics_and_api_errors_use_the_original_transport() {
     let _serial = crate::platform::objects::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    for (path, status, bytes) in [("/healthz", "200 OK", 2), ("/readyz", "503 Service Unavailable", 103),
+    for (path, status, bytes) in [("/healthz?probe=lb", "200 OK", 2), ("/readyz", "503 Service Unavailable", 103),
         ("/v1/models/%+1", "400 Bad Request", 136)] {
         let wire = answered(&std::format!("HEAD {path} HTTP/1.1\r\n\r\n"));
         let (head, body) = wire.split_once("\r\n\r\n").unwrap();
@@ -1013,7 +1013,7 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         std::println!("API_RESPONSE_BEGIN\n{wire}\nAPI_RESPONSE_END");
         if route == http::Route::Metrics {
             std::println!("PROMETHEUS_SCRAPE_BEGIN\n{}PROMETHEUS_SCRAPE_END", wire.split_once("\r\n\r\n").unwrap().1);
-            assert!(wire.contains("Content-Type: text/plain; version=0.0.4"));
+            assert!(wire.contains("Content-Type: text/plain; version=0.0.4; charset=utf-8\r\n"));
             for (name, kind) in [("cpu_cycles_total", "counter"), ("interrupts_total", "counter"),
                 ("requests_admitted_total", "counter"), ("requests_rejected_total", "counter"), ("active_requests", "gauge"), ("instances", "gauge")] {
                 assert!(wire.contains(&std::format!("# HELP modelos_{name} ")) && wire.contains(&std::format!("# TYPE modelos_{name} {kind}\n")));
