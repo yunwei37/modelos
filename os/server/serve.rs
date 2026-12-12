@@ -957,7 +957,7 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                     http::BAD_REQUEST,
                     write!(&mut json, "{{\"error\":\"context_exceeded\",\"instance\":{instance},\"state_tokens\":{tokens},\"max_state_tokens\":{ceiling}}}"),
                 ),
-                Some(Refusal::TooLarge) if !matches!(c.route, http::Route::OpenAi(_) | http::Route::Model) => (http::TOO_LARGE, json.write_str("{\"error\":\"request_too_large\"}")),
+                Some(Refusal::TooLarge) if matches!(c.route, http::Route::Generate(_)) => (http::TOO_LARGE, json.write_str("{\"error\":\"request_too_large\"}")),
                 Some(refusal) => {
                     let (status, kind, code, message) = match refusal {
                         Refusal::Busy | Refusal::KvState { .. } => (http::TOO_MANY, "rate_limit_error", "capacity_exceeded", "Request capacity is exhausted"),

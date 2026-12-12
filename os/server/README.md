@@ -185,6 +185,8 @@ return the same 400 error envelope. EOF before a complete head or declared body
 returns 400 and closes the connection; an open connection can still supply the
 remaining bytes of a fragmented request.
 Bodies over 4 MiB return 413 with `request_too_large` before allocating body storage.
+Model-list, health, readiness, metrics and stats routes use the same structured
+error object for oversized bodies. `/generate` keeps its legacy string error.
 Legacy `/generate` retains its original waiting/admission and SSE dialect.
 
 `GET /healthz` and `HEAD /healthz` return 200 while the owner serves HTTP.

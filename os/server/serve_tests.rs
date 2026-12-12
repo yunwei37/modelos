@@ -985,9 +985,9 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
     }
     let wire = answered("PUT /v1/completions HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}");
     assert!(wire.starts_with("HTTP/1.1 405 ") && wire.contains("Allow: POST\r\n") && wire.contains("method_not_allowed"));
-    for path in ["/v1/completions", "/v1/chat/completions"] {
+    for path in ["/v1/completions", "/v1/chat/completions", "/v1/models", "/v1/models/example", "/healthz", "/readyz", "/metrics", "/modelos_stats"] {
         let wire = answered(&std::format!("POST {path} HTTP/1.1\r\nContent-Length: {}\r\n\r\n", http::BODY_BYTES + 1));
-        assert!(wire.starts_with("HTTP/1.1 413 ") && wire.contains("\"code\":\"request_too_large\""), "{wire}");
+        assert!(wire.starts_with("HTTP/1.1 413 ") && wire.contains("\"code\":\"request_too_large\"") && wire.contains("\"type\":\"invalid_request_error\""), "{wire}");
     }
     let mut p = Peer::new(4);
     let (client, _) = p.connect();
