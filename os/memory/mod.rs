@@ -446,8 +446,8 @@ impl<const O: usize, const R: usize> ObjectMemory<O, R> {
         assert!(O <= u32::MAX as usize);
         Self {
             namespace,
-            entries: [Entry::EMPTY; O],
-            pools: [const { RangeAllocator::new() }; 3],
+            entries: const { [Entry::EMPTY; O] },
+            pools: const { [const { RangeAllocator::new() }; 3] },
             holds: [(0, 0); HOLDS],
             shares: alloc::vec::Vec::new(),
             acting: 0,
