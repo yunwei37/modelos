@@ -38,7 +38,7 @@ async def serve(args, settings, directory):
         except OSError:
             if peer is None:
                 body = b'{"error":{"message":"Guest connection failed","type":"server_error","param":null,"code":"model_unavailable"}}'
-                writer.write(f'HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {len(body)}\r\n\r\n'.encode() + body)
+                writer.write(f'HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nRetry-After: 1\r\nConnection: close\r\nContent-Length: {len(body)}\r\n\r\n'.encode() + body)
                 try:
                     await writer.drain()
                     writer.write_eof()

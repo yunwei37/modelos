@@ -362,6 +362,7 @@ pub fn response_head(status: &[u8], value: Option<usize>, mime: &str, close: boo
     write!(buffer, "Content-Type: {mime}\r\n").ok()?;
     if let Some(value) = value { write!(buffer, "Content-Length: {value}\r\n").ok()?; }
     else { buffer.write_str("Transfer-Encoding: chunked\r\n").ok()?; }
+    if status == TOO_MANY || status == UNAVAILABLE { buffer.write_str("Retry-After: 1\r\n").ok()?; }
     if let Some(allow) = allow { write!(buffer, "Allow: {allow}\r\n").ok()?; }
     write!(buffer, "Connection: {}\r\n\r\n", if close { "close" } else { "keep-alive" }).ok()?;
     Some(buffer.used)

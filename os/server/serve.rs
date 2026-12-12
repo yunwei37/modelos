@@ -21,7 +21,7 @@ pub fn openai_target(c: &mut Connection) -> core::result::Result<u64, Refusal> {
     if c.instance != 0 { return Ok(c.instance); }
     let range = body_range(c).ok_or(Refusal::Invalid)?;
     let body: serde_json::Value = serde_json::from_slice(&c.input[range]).map_err(|_| Refusal::Invalid)?;
-    let model = body["model"].as_str().filter(|s| !s.is_empty()).ok_or(Refusal::Invalid)?;
+    let model = body["model"].as_str().filter(|s| !s.trim().is_empty()).ok_or(Refusal::Invalid)?;
     c.streaming = match body.get("stream") {
         None | Some(serde_json::Value::Null) => false,
         Some(value) => value.as_bool().ok_or(Refusal::Invalid)?,
@@ -78,12 +78,11 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
             continue;
         }
         // A complete body needs no further read (an empty slice is not EOF).
-        if !connection.buffered_head && connection.have < own.len() {
+        if !connection.read_eof && !connection.buffered_head && connection.have < own.len() {
             match unsafe { stack::read(index as u32, &mut own[connection.have..]) } {
                 Ok(0) => {
                     connection.read_eof = true;
                     if connection.have == 0 {
-                        *own = Vec::new();
                         continue;
                     }
                 }
@@ -148,7 +147,8 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
                     };
                     moved += 1;
                 }
-                Progress::Invalid => {
+                Progress::Pending if !connection.read_eof => {}
+                _ => {
                     connection.read_eof = true;
                     connection.length = connection.have;
                     connection.body = 0;
@@ -156,8 +156,12 @@ pub fn read(connections: &mut [Connection], now: u64) -> Result<usize> {
                     connection.phase = Phase::Adopt;
                     moved += 1;
                 }
-                Progress::Pending => {}
             }
+        }
+        if connection.read_eof && connection.phase == Phase::Body && connection.have < connection.length + connection.body {
+            connection.refusal = Some(Refusal::Invalid);
+            connection.phase = Phase::Adopt;
+            moved += 1;
         }
     }
     Ok(moved)
@@ -171,7 +175,7 @@ pub fn cancel_gone(
 ) -> usize {
     let mut cancelled = 0;
     for (index, c) in connections.iter_mut().enumerate() {
-        if !c.used || c.cancelled || (c.live == 0 && c.phase != Phase::Head
+        if !c.used || c.cancelled || (c.refusal.is_some() && c.live == 0 && c.text_id == 0) || (c.live == 0 && c.phase != Phase::Head
             && !matches!(c.route, http::Route::Generate(_) | http::Route::OpenAi(_))) { continue; }
         let lost = c.gone || unsafe { stack::eof(index as u32) };
         let stopped = matches!(c.route, http::Route::OpenAi(_)) && c.text_id != 0
@@ -937,16 +941,27 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                 c.instance = unsafe { crate::engine::owner::registry::id_by_name(&c.name[..c.named]) }.unwrap_or(0);
                 refusal.or_else(|| (c.instance == 0).then_some(Refusal::Model))
             } else { refusal };
+            let refusal = refusal.or_else(|| (control && c.route == http::Route::Ready && !unsafe { crate::engine::owner::registry::entries() }
+                .any(|(_, _, i)| i.is_some_and(|i| i.state() == crate::InstanceState::Ready))).then_some(Refusal::Unavailable));
             let mut json = Buffer {
                 bytes: out,
                 used: 0,
             };
             let instance = c.instance;
             let (status, written) = match refusal {
-                Some(refusal) if matches!(c.route, http::Route::OpenAi(_) | http::Route::Model) => {
+                Some(Refusal::KvState { tokens }) if !matches!(c.route, http::Route::OpenAi(_) | http::Route::Model) => (
+                    http::INSUFFICIENT_STORAGE,
+                    write!(&mut json, "{{\"error\":\"kv_state_refused\",\"instance\":{instance},\"state_tokens\":{tokens}}}"),
+                ),
+                Some(Refusal::Context { tokens, ceiling }) if !matches!(c.route, http::Route::OpenAi(_) | http::Route::Model) => (
+                    http::BAD_REQUEST,
+                    write!(&mut json, "{{\"error\":\"context_exceeded\",\"instance\":{instance},\"state_tokens\":{tokens},\"max_state_tokens\":{ceiling}}}"),
+                ),
+                Some(Refusal::TooLarge) if !matches!(c.route, http::Route::OpenAi(_) | http::Route::Model) => (http::TOO_LARGE, json.write_str("{\"error\":\"request_too_large\"}")),
+                Some(refusal) => {
                     let (status, kind, code, message) = match refusal {
                         Refusal::Busy | Refusal::KvState { .. } => (http::TOO_MANY, "rate_limit_error", "capacity_exceeded", "Request capacity is exhausted"),
-                        Refusal::Unavailable => (http::UNAVAILABLE, "server_error", "model_unavailable", "Model is unavailable"),
+                        Refusal::Unavailable => (http::UNAVAILABLE, "server_error", "model_unavailable", if c.route == http::Route::Ready { "No model is ready" } else { "Model is unavailable" }),
                         Refusal::Model => (http::NOT_FOUND, "invalid_request_error", "model_not_found", "Unknown model"),
                         Refusal::Context { .. } => (http::BAD_REQUEST, "invalid_request_error", "context_length_exceeded", "Prompt and requested completion exceed the model context length"),
                         Refusal::TooLarge => (http::TOO_LARGE, "invalid_request_error", "request_too_large", "Request body exceeds the 4 MiB limit"),
@@ -954,34 +969,16 @@ pub fn reply(connections: &mut [Connection], out: &mut [u8]) -> Result<usize> {
                     };
                     (status, write!(json, "{{\"error\":{{\"message\":\"{message}\",\"type\":\"{kind}\",\"param\":null,\"code\":\"{code}\"}}}}"))
                 }
-                Some(Refusal::KvState { tokens }) => (
-                    http::INSUFFICIENT_STORAGE,
-                    write!(&mut json, "{{\"error\":\"kv_state_refused\",\"instance\":{instance},\"state_tokens\":{tokens}}}"),
-                ),
-                Some(Refusal::Context { tokens, ceiling }) => (
-                    http::BAD_REQUEST,
-                    write!(&mut json, "{{\"error\":\"context_exceeded\",\"instance\":{instance},\"state_tokens\":{tokens},\"max_state_tokens\":{ceiling}}}"),
-                ),
-                Some(Refusal::TooLarge) => (http::TOO_LARGE, json.write_str("{\"error\":\"request_too_large\"}")),
-                Some(Refusal::Invalid | Refusal::Busy | Refusal::Unavailable | Refusal::Model) => (
-                    http::BAD_REQUEST,
-                    write!(&mut json, "{{\"error\":\"request_refused\",\"instance\":{instance}}}"),
-                ),
                 None if matches!(c.route, http::Route::MethodNotAllowed(_)) => (http::METHOD_NOT_ALLOWED,
                     json.write_str("{\"error\":{\"message\":\"Method not allowed\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"method_not_allowed\"}}")),
-                None if c.route != http::Route::Unknown => {
-                    let ready = c.route != http::Route::Ready || unsafe { crate::engine::owner::registry::entries() }
-                        .any(|(_, _, i)| i.is_some_and(|i| i.state() == crate::InstanceState::Ready));
-                    if ready { (http::OK, write_control(&mut json, c, active)) }
-                    else { (http::UNAVAILABLE, json.write_str("{\"error\":{\"message\":\"No model is ready\",\"type\":\"server_error\",\"param\":null,\"code\":\"model_unavailable\"}}")) }
-                }
+                None if c.route != http::Route::Unknown => (http::OK, write_control(&mut json, c, active)),
                 None => (http::NOT_FOUND, json.write_str("{\"error\":{\"message\":\"Unknown route\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"not_found\"}}")),
             };
             let mut head = [0; 256];
             let mime = if status == http::OK && c.route == http::Route::Metrics { "text/plain; version=0.0.4; charset=utf-8" } else { "application/json" };
             let allow = if let http::Route::MethodNotAllowed(allow) = c.route { Some(allow) } else { None };
             let count = http::response_head(status, Some(json.used), mime, c.close || c.read_eof, allow, &mut head).ok_or(Error::Capacity)?;
-            if written.is_err() || c.unsent.try_reserve(count + json.used).is_err() {
+            if written.is_err() || c.unsent.try_reserve(count + if c.route == http::Route::Metrics { 2 << 10 } else { json.used }).is_err() {
                 lose_reply(c);
                 return Err(Error::Capacity);
             }

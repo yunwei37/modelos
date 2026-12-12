@@ -979,9 +979,9 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         let (head, body) = wire.split_once("\r\n\r\n").unwrap();
         assert!(head.contains(status) && head.contains(&std::format!("Content-Length: {bytes}")) && body.is_empty(), "{wire}");
     }
-    for header in ["Expect: 100-continue", "eXpEcT: custom", "Transfer-Encoding: chunked"] {
+    for header in ["Expect: 100-continue", "eXpEcT: custom", "Transfer-Encoding: chunked", "Content-Length: x", "Content-Length: -1", "Content-Length: 2"] {
         let wire = answered(&std::format!("POST /v1/completions HTTP/1.1\r\n{header}\r\nContent-Length: 100\r\n\r\n"));
-        assert!(wire.starts_with("HTTP/1.1 400 ") && wire.contains("Connection: close\r\n"), "{wire}");
+        assert!(wire.starts_with("HTTP/1.1 400 ") && wire.contains("Connection: close\r\n") && wire.contains("\"type\":\"invalid_request_error\""), "{wire}");
     }
     let wire = answered("PUT /v1/completions HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}");
     assert!(wire.starts_with("HTTP/1.1 405 ") && wire.contains("Allow: POST\r\n") && wire.contains("method_not_allowed"));
@@ -1008,7 +1008,7 @@ fn probes_metrics_and_api_errors_use_the_original_transport() {
         c[0].phase = if refusal.is_some() { Phase::Adopt } else { Phase::Body };
         reply(&mut c, &mut out).unwrap();
         let wire = std::string::String::from_utf8(p.received(client)).unwrap();
-        assert!(wire.starts_with(&std::format!("HTTP/1.1 {status}\r\n")), "{wire}");
+        assert!(wire.starts_with(&std::format!("HTTP/1.1 {status}\r\n")) && (!status.starts_with("429") && !status.starts_with("503") || wire.contains("Retry-After: 1\r\n")), "{wire}");
         assert!(wire.contains(body), "{wire}");
         std::println!("API_RESPONSE_BEGIN\n{wire}\nAPI_RESPONSE_END");
         if route == http::Route::Metrics {

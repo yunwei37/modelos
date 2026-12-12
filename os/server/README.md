@@ -152,9 +152,9 @@ output are refused. The original engine is greedy: omitted/null temperature or
 sampling values return a 400 error rather than being ignored.
 `max_completion_tokens` (or its older name `max_tokens`) is a positive u32
 (default 16 for omitted/null values); the newer field takes precedence when
-both are supplied. Empty/missing chat messages, empty/missing completion prompts
-and nonpositive, fractional or out-of-range token limits return 400 before model
-availability is checked, including during boot or while models are parked.
+both are supplied. Empty/missing chat messages or completion prompts, blank model
+names, and nonpositive, fractional or out-of-range token limits return 400 before
+model availability is checked, including during boot or while models are parked.
 One choice is served per request (`n: 1` or null). Optional
 `user` strings and signed 64-bit `seed` values are accepted; greedy decoding
 has no random sampling to seed. Chat accepts `logprobs: false`; requested
@@ -179,6 +179,11 @@ return 404, exhausted admission capacity 429, and unavailable models 503.
 Context overflow returns 400 with `error.code: context_length_exceeded`;
 malformed or unsupported input uses `invalid_request`. Both carry
 `error.type: invalid_request_error` and a human-readable `error.message`.
+429 and 503 responses include `Retry-After: 1`; retry after at least one second.
+Malformed framing, nonnumeric/duplicate Content-Length and invalid UTF-8 JSON
+return the same 400 error envelope. EOF before a complete head or declared body
+returns 400 and closes the connection; an open connection can still supply the
+remaining bytes of a fragmented request.
 Bodies over 4 MiB return 413 with `request_too_large` before allocating body storage.
 Legacy `/generate` retains its original waiting/admission and SSE dialect.
 
@@ -201,7 +206,9 @@ route or Access-Control response headers.
 `GET /metrics` uses Prometheus text 0.0.4 and exposes owner CPU cycles and
 interrupts, currently accepted connections, live engine requests, successfully
 admitted engine rows and HTTP responses with 4xx/5xx status. Each family has
-HELP and TYPE metadata. Instance counts use the registry's existing numeric
+HELP and TYPE metadata. The connection reserves 2 KiB for these fixed-label
+samples on its first scrape, so growing decimal counters do not allocate on
+later scrapes. Instance counts use the registry's existing numeric
 states, with fixed state labels including ready and retained (parked); request
 and instance gauges are sampled directly at scrape time. Admission retries do
 not count as rejections. The admitted counter counts engine rows, while the
