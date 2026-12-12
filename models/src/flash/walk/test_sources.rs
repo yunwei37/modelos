@@ -185,8 +185,8 @@ fn ple_reads_only_selected_rows_and_keeps_out_of_order_destinations() {
         assert!(out.iter().all(|&value| value == 99.));
         for pending in [true, false] {
             while let Some(tag) = reader.landed().unwrap() { filler.land_ple(tag).unwrap(); }
-            assert_eq!(filler.serve_ple(&mut reader).unwrap(), pending);
-            filler.finish_ple_pass(reader.busy());
+            assert!(!filler.serve_ple(&mut reader).unwrap());
+            filler.finish_ple_pass(true);
             assert_eq!(filler.fills.poll_ple(), if pending { core::task::Poll::Pending } else { core::task::Poll::Ready(Ok(())) });
         }
     }

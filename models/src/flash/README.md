@@ -558,9 +558,11 @@ published Join targets, rather than recomputing a static share in worker state.
 
 Expert source requests, RAM-tier assignment, seed progress, disk completion and
 failure drainage belong to `os/model/experts/source.rs`. Flash supplies Image
-parts and profile ranks; its PLE row decoder uses that same reader before
-expert service. Activation lends one filled resident view to composed and
-captured grouping and adaptive source management. Policy destinations do not
+parts and profile ranks. PLE submits its selected rows first; once all rows
+are accepted, cold Expert reads use free lanes while PLE completions drain.
+Successful PLE publication follows its own completions; source failure still
+waits for all accepted writers to drain. Activation lends one filled resident
+view to composed and captured grouping and adaptive source management. Policy destinations do not
 establish that a cache slot has completed its transfer. The adaptive policy
 borrows routing counts read-only and returns a decay multiplier; only a
 successful hook applies it in place, without a usage mirror or copy.
@@ -591,8 +593,6 @@ platform rendezvous run while CPU/source completion is pending.
 
 The existing `TRACE_STEP` records prefill and window positions, rows, banks,
 resident experts and cumulative CPU/source pool time and expert jobs.
-`TRACE_FLASH_LAYER` identifies the layer after PLE and its route doorbell are
-ready, before CPU source/COPY work, without repeating on pending COPY polls.
 Ordinary serving records the existing `ROLE_ROUND_PROFILE` fields at the first
 and final output of each Request; `trace` records every round. Composed Flash
 windows also report the first sampled token's actual logit as

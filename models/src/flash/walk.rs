@@ -378,15 +378,14 @@ impl Filler {
         }
         Ok(())
     }
-    /// Issue PLE rows on every free lane of the original weight reader.
-    /// Each tag retains an equal-row interval. Out-of-order completions decode
-    /// once and fill its original outputs before the destination is reused.
+    /// Issue PLE rows first on the original reader; only unsubmitted rows
+    /// retain submission priority over Experts. Tags retain equal-row intervals
+    /// until their out-of-order completions fill the original outputs.
     pub(crate) unsafe fn serve_ple(
         &self,
         reader: &mut impl modelos_core::memory::tier::resident::SlotReads,
     ) -> Result<bool> {
         use super::ple;
-        let table = self.ple_base.get();
         let jobs = self.ple_selected.get();
         while self.ple_next.get() < jobs.len() {
             let Some(lane) = self.ple_pending.iter().position(|p| p.get().is_none()) else {
@@ -397,7 +396,7 @@ impl Filler {
             let end = at + jobs[at..].iter().take_while(|job| job[0] == row).count();
             if !reader.read(
                 FileRange {
-                    offset: table + u64::from(row) * ple::ROW_BYTES,
+                    offset: self.ple_base.get() + u64::from(row) * ple::ROW_BYTES,
                     bytes: ple::ROW_BYTES,
                 },
                 (*self.ple_raw.get()).as_ref().unwrap(), (lane * PLE_STRIDE + 512) as u64,
@@ -408,15 +407,16 @@ impl Filler {
             self.ple_pending[lane].set(Some((at, end)));
             self.ple_next.set(end);
         }
-        Ok(self.ple_next.get() < jobs.len() || self.ple_pending.iter().any(|p| p.get().is_some()))
+        Ok(self.ple_next.get() < jobs.len())
     }
     /// Source failure is delivered by its original worker after all accepted
     /// writers drain; it is not a CPU-device transport failure.
     pub(crate) fn finish_ple_pass(&self, busy: bool) {
         let fills = &self.fills;
-        if !busy && (fills.source.failed.load(Ordering::Acquire) != 0
-            || self.ple_next.get() == self.ple_selected.get().len()
-                && self.ple_pending.iter().all(|p| p.get().is_none())) {
+        if match fills.source.failed.load(Ordering::Acquire) {
+            0 => self.ple_next.get() == self.ple_selected.get().len() && self.ple_pending.iter().all(|p| p.get().is_none()),
+            _ => !busy,
+        } {
             fills.ple_quiet.store(fills.ple_round.load(Ordering::Acquire), Ordering::Release);
         }
     }
