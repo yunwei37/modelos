@@ -231,12 +231,10 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         };
         let sequences = &seqs[..sequences];
         let span = |f: Field| l.spans[f as usize];
-        for (field, width, planes) in [(Field::Ids, 8, 1), (Field::DraftIds, 4, 1),
-            (Field::Store, 8, 1), (Field::Positions, 8, 3)] {
+        for (field, width) in [(Field::Ids, 8), (Field::DraftIds, 4), (Field::Store, 8), (Field::Positions, 8)] {
             if matches!(field, Field::DraftIds) && !drafting { continue; }
             let at = span(field).offset as usize;
-            out[at..at + rows * width * planes].chunks_exact_mut(rows * width)
-                .for_each(|plane| plane[logical as usize * width..].fill(0));
+            out[at + logical as usize * width..at + rows * width].fill(0);
         }
         let ptr = out.as_mut_ptr();
         let summary = unsafe {
@@ -272,6 +270,7 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
         for i in live..sequences.len() {
             put(out, span(Field::Gdn), i, u32::MAX);
         }
+        let positions = span(Field::Positions).offset as usize;
         let mut initial_count = 0;
         let mut row = 0;
         for (i, (w, a)) in b.work.iter().zip(b.reservations).enumerate() {
@@ -315,10 +314,8 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                 }
                 if drafting { put(out, span(Field::DraftIds), row, token); }
                 if verifying { put(out, span(Field::Gdn), row, slot); }
-                for axis in 0..3 {
-                    let at = span(Field::Positions).offset as usize + (axis * rows + row) * 8;
-                    out[at..at + 8].copy_from_slice(&u64::from(position).to_le_bytes());
-                }
+                let at = positions + row * 8;
+                out[at..at + 8].copy_from_slice(&u64::from(position).to_le_bytes());
                 row += 1;
             }
             if !verifying { put(out, span(Field::Gdn), i, slot); }
@@ -332,6 +329,10 @@ impl<C: Fn(u32) -> Option<u32>> Round<'_, C> {
                 initial_count += 1;
             }
         }
+        // All three rotary axes share positions, including padded sink rows.
+        let plane = rows * 8;
+        out.copy_within(positions..positions + plane, positions + plane);
+        out.copy_within(positions..positions + plane, positions + 2 * plane);
         if let Some(p) = gdn {
             unsafe {
                 p.write(prompt_tables::Tables {
@@ -379,10 +380,14 @@ impl Written {
         let r = self.physical_rows;
         let first = l.spans[Field::Gdn as usize].offset;
         let last = l.spans[Field::Valid as usize];
+        let island = (last.offset + self.launch_blocks as u64 - first) as u32;
+        let joined = l.spans[Field::Store as usize].offset + u64::from(r) * 8 == l.spans[Field::Positions as usize].offset
+            && l.spans[Field::Positions as usize].offset + u64::from(r) * 24 == first;
         [
-            (Field::Ids, r * 8), (Field::Store, r * 8), (Field::Positions, r * 24),
-            (Field::Gdn, (last.offset + self.launch_blocks as u64 - first) as u32),
-        ].into_iter().map(move |(field, bytes)| {
+            (Field::Ids, r * 8), (Field::Store, if joined { r * 32 + island } else { r * 8 }),
+            (Field::Positions, if joined { 0 } else { r * 24 }),
+            (Field::Gdn, if joined { 0 } else { island }),
+        ].into_iter().filter(|(_, bytes)| *bytes != 0).map(move |(field, bytes)| {
             let offset = l.spans[field as usize].offset;
             modelos_core::gpu::program::CopyOperands { source: source + offset, destination: destination + offset, bytes }
         })

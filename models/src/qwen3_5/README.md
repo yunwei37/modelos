@@ -36,6 +36,10 @@ once; subsequent prefill targets reuse that table without an index COPY.
 Decode still repairs the rows overwritten by padded sink entries, while drafts
 read their Request's original index view. The template key includes COPY count
 so initial publication and retained-table rounds select their own recordings.
+At the full row envelope, adjacent store indices, rotary position planes and
+the fixed table island share one COPY and acquire: metadata uploads fall from
+four to two, with the same byte extent. The three position axes are staged from
+one CPU plane, including padded sink rows.
 Multiple Requests assemble their compact CSR indices directly from the same views. Recording
 consumes that table's explicit port order, including the verification recipe's
 `copy.source`, `copy.destination` and `copy.bytes` inputs. Cached replay patches
@@ -357,7 +361,7 @@ lowering those entries to Recipe stages; existing decode operation IDs stay unch
 prefill norm is a separate original variant with three-dimensional Z and four
 rows per block. Dense Q/K/V inputs and live variable-length tables must come
 from the same model owner. The same `gdn_prompt` stage lowers these entries for parallel prompt waves;
-`prefill::Shape` carries the live dimensions shared with table staging. The Image extension producer packages their original entries
+`prompt_tables::Shape` carries the live dimensions shared with table staging. The Image extension producer packages their original entries
 and address-free templates through the existing common directory.
 
 The recipe's `prefill_qkv` frame binds the installed original strided BF16 Q/K/V

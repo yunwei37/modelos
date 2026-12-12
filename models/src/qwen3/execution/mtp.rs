@@ -336,7 +336,6 @@ impl<'a> Binding<'a> {
                 }
                 previous[i] = (round.states[i].previous != 0).then_some(round.states[i].previous);
             }
-            let aliases = slot.aliases();
             let (source, cpu) = (aliases.storage.rows, &*aliases.rows);
             let mut scratch_layout = |rows, prompt| {
                 let layouts = &mut self.hybrid_layouts;

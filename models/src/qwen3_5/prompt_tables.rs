@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MIT
 //! Original variable-length GDN tables over the sole owner's retained rows.
 //! This is staging, not Request admission, a state lease or Version publication.
-use super::prefill::Shape;
+#[derive(Clone, Copy, Debug)]
+pub struct Shape {
+    pub tokens: u32,
+    pub sequences: u32,
+    pub chunks: u32,
+    pub maximum: u32,
+}
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Request {
     pub slot: u32,

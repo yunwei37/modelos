@@ -56,12 +56,11 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
     let copies = cpu.add(frame.bytes).cast::<CopyOperands>();
     // An exact contiguous hidden-row view supplies the head without a transfer.
     let bytes = u64::from(config.hidden_size) * 2;
-    let selected = last_rows.chunk_by(|a, b| *b == *a + 1);
-    let select_count = if sampled && config.selected != config.hidden + u64::from(last_rows[0]) * bytes
-        { selected.clone().count() } else { 0 };
-    let mut copy_count = 0;
+    let selected = last_rows.chunk_by(|a, b| *b == *a + 1).take(
+        if sampled && config.selected != config.hidden + u64::from(last_rows[0]) * bytes { last_rows.len() } else { 0 });
+    let (mut copy_count, mut upload_count) = (0, 0);
     // Adjacent tails share one COPY and its acquire, with identical row bytes.
-    for copy in uploads.chain(selected.take(select_count).scan(config.selected, |destination, rows| {
+    for copy in uploads.inspect(|_| upload_count += 1).chain(selected.scan(config.selected, |destination, rows| {
         let copy = CopyOperands { source: config.hidden + u64::from(rows[0]) * bytes,
             destination: *destination, bytes: (rows.len() as u64 * bytes) as u32 };
         *destination += u64::from(copy.bytes);
@@ -70,7 +69,7 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
         copies.add(copy_count).write(copy);
         copy_count += 1;
     }
-    let upload_count = copy_count - select_count;
+    let select_count = copy_count - upload_count;
     let copies = core::slice::from_raw_parts(copies, copy_count);
     key.dimensions[4..7].copy_from_slice(&[config.kv_slots, upload_count as u64, select_count as u64]);
     if let Some(program) = preparation.template.cached(&key, None, None, &[])?.0 { return Ok((program, copies)); }

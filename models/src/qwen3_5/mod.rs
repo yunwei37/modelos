@@ -16,7 +16,6 @@ pub(crate) mod activation;
 pub mod forward;
 pub mod layers;
 pub mod metadata;
-pub mod prefill;
 pub mod prompt;
 pub mod prompt_tables;
 pub(crate) mod rounds;
