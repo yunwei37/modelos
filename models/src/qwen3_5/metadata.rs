@@ -93,7 +93,6 @@ impl Layout {
         };
         for (field, count, width) in [
             (Field::Ids, rows as u64, 8),
-            (Field::DraftIds, rows as u64, 4),
             (Field::Store, rows as u64, 8),
             (Field::Positions, rows as u64 * 3, 8),
             (Field::Gdn, state_rows as u64, 4),
@@ -124,6 +123,7 @@ impl Layout {
                 f.batch as u64,
                 core::mem::size_of::<forward::Request>() as u64,
             ),
+            (Field::DraftIds, rows as u64, 4),
             (Field::Indices, tokens as u64 + f.batch as u64 - 1, 4),
         ] {
             let offset = result.bytes.next_multiple_of(16);
@@ -372,19 +372,18 @@ pub struct Bound<'a> {
     pub draft_ids: MappedRange<'a>,
 }
 impl Written {
-    /// Publish token planes at their live sizes, with one COPY
-    /// for the fixed table island. Per-field CE release/acquire pairs otherwise
-    /// serialize many tiny transfers; the island ends at the padded launch's
-    /// valid mask, before the same Program's first reader.
+    /// Publish live token planes and the fixed table island. Full row shapes
+    /// share one contiguous COPY through the valid mask, before the first reader.
     pub fn uploads<'l>(&self, l: &'l Layout, source: u64, destination: u64) -> impl Iterator<Item = modelos_core::gpu::program::CopyOperands> + 'l {
         let r = self.physical_rows;
         let first = l.spans[Field::Gdn as usize].offset;
         let last = l.spans[Field::Valid as usize];
         let island = (last.offset + self.launch_blocks as u64 - first) as u32;
-        let joined = l.spans[Field::Store as usize].offset + u64::from(r) * 8 == l.spans[Field::Positions as usize].offset
+        let joined = l.spans[Field::Ids as usize].offset + u64::from(r) * 8 == l.spans[Field::Store as usize].offset
+            && l.spans[Field::Store as usize].offset + u64::from(r) * 8 == l.spans[Field::Positions as usize].offset
             && l.spans[Field::Positions as usize].offset + u64::from(r) * 24 == first;
         [
-            (Field::Ids, r * 8), (Field::Store, if joined { r * 32 + island } else { r * 8 }),
+            (Field::Ids, if joined { r * 40 + island } else { r * 8 }), (Field::Store, if joined { 0 } else { r * 8 }),
             (Field::Positions, if joined { 0 } else { r * 24 }),
             (Field::Gdn, if joined { 0 } else { island }),
         ].into_iter().filter(|(_, bytes)| *bytes != 0).map(move |(field, bytes)| {
