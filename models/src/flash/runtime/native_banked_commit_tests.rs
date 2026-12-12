@@ -83,18 +83,9 @@ pub(super) fn exercise(
     let read = |places: &dyn Places| {
         let (address, bytes) = places.live(0, v::NATIVE_COMMIT_HOST).unwrap();
         assert_eq!(bytes, u64::from(window.layout.capacity) * stride as u64 * 4);
-        unsafe {
-            core::slice::from_raw_parts(
-                native
-                    .cpu
-                    .as_ptr()
-                    .cast::<u8>()
-                    .add((address - native.host.address() - layout.window_host.offset) as usize)
-                    .cast::<i32>(),
-                bytes as usize / 4,
-            )
-        }
-        .to_vec()
+        let offset = (address - native.host.address() - layout.window_host.offset) as usize;
+        let pointer = unsafe { native.cpu.as_ptr().cast::<u8>().add(offset).cast::<i32>() };
+        unsafe { core::slice::from_raw_parts(pointer, bytes as usize / 4) }.to_vec()
     };
     let untouched = read(&v::PlanPlaces::window(&Base, &window, Stage::Commit { banked: true }));
     {
@@ -185,13 +176,12 @@ pub(super) fn exercise(
         maps.extend(weights.iter());
         maps.extend(code.iter());
         maps.extend([native.host.mapping(), native.workspace.mapping(), &command, &local, &seed, &prompt_data]);
-        // The production prompt QSA keeps its TC scorer for >8 rows and its
-        // complete recording unchanged when the coherent positions advance.
+        // Only the prefix-bound scorer argument/grid changes as positions advance.
         for rows in [3, 257] {
             let chunk = |i: u64| MappedRange::new(&prompt_data, i * (64 << 20), 64 << 20);
             let mut positions = vec![0; rows as usize * 4];
             let mut first = None;
-            for position in [0, 33] {
+            for position in [0, 33, 260, 276, 4096, 4112, 16384, 16400, 262143 - rows] {
                 crate::flash::qsa::PositionRows::write_iter(&mut positions, position..position + rows, g.idx_top_k, 4);
                 let mut operands: Vec<_> = [1, 2, 15, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(chunk)
                     .into_iter().map(|r| modelos_core::model::graph::Resolved { index: 0, kind: 0, value: r.address(), bytes: r.bytes() }).collect();
@@ -202,7 +192,15 @@ pub(super) fn exercise(
                     banks: v::BankGroups::new(&prompt_groups, rows), plans: &[],
                     positions: Some(unsafe { crate::flash::qsa::PositionRows::after_upload(&positions, chunk(0)) }),
                     input: None, patch_copies: false }, "qsa", g.attention_interval - 1, rows, &operands, 40)
-                    .into_iter().map(|c| (c.role, c.bytes, c.grid, c.block, c.shared)).collect();
+                    .into_iter().map(|mut c| {
+                        if c.role == 40 {
+                            let reach = ((position + rows) / 4 + 1).next_power_of_two().min(model.state().qsa_layer(0).running.pooled_rows);
+                            assert_eq!((args::<[u64; 7]>(&c.bytes)[5], c.grid[0]), (u64::from(reach), reach.div_ceil(128)));
+                            c.bytes[40..48].fill(0);
+                            c.grid[0] = 1;
+                        }
+                        (c.role, c.bytes, c.grid, c.block, c.shared)
+                    }).collect();
                 assert_eq!(calls.iter().filter(|call| call.0 == 40).count(), rows.div_ceil(256) as usize);
                 if let Some(first) = &first { assert_eq!(&calls, first); } else { first = Some(calls); }
             }
