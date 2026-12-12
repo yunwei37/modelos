@@ -319,11 +319,10 @@ impl<'a> FlashSlot<'a> {
             let port = |va, bytes| retained_range(operands, va, bytes).map_err(|_| Error::Invalid);
             // Resident layers reuse idle staging until their final combine;
             // E-9 only reuses this region after the prompt body drains on GPU.
-            let routed = if round.resident {
+            let routed = if round.window.is_none() { c.device(DeviceBuffer::Routed) } else if round.resident {
                 c.device(DeviceBuffer::StreamRing).head(u64::from(round.inputs.rows())
                     * u64::from(model.live().top_k) * u64::from(model.prompt().weights().geometry().n) * 4)
-            } else if round.window.is_some() { port(roles.ymiss.va, roles.ymiss.bytes)? }
-                else { c.host(HostBuffer::Routed) };
+            } else { port(roles.ymiss.va, roles.ymiss.bytes)? };
             let group_table = if round.device_plan {
                 c.device(DeviceBuffer::StreamRing).sub(routed.bytes(), roles.plan.bytes)
             } else if round.window.is_some() { port(roles.plan.va, roles.plan.bytes)? }

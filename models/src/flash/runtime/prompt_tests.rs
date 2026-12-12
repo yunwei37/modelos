@@ -153,7 +153,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
             for (pair, id) in core::slice::from_raw_parts_mut(composition.host_pointer(HostBuffer::RouteIds).cast::<i32>(), 17 * g.top_k as usize).iter_mut().enumerate() { *id = (pair % g.top_k as usize) as i32; } }
         slot.prompt_body(17, &mut Step::open(41, &[]), g.layers as usize, unsafe { &*native.flags.get()[1] }, &mut || panic!("resident groups need no COPY")).unwrap();
         let body = unsafe { &*composition.host_pointer(HostBuffer::MtpBatch).cast::<PromptBody<'_>>() };
-        assert!(unsafe { body.step(&mut walk, 0) }.unwrap());
+        assert!(unsafe { body.step(&mut walk, 0, 17) }.unwrap());
         assert_eq!(unsafe { composition.host_pointer(HostBuffer::GroupCounts).cast::<u32>().read() }, g.top_k);
         assert_eq!(unsafe { core::slice::from_raw_parts(composition.host_pointer(HostBuffer::GroupStarts).cast::<u32>(), g.top_k as usize + 1) }, &(0..=g.top_k).map(|e| e * 17).collect::<Vec<_>>());
         unsafe { PromptBody::bind(&model, &composition, resident); }
@@ -311,7 +311,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let nodes = completed_nodes(&mut step);
         let helpers = slot.cpu.as_ref().unwrap().rings[1..].iter().take_while(|r| r.is_some()).count();
         assert!(matches!(nodes[1], Node { device: 1,
-            op: Op::Cpu { kernel: crate::flash::walk::PROMPT, producer: Producer::NONE, .. }, .. }));
+            op: Op::Cpu { kernel: crate::flash::walk::PROMPT, producer: Producer::NONE, rows, .. }, .. } if rows.first == layers as u32));
         assert_eq!(nodes.len(), 2 + helpers);
         assert!(nodes[2..].iter().enumerate().all(|(j, node)| matches!(node,
             Node { device: 1, op: Op::Cpu { kernel: crate::flash::walk::ASSIST, args, rows, .. }, .. }
@@ -324,7 +324,7 @@ fn native_mtp_preparation_binds_fixed_copies_without_prefill_patch_values() {
         let mut step = Step::open(u64::MAX, &prefill);
         let (layers, flag) = slot.prompt_program(&mut step, &mut || unsafe { pool.take(false) }).unwrap();
         slot.prompt_body(round.inputs.rows(), &mut step, layers, flag, &mut || unsafe { pool.take(false) }).unwrap();
-        assert_eq!((filler.fills.walked.load(core::sync::atomic::Ordering::Acquire), body.ticket.get().step, body.layers), (0, u64::MAX, layers as u32));
+        assert_eq!((filler.fills.walked.load(core::sync::atomic::Ordering::Acquire), body.ticket.get().step), (0, u64::MAX));
         let nodes = completed_nodes(&mut step);
         assert_eq!(nodes.len(), 2 + helpers);
         slot.device.as_mut().unwrap().clear_prepared();

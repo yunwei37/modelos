@@ -34,7 +34,7 @@ use modelos_core::{
 /// A prompt chunk's whole worker as one Op on the walk's AP, beside the
 /// chunk's one Program (`runtime::prompt_body`): for each layer it waits for
 /// the layer's doorbell, plans its groups and CPU share, and raises the
-/// layer's `flag_a` and `flag` itself. `args` is the body's address.
+/// layer's flags. `args` names the body; rows carries layer and token counts.
 pub(crate) const PROMPT: u64 = 0x464c_5052;
 /// A helper's Op for one round: it computes the missed Experts the walk puts
 /// on the board until the walk completes the Step. `args` is the full Step
@@ -720,7 +720,7 @@ impl<'a> Walk<'a> {
         Err(Error::Engine)
     }
     /// The window and helpers borrow the same charged grouping tables.
-    fn window(&self) -> Share {
+    pub(crate) fn window(&self) -> Share {
         let pointer = |id| unsafe { self.composition.host_pointer(id) };
         Share {
             source: pointer(HostBuffer::Source).cast(), offsets: pointer(HostBuffer::Offsets).cast(),
@@ -769,7 +769,7 @@ impl<'a> Walk<'a> {
     fn walk_round(&mut self, kernel: u64, args: u64, rows: Rows) -> core::task::Poll<Result<()>> {
         use core::task::Poll;
         // Safety: the owner retains the prompt body in charged scratch until
-        // this Op drains; ROUND names the Step ID and carries its layer count in rows.
+        // this Op drains; both kernels carry layer and token counts in rows.
         let body = (kernel == PROMPT).then(|| unsafe {
             &*(args as *const super::runtime::PromptBody<'_>)
         });
@@ -779,7 +779,7 @@ impl<'a> Walk<'a> {
         if !copying {
             if let Poll::Ready(result) = fills.poll_ple() { result?; }
         }
-        let (round, steps) = body.map_or((args, rows.first), |body| (body.ticket.get().step, body.layers));
+        let round = body.map_or(args, |body| body.ticket.get().step);
         // Layer 0's independent Expert work overlaps the owner's PLE reads;
         // its final flag still gates layer 1's first consumption of those rows.
         loop {
@@ -791,7 +791,7 @@ impl<'a> Walk<'a> {
                 fence(Ordering::SeqCst);
                 unsafe { &*self.flag }.store(k, Ordering::Release);
             }
-            if k >= steps {
+            if k >= rows.first {
                 core::task::ready!(fills.poll_ple())?;
                 fills.completed.store(round, Ordering::Release);
                 return Poll::Ready(Ok(()));
@@ -801,7 +801,7 @@ impl<'a> Walk<'a> {
             }
             if let Some(body) = body {
                 self.mark(k, 1, 0);
-                if !unsafe { body.step(self, k) }? { return Poll::Pending; }
+                if !unsafe { body.step(self, k, rows.count) }? { return Poll::Pending; }
             } else {
                 self.walk_step(k, rows)?;
             }

@@ -153,15 +153,17 @@ No integer status escapes a Flash
 planner. Page-table and kernel `i32` data
 retain their wire representation.
 
-Fully resident composed rounds keep routed Expert results in the idle VRAM
-staging region through combine, before E-9 reuses it. Native resident windows
-place their device-written group tables there too. Resident prompts publish H
+Fully resident composed windows keep routed Expert results in the idle VRAM
+staging region through combine, before E-9 reuses it, and place their
+device-written group tables there too. Resident prompts publish H
 with the route COPY and omit the CPU input mirror. Native FFN shared and routed
 Experts consume one plain Q8_1 input, produced once by the shared quantizer.
 
 A prompt chunk's routing tables are built on the host from the route
-readback (`walk/prompt.rs`, Strata's prefill grouping); Flash has no
-device-side row composer of its own.
+readback (`walk/prompt.rs`, Strata's prefill grouping). Its GPU Expert results
+stay in one charged VRAM span through combine. CPU Experts write the host
+tail; the same leased COPY device uploads only that tail before the layer's
+completion flag. Pending upload polls retain the completed source work.
 
 Grouping admits GPU route IDs once and retains source, offset and count rows.
 GPU rows are counted while writing offsets, in each producer's existing order.
@@ -261,7 +263,7 @@ int64 target variants come from the same unchanged upstream template.
 The runtime holds its model, composition, native frame, resident sources,
 worker context and recording storage directly from activation. Device and
 COPY channel ownership move out after their real readers drain. A Step borrows
-COPY for a nonempty prelude or its prompt PCIe share.
+COPY for a nonempty prelude or prompt nonresident groups, including a CPU-only tail.
 The slot takes its request capacity from the retained execution layout at construction.
 Activation lends the original runtime directly as `&mut dyn Runtime`.
 

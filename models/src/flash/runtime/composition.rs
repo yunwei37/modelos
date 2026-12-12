@@ -26,6 +26,7 @@ pub enum DeviceBuffer {
     QuantizedHidden,
     Fixup,
     StreamRing,
+    Routed,
 }
 #[derive(Clone, Copy)]
 #[repr(usize)]
@@ -69,7 +70,7 @@ pub struct CompositionLayout<'a> {
     pub arena_bytes: u64,
     pub frame: Layout,
     pub staging: StagingLayout,
-    pub(super) device: [Span; 3],
+    pub(super) device: [Span; 4],
     host: [Span; 21],
     draft_destinations: [u64; 2],
     pub(crate) inputs: NativeInputLayout<'a>,
@@ -125,7 +126,7 @@ impl<'a> CompositionLayout<'a> {
                 .map(|buffer| offsets[buffer as usize]);
         }
         // The stream-k fixup, when needed, has one tile per actual compute unit.
-        let mut device = [Span::default(); 3];
+        let mut device = [Span::default(); 4];
         for (slot, size) in device.iter_mut().zip([
             super::super::native_mmvq::q8_bytes(g.ff * rows)
                 .checked_mul(u64::from(g.top_k))
@@ -134,6 +135,7 @@ impl<'a> CompositionLayout<'a> {
             // Original grouped staged walk: two sixteen-Expert intervals.
             // The next copies never overwrite the interval compute still reads.
             stream_bytes * 2,
+            u64::from(entries) * u64::from(g.n) * 4,
         ]) {
             *slot = append(&mut device_layout, array::<u8>(size)?)?;
         }
@@ -389,9 +391,6 @@ impl<'a> Composition<'a> {
                 identity: core::slice::from_raw_parts_mut(pointer(HostBuffer::Identity), pairs),
             },
         )
-    }
-    pub fn mappings(&self) -> [&'a Mapping; 2] {
-        [self.arena.mapping(), self.mapped.mapping()]
     }
 }
 
