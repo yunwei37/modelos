@@ -112,3 +112,7 @@ No heat sample or new timer is needed. Pending lifecycle placements and the
 occupied activation pipeline take priority over promotion. A park after staging
 ownership transferred follows the existing cold-reader path. Weight movement
 is recorded as `ROLE_WEIGHT_BLOCK`; access-counter KV records stay separate.
+Native admission sizes a finite share independently of transient free VRAM,
+less its held objects and upcoming code/local allocations. The same physical
+admission then requests reclaim before allocation. An uncapped activation uses
+currently free VRAM; both keep the ordinary partial placement in RAM.

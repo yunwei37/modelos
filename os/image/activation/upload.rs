@@ -153,7 +153,7 @@ impl<'c> Upload<'c> {
         let mandatory = local + code.iter().map(|ask| ask.bytes).sum::<u64>();
         let room = unsafe { objects::with_memory(|m|
             crate::memory::tier::share_room(share, m.owned(body.instance, Tier::Vram).1)
-                .min(m.stats(Tier::Vram).free_bytes)) }.saturating_sub(mandatory);
+                .min(if share == 0 { m.stats(Tier::Vram).free_bytes } else { u64::MAX })) }.saturating_sub(mandatory);
         Ok(Self::part_targets(bytes, room,
             core::array::from_fn(|i| body.source(i as u32).offset % 512 == 0)))
     }

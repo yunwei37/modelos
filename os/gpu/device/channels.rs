@@ -137,7 +137,7 @@ impl<'a> Channels<'a> {
     pub fn compute_units(&self) -> Option<u32> {
         self.compute.map(|c| c.units())
     }
-    /// Use the least shared compute context, preferring this priority on a tie.
+    /// Bind the requested compute priority before sharing its context.
     /// Step scheduling assigns its live priority; COPY contexts stay separate.
     pub fn take_compute_for(
         &mut self,
@@ -145,11 +145,7 @@ impl<'a> Channels<'a> {
     ) -> gpu::Result<Taken<'a>> {
         let at = (0..self.count)
             .filter(|&at| self.runlists.get(at).is_some_and(|l| l.engine == crate::gpu::runlist::Engine::Compute))
-            .min_by_key(|&at| {
-                let slot = unsafe { &*self.slots.add(at) };
-                (slot.share.views - u32::from(slot.channel.is_some()),
-                    self.runlists.get(at).unwrap().priority != priority, at)
-            })
+            .min_by_key(|&at| self.runlists.get(at).unwrap().priority != priority)
             .ok_or(gpu::Error::Missing)?;
         if unsafe { &*self.slots.add(at) }.channel.is_some() {
             self.take(at as u32)
@@ -285,18 +281,12 @@ mod tests {
                 views: Vec::new(),
             };
             use crate::engine::policy::schedule::{Class, Table};
-            // Priority breaks a tie; another latency Instance uses the idle queue.
-            let b = channels
-                .take_compute_for(Table::DEFAULT.priority(Class::Latency))
-                .unwrap();
-            let a = channels
-                .take_compute_for(Table::DEFAULT.priority(Class::Latency))
-                .unwrap();
+            // Latency retains High even while the other compute context is idle.
+            let b = channels.take_compute_for(Table::DEFAULT.priority(Class::Latency)).unwrap();
+            let latency = channels.take_compute_for(Table::DEFAULT.priority(Class::Latency)).unwrap();
+            let a = channels.take_compute_for(Table::DEFAULT.priority(Class::Batch)).unwrap();
             assert_eq!((a.id, b.id), (0, 1));
             assert!((*slots).channel.is_none() && (*slots.add(1)).channel.is_none());
-            let latency = channels
-                .take_compute_for(Table::DEFAULT.priority(Class::Latency))
-                .unwrap();
             let batch = channels
                 .take_compute_for(Table::DEFAULT.priority(Class::Batch))
                 .unwrap();
@@ -315,7 +305,7 @@ mod tests {
             );
             // Updating intent never moves an already lent High context.
             assert_eq!((latency.id, latency.rm_handle), (b.id, b.rm_handle));
-            // More independent pending tables share both compute contexts.
+            // More independent pending tables share the requested compute context.
             let mut many = Vec::new();
             for _ in 0..16 {
                 let lent = channels.take_compute_for(Table::DEFAULT.priority(Class::Latency));
@@ -324,12 +314,12 @@ mod tests {
                     "RAM-backed pending tables must not stop at eight views"
                 );
                 let view = lent.unwrap();
-                assert!(view.id < 2 && view.rm_handle == view.id + 7);
+                assert_eq!((view.id, view.rm_handle), (b.id, b.rm_handle));
                 assert_eq!(view.channel.engine(), Engine::Compute);
                 many.push(view);
             }
             assert!(channels.views.len() > 8);
-            assert!(many.iter().any(|view| view.id == a.id));
+            assert!(many.iter().all(|view| view.id == b.id));
             for i in 0..channels.views.len() {
                 for j in 0..i {
                     assert_ne!(channels.views[i].object(), channels.views[j].object());

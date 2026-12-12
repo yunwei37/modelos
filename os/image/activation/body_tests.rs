@@ -49,6 +49,11 @@ fn activation_returns_its_copy_loan_and_compute_context_only_after_the_final_fen
         for last in [false, true] {
             body.append_gpu(movement).unwrap();
             if last { body.seal_gpu().unwrap(); }
+            let loans = [pool.take(true).unwrap(), pool.take(true).unwrap()];
+            body.step_pass().unwrap();
+            assert_eq!(body.gpu.as_ref().unwrap().in_flight(), !independent,
+                "an occupied COPY pool must not queue activation behind compute");
+            for loan in loans { loan.release().ok().unwrap(); }
             body.step_pass().unwrap();
             assert!(body.take_gpu_step().unwrap().is_none());
             if independent { assert!(pool.take_matching(true, |t| t.id == 2).is_none()); }
@@ -630,12 +635,23 @@ mod metadata_admission_tests {
             assert!(vram != 0 && vram + local + 4096 <= free, "weights leave the real code and local demand free");
             assert!(objects::with_memory(|m| m.occupancy().0) == before.1.0,
                 "the Program table shares the original read-table record");
+            for peer in peers { objects::with_memory(|m| m.free(peer)).unwrap(); }
+            use crate::engine::owner::registry;
+            let image = crate::Image::declared(&body.directory().native.unwrap().envelope(), body.source(0).bytes).unwrap();
+            body.instance = registry::prepare(image, crate::Policy::Deadline, false).unwrap();
+            registry::set_vram_share(body.instance, free).unwrap();
+            let expected = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
+            let filler = objects::with_memory(|m| m.allocate(crate::memory::Kind::Tensor, Tier::Vram, free, 2 << 20)).unwrap();
+            let asks = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
+            assert_eq!(asks, expected, "an admitted share waits for reclaim instead of becoming a smaller RAM placement");
+            assert_ne!(crate::image::activation::resources::resource_plan(
+                &*objects::with_memory(|m| m as *const _), 0, None, asks.into_iter()).unwrap(),
+                crate::image::activation::resources::ResourcePlan::Ready);
+            objects::with_memory(|m| m.free(filler)).unwrap();
+            registry::tests::discard_unbound_fixture(body.instance).unwrap();
             assert!(body.next_step_id().is_ok());
             assert!(body.retire().unwrap());
             drop(body.disk);
-            for peer in peers {
-                objects::with_memory(|m| m.free(peer)).unwrap();
-            }
             let source = *alloc::boxed::Box::from_raw(source);
             objects::with_memory(|m| m.unpin(source));
             objects::with_memory(|m| m.free(source_id)).unwrap();

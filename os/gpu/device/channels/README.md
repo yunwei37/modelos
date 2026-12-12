@@ -2,8 +2,8 @@
 
 `Channels::new` retains the original context set after its
 actual whole bootstrap Step. `Channels::take` transfers an owner-assigned queue
-ID and its exact compute/copy Channel once; `take_compute_for` spreads bindings
-over compute contexts, with requested priority breaking ties. Live Step deadlines
+ID and its exact compute/copy Channel once; `take_compute_for` selects the requested
+compute priority, sharing that context when already bound. Live Step deadlines
 select runlist priorities. Every pending table is sized from that FIFO's capacity and pinned in the
 same canonical ObjectMemory. Shared views derive pending depth from the
 retained FIFO aliases. Their depth uses the geometry checked when the

@@ -124,6 +124,9 @@ The Move retains the VRAM/RAM direction for PCIe byte and time accounting. Prefi
 schema Regions directly into its charged snapshot frame.
 Both use Move/Mover and the same CAB5 encoder; retained RAM, map retirement
 and exact Step publication remain with their existing owners.
+Rebinding initialization or restore commands preserves the activation's COPY
+pool. An enabled pool with both contexts leased waits for a returned context;
+the transfer never falls behind serving compute on a shared context.
 
 Preparation Mapping records occupy the same fixed metadata allocation array as
 the other Resources records. Moving Resources into Retained keeps those records

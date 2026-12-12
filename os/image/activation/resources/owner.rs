@@ -1568,6 +1568,7 @@ impl<'c> Resources<'c> {
             }
             if !self.appended {
                 // Both initialization and restore use Resources' COPY staging.
+                let pool = body.gpu.as_ref().and_then(|mover| mover.pool);
                 let device = body.gpu.take().ok_or(Error::State)?.into_device().map_err(|mover| {
                     body.gpu = Some(mover);
                     Error::State
@@ -1575,6 +1576,7 @@ impl<'c> Resources<'c> {
                 body.gpu = Some(crate::gpu::device::mover::Mover::over_command(
                     self.command.as_ref().unwrap(), device, self.mapping(3)?,
                 ));
+                body.gpu.as_mut().unwrap().pool = pool;
                 body.append_gpu(&*ptr::addr_of!(self.movement))?;
                 body.seal_gpu()?;
                 self.appended = true;

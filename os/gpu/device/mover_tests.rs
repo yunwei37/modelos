@@ -5,7 +5,7 @@ use super::*;
 use core::ptr;
 use crate::{
     gpu::{
-        channel::{Aliases, Channel, Pending},
+        channel::Engine,
         page_tables::{PageTables, Quiescent},
         simulated::Mmu,
     },
@@ -102,22 +102,7 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
         assert_eq!(*source.pointer(), 0x5a);
         assert_eq!(step.status(), Status::Ready);
 
-        let (mut fifo, mut userd, mut bell, mut pending) =
-            ([0u64; 4], [0u32; 36], [0u32; 37], [Pending::FREE; 3]);
-        let channel = Channel::inherit_engine(
-            Aliases {
-                fifo: fifo.as_mut_ptr(),
-                entries: 4,
-                userd: userd.as_mut_ptr(),
-                userd_bytes: 144,
-                doorbell: bell.as_mut_ptr(),
-                doorbell_bytes: 148,
-                token: 7,
-            },
-            core::slice::from_raw_parts_mut(pending.as_mut_ptr(), 3),
-            crate::gpu::channel::Engine::Compute,
-        )
-        .unwrap();
+        let channel = crate::gpu::copy::tests::Registers::channel(Engine::Compute, 0);
         let commands = core::slice::from_raw_parts_mut(command.pointer().cast::<u32>(), 128);
         let signal = &*command.pointer().add(1024).cast::<UnsafeCell<u32>>();
         let mut mover = Mover::bind(
