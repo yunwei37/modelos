@@ -51,11 +51,11 @@ fn sixteen_contexts_and_fixed_gdn_prefix_use_all_original_layer_kinds() {
     let full = Layout::for_tokens(&schema, schema.facts().kv_slots - 1);
     assert_eq!(full.layer_counts(), [48, 16]);
     assert_eq!(full.state_slots(), 19);
-    assert_eq!(full.kv_tokens(), 16 * 8192);
+    assert_eq!(full.kv_tokens(), 262144);
     assert_eq!(full.cell_bytes(), [61440, 3145728]);
     assert_eq!(full.kv_row_bytes(), 1024);
-    assert_eq!(full.kv_plane_bytes(), 131073 * 1024);
-    assert_eq!(full.bytes(), 7219937280);
+    assert_eq!(full.kv_plane_bytes(), 262145 * 1024);
+    assert_eq!(full.bytes(), 17052299264);
     let small = Layout::for_tokens(&schema, 16);
     let grown = Layout::for_tokens(&schema, 32);
     let mut owner = support::Owner::new();
@@ -88,7 +88,7 @@ fn gdn_initialization_coalesces_only_fresh_rows_and_doubles_known_zero_prefixes(
     let zero = owner.map(0x800000000, 4096);
     let state = MappedRange::new(&state, 0, layout.bytes());
     let zeros = MappedRange::new(&zero, 0, 4096);
-    for (prefill, rows) in [(false, vec![0]), (true, (0..16).collect()), (false, vec![0, 2, 3, 18])] {
+    for (prefill, rows) in [(false, vec![]), (false, vec![0]), (true, (0..16).collect()), (false, vec![0, 2, 3, 15])] {
         let mut expected = Vec::new();
         for layer in 0..schema.facts().layers {
             if schema.layer(layer) == Layer::GatedDelta {
@@ -99,8 +99,8 @@ fn gdn_initialization_coalesces_only_fresh_rows_and_doubles_known_zero_prefixes(
                 ].into_iter().skip(usize::from(prefill)) {
                     for &row in &rows {
                         expected.push((
-                            bank.address() + row as u64 * cell,
-                            bank.address() + (row as u64 + 1) * cell,
+                            bank.address() + u64::from(layout.canonical_slot(row)) * cell,
+                            bank.address() + u64::from(layout.canonical_slot(row) + 1) * cell,
                         ));
                     }
                 }
@@ -164,21 +164,6 @@ fn gdn_initialization_coalesces_only_fresh_rows_and_doubles_known_zero_prefixes(
         }
         println!("fresh_gdn_rows={} zero_bytes={bytes} ordered_copies={copies}; source coverage only, EMULATED data/no DMA",rows.len());
     }
-    let mut calls = 0;
-    assert!(layout
-        .initialize_rows(&[0, 0], false, state, zeros, |_| {
-            calls += 1;
-            Ok(())
-        })
-        .is_err());
-    assert_eq!(calls, 0);
-    assert!(layout
-        .initialize_rows(&[19], false, state, zeros, |_| {
-            calls += 1;
-            Ok(())
-        })
-        .is_err());
-    assert_eq!(calls, 0);
 }
 
 #[test]

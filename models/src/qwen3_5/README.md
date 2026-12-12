@@ -63,8 +63,10 @@ short prompts. Only recurrence is cleared before that parallel prompt kernel;
 decode retains both convolution and recurrence initialization. These copies
 use the common zero-prefix encoder on the same Program and completion fence.
 Adjacent fresh leases share a contiguous clear in each state bank, allowing
-that encoder to double the initialized prefix across row boundaries. Gaps and
-previously live rows stay outside each clear.
+that encoder to double the initialized prefix across row boundaries. Later
+banks and layers reuse the largest already cleared run in the same Program,
+so they do not rebuild a zero prefix from the small immutable zero page. Gaps
+and previously live rows stay outside each clear.
 
 Decode recurrence updates its bound state in place. The final norm may reuse
 dead projection scratch, as the original worker does.

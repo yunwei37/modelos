@@ -466,9 +466,9 @@ fn build_modes(record: bool, cold: bool, verify: bool) {
                 (if rows == 1 { 1 } else { 129 })
                     + (if cold {
                         if rows == 1 {
-                            768
+                            106
                         } else {
-                            1152
+                            110
                         }
                     } else {
                         0
