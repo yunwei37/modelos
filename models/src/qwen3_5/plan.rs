@@ -52,8 +52,13 @@ pub fn decode_chunk_size(
     compute_units: u32,
 ) -> u32 {
     let budget = (compute_units * 2 / kv_heads) as u64;
-    let maximum = lengths.clone().max().unwrap_or(1).max(1) as u32;
+    let (minimum, maximum, count) = lengths.clone().fold((u64::MAX, 1, 0), |(min, max, n), len| (min.min(len), max.max(len), n + 1));
     let tiles = (query_heads / kv_heads).div_ceil(query_tile) as u64;
+    // Equal contexts have an exact CTA budget per Request; no repeated scans.
+    if minimum == maximum {
+        return maximum.div_ceil((budget / tiles / count).max(1)).max(128) as u32;
+    }
+    let maximum = maximum as u32;
     let (mut low, mut high) = (128, maximum);
     while low < high {
         let mid = low + (high - low) / 2;
@@ -130,7 +135,7 @@ mod tests {
         let visits = core::cell::Cell::new(0);
         let lengths = core::iter::repeat_n(1000, 16).inspect(|_| visits.set(visits.get() + 1));
         assert_eq!(decode_chunk_size(lengths, 4, 1, 1, 8), 1000);
-        assert!(visits.get() < 64, "over-budget candidates stop before scanning every Request");
+        assert_eq!(visits.get(), 16, "equal contexts need only one scan");
     }
 
     struct Storage {

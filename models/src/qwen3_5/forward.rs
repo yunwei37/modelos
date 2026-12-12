@@ -111,7 +111,6 @@ impl Wave<'_, '_> {
         self.state_layout.initialize_rows(self.initialize_slots, matches!(self.round, Round::Prompt(..)), self.state,
             self.scratch.get(B::Zeros), &mut write)?;
         let initialize = 0..count;
-        let mut count = initialize.end;
         if self.inputs.verification.is_some() && !matches!(self.round, Round::Prompt(..)) {
             let cell = self.state_layout.cell_bytes()[0];
             for layer in self.layers {

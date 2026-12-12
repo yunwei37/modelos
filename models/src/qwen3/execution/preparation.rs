@@ -69,9 +69,8 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
         copies.add(copy_count).write(copy);
         copy_count += 1;
     }
-    let select_count = copy_count - upload_count;
     let copies = core::slice::from_raw_parts(copies, copy_count);
-    key.dimensions[4..7].copy_from_slice(&[config.kv_slots, upload_count as u64, select_count as u64]);
+    key.dimensions[4..7].copy_from_slice(&[config.kv_slots, upload_count as u64, (copy_count - upload_count) as u64]);
     if let Some(program) = preparation.template.cached(&key, None, None, &[])?.0 { return Ok((program, copies)); }
     slot.begin_recording();
     let (mut storage, relocations) = slot.recording_storage(windows, local);
@@ -86,7 +85,7 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
     let graph = graph.with_facts(&facts);
     compose(&graph, plan, 0..config.layer_count + 1, key.mask, config.rows, (0, &[]), gpu::Error::from, |op, layer, _, o| {
         if op == "select" {
-            for (i, copy) in copies.iter().enumerate().skip(upload_count).take(select_count) {
+            for (i, copy) in copies.iter().enumerate().skip(upload_count) {
                 sequence.copy(copy.source, copy.destination, copy.bytes, None, Some(i))?;
             }
             return Ok(());
@@ -105,7 +104,5 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
             },
         })
     })?;
-    let recorded = sequence.finish_template()?;
-    let program = preparation.template.install(&recorded, key).map_err(super::stage(64))?;
-    Ok((program, copies))
+    preparation.template.install(&sequence.finish_template()?, key).map(|program| (program, copies)).map_err(super::stage(64))
 }

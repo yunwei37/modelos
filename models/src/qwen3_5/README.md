@@ -571,6 +571,8 @@ Prompt planning retains request descriptors directly from the Work iterator
 while totaling tokens and chunks. Decode builds only its attention sequences;
 it does not stage a separate unused prompt request array.
 
+Equal-length contexts compute the smallest chunk directly from the per-Request
+CTA budget in one scan. Ragged contexts retain the original binary search.
 Decode chunk-size search stops counting a candidate as soon as its CTA budget
 is exceeded. It retains the original minimum, binary-search bounds and selected
 chunk size; later Requests cannot make an over-budget candidate fit.

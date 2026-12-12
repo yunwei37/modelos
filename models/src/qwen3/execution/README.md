@@ -108,6 +108,8 @@ and decode prefixes select distinct recordings. The Step slot charges
 and reuses the temporary port/operand storage. Decode and single-request tails
 retain their direct hidden-row views. The actual 0.6B recorder test changes the
 row selection while alternating both binding slots and checks Program reuse.
+Hybrid draft copies and gathers reuse the target sample's staged row offset;
+preparation and recording do not sum earlier Request counts again.
 Hybrid verification also binds convolution restore/snapshot COPY ports; changing
 the previous accepted column leaves the retained Program unchanged. Fresh
 Requests omit restore COPY ports; the restore count selects the command geometry.

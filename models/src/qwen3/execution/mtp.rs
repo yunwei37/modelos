@@ -461,7 +461,7 @@ impl<'a> Binding<'a> {
                     let hidden = draft.scratch.get(Buffer::Hidden);
                     let row_bytes = rounds.layout.hidden_row_bytes();
                     if prime {
-                        let first: u64 = round.work[..i].iter().map(|w| u64::from(w.count)).sum();
+                        let first = (arguments[ARGUMENTS*i + 4] - readback.address()) / 8;
                         copy_cpu.add(count).write(CopyOperands { source: target.scratch.get(Buffer::MtpTarget).address() + first * row_bytes,
                             destination: hidden.address(), bytes: (u64::from(input.count) * row_bytes) as u32 });
                     }
@@ -589,7 +589,7 @@ impl<'a> Binding<'a> {
                     |&i, op, _, _, _| {
                         let column = bank(COLUMN_BANK).sub((i*8) as u64, 8);
                         let recurrent = bank(RECURRENT_BANK).sub((i*8) as u64, 8);
-                        let first: u64 = round.work[..i].iter().map(|w| u64::from(w.count)).sum();
+                        let first = if mtp { (arguments[ARGUMENTS*i + 4] - readback.address()) / 8 } else { 0 };
                         let index = if round.verify { column } else { identity.sub(0, 8) };
                         let mut copy = |port: usize| -> gpu::Result<()> {
                             let operands = *copy_cpu.add(port);
