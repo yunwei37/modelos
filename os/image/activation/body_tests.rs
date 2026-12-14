@@ -639,15 +639,15 @@ mod metadata_admission_tests {
             use crate::engine::owner::registry;
             let image = crate::Image::declared(&body.directory().native.unwrap().envelope(), body.source(0).bytes).unwrap();
             body.instance = registry::prepare(image, crate::Policy::Deadline, false).unwrap();
-            registry::set_vram_share(body.instance, free).unwrap();
-            let expected = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
-            let filler = objects::with_memory(|m| m.allocate(crate::memory::Kind::Tensor, Tier::Vram, free, 2 << 20)).unwrap();
-            let asks = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
-            assert_eq!(asks, expected, "an admitted share waits for reclaim instead of becoming a smaller RAM placement");
-            assert_ne!(crate::image::activation::resources::resource_plan(
-                &*objects::with_memory(|m| m as *const _), 0, None, asks.into_iter()).unwrap(),
-                crate::image::activation::resources::ResourcePlan::Ready);
-            objects::with_memory(|m| m.free(filler)).unwrap();
+            for share in [0, free] {
+                registry::set_vram_share(body.instance, share).unwrap();
+                let expected = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
+                let filler = objects::with_memory(|m| m.allocate(crate::memory::Kind::Tensor, Tier::Vram, free, 2 << 20)).unwrap();
+                let asks = crate::image::activation::upload::Upload::room_asks(&mut body).unwrap();
+                assert_eq!(asks, expected, "capped and uncapped uploads wait for reclaim instead of shrinking into RAM");
+                assert_ne!(crate::image::activation::resources::resource_plan(&*objects::with_memory(|m| m as *const _), 0, None, asks.into_iter()).unwrap(), crate::image::activation::resources::ResourcePlan::Ready);
+                objects::with_memory(|m| m.free(filler)).unwrap();
+            }
             registry::tests::discard_unbound_fixture(body.instance).unwrap();
             assert!(body.next_step_id().is_ok());
             assert!(body.retire().unwrap());
