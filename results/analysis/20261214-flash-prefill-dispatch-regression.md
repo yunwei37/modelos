@@ -17,7 +17,8 @@ Activation job suffixes are `1797181409026746987` and `1797253639531566633`;
 `perf-done.json.request_breakdown` separates fresh and cached prefill.
 Their `guest/eval-boot.log:50,58` records 35 VRAM cache chunks in both cases,
 but 2,613 versus 2,761 RAM-seeded experts. Initial Flash activation also slows
-before any request is admitted (line 63); prefill yielding cannot explain that
+from 21.332448159 s to 92.574848216 s before request admission (line 63);
+prefill yielding cannot explain that
 whole job-wall increase. Lines 65-66 and 120-124 locate the uncached request
 and its completed 16-token reply. Host/guest intervals overlap and are not an
 additive attribution of the wall-time regression.
@@ -32,9 +33,11 @@ The top-level `perf-done.json` and `cold-start.json` were never published.
 The job remains a failed measurement: this is interruption after a completed
 cold request, rather than evidence that Flash never emitted its first token.
 `eval/job.py::measurements` publishes those aggregate files only after the
-sample's measurement/collection call returns. The available receipt does not
-identify the sender of signal 15; this change does not fix or reclassify that
-collection failure.
+sample's measurement/collection call returns. The aggregate point records `censored: true` and `Point time limit reached`.
+The cold job took 101.895 s from its controller start to publication of
+`cold-0/client-start.json`, versus 13.557 s previously. Most of this job-wall
+regression therefore precedes the measured request. This change does not fix
+or reclassify that collection failure.
 
 ## Bounded arithmetic without one dispatcher round trip per batch
 
