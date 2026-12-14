@@ -783,31 +783,34 @@ impl<'a> Walk<'a> {
         let round = body.map_or(args, |body| body.ticket.get().step);
         // Layer 0's independent Expert work overlaps the owner's PLE reads;
         // its final flag still gates layer 1's first consumption of those rows.
-        let k = fills.walked.load(Ordering::Acquire);
-        // A completed layer may still owe its PLE publication. Resume that
-        // fence without repeating its grouping, COPY or CPU dispatch.
-        if unsafe { &*self.flag }.load(Ordering::Acquire) < k {
-            core::task::ready!(fills.poll_ple())?;
-            fence(Ordering::SeqCst);
-            unsafe { &*self.flag }.store(k, Ordering::Release);
+        let mut advanced = false;
+        loop {
+            let k = fills.walked.load(Ordering::Acquire);
+            // A completed layer may still owe its PLE publication. Resume that
+            // fence without repeating its grouping, COPY or CPU dispatch.
+            if unsafe { &*self.flag }.load(Ordering::Acquire) < k {
+                core::task::ready!(fills.poll_ple())?;
+                fence(Ordering::SeqCst);
+                unsafe { &*self.flag }.store(k, Ordering::Release);
+            }
+            if k >= rows.first {
+                core::task::ready!(fills.poll_ple())?;
+                fills.completed.store(round, Ordering::Release);
+                return Poll::Ready(Ok(()));
+            }
+            if advanced { return Poll::Pending; }
+            if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
+                return Poll::Pending;
+            }
+            fills.progress.store(k << 16 | 1 << 8, Ordering::Relaxed);
+            if let Some(body) = body {
+                if !unsafe { body.step(self, k, rows.count) }? { return Poll::Pending; }
+            } else {
+                if !self.walk_step(k, rows)? { return Poll::Pending; }
+            }
+            fills.walked.store(k + 1, Ordering::Release);
+            advanced = true;
         }
-        if k >= rows.first {
-            core::task::ready!(fills.poll_ple())?;
-            fills.completed.store(round, Ordering::Release);
-            return Poll::Ready(Ok(()));
-        }
-        if unsafe { &*self.seq }.load(Ordering::Acquire) < k + 1 {
-            return Poll::Pending;
-        }
-        fills.progress.store(k << 16 | 1 << 8, Ordering::Relaxed);
-        if let Some(body) = body {
-            if !unsafe { body.step(self, k, rows.count) }? { return Poll::Pending; }
-        } else {
-            if !self.walk_step(k, rows)? { return Poll::Pending; }
-        }
-        fills.walked.store(k + 1, Ordering::Release);
-        // Return to AP service before this worker claims another batch.
-        Poll::Pending
     }
 
     fn walk_step(&mut self, step: u32, rows: Rows) -> Result<bool> {
