@@ -1077,6 +1077,9 @@ impl Retained {
     }
     /// Optional cache growth may shed duplicates, without parking a peer.
     fn shed_staging(&mut self, exclude: u64) -> bool {
+        if self.slots.iter().any(|owner| owner.instance != exclude && owner.down == Some(Down::Staging)) {
+            return true;
+        }
         if let Some(owner) = self.slots.iter_mut().find(|owner| owner.instance != exclude
             && owner.suspended.is_none() && owner.down.is_none() && owner.operation.is_none()
             && !owner.growing && owner.body.as_ref().is_some_and(Body::is_native)
