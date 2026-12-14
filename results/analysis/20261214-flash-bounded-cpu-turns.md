@@ -28,6 +28,12 @@ callback. A large routed group could therefore retain the AP across many
 batches before shared-ring and cache/TLB service ran again. Both prompt
 and captured decode workers use this path.
 
+The shared AP dispatcher (`os/engine/cpu/dispatch.rs`) visits each registered
+ring through `Worker::run_one` (`os/engine/worker.rs`). Cache/TLB service runs
+before entering that callback, so it cannot interrupt an unbounded drain.
+The trace counters above motivate fixing this scheduling exposure; they do
+not establish that it accounts for the entire observed slowdown.
+
 Each call now claims at most one original eight-row batch. Each worker
 retains its source cursor so later batches of a long expert do not rescan
 pending keys. The walk also yields between source requests and completed
