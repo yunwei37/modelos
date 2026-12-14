@@ -665,7 +665,7 @@ impl<'a> Walk<'a> {
         let fills = unsafe { &*self.fills };
         let source = &fills.source;
         let mut offset = self.dispatch.map_or(0, |batch| batch.0);
-        while offset < experts.len() {
+        if offset < experts.len() {
             let (first, n, request, started) = self.dispatch.map_or_else(||
                 fills.begin_dispatch(step, &experts[offset..], rows)
                     .map(|(n, request, started)| (offset, n, request, Some(started))), Ok)?;
