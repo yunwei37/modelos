@@ -1,6 +1,6 @@
 # Flash CPU batch turns under colocation and long prefill
 
-Reviewed parent `5297614a4` and the original RTX 5090 receipts recorded by
+Reviewed source at `5297614a4` and the original RTX 5090 receipts recorded by
 `4084f276b` (RQ1-large, 2026-12-13 19:00Z, runtime `c22ff9b38`) and
 `a071b3d89` (RQ5-M1, 16:00Z, runtime `7157bddf5`). The original inputs,
 deadlines, measurements and logs are retained.
