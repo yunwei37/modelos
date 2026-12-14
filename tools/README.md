@@ -34,7 +34,7 @@ a rotating test slot. Its release optimization level is 2, matching the role.
 
 ## Test
 
-`python3 -m unittest tests.test_pack_image tests.test_watchdog` checks packing
+`python3 -m unittest tests.test_framework tests.test_watchdog` checks packing
 path errors, interrupted recovery and incident retention without a guest. The
 command that exercises the build path is `./modelos build`, and the full test
 path is `./modelos test unit`.
