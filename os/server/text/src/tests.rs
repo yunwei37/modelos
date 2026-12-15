@@ -242,7 +242,7 @@ fn api_streams_json_stops_and_parameter_refusals_share_decoder_ownership() {
     assert_eq!(unsafe {mos_text_http_event(id,20,0,0,out.as_mut_ptr(),out.len())},1);
     let n=unsafe {mos_text_http_event(id,17,2,1,out.as_mut_ptr(),out.len())};
     let row:serde_json::Value=serde_json::from_slice(&out[6..n as usize-2]).unwrap();
-    assert_eq!(row["choices"][0]["finish_reason"],"stop"); assert_eq!(row["choices"][0]["text"],"");
+    assert_eq!(row["choices"][0]["finish_reason"],"stop"); assert_eq!(row["choices"][0]["text"],""); assert_eq!(unsafe { (&*std::ptr::addr_of!(REQUESTS))[id as usize-1].as_ref().unwrap().text.as_str() },"prefix ");
     mos_text_http_drop(id);
     let (_, wire) = prepare(serde_json::json!({"model":"fixture","prompt":"same","max_tokens":8}));
     let n=unsafe {mos_text_http_event(wire[4],22,1,1,out.as_mut_ptr(),out.len())};
