@@ -197,7 +197,7 @@ impl<'a> CompositionLayout<'a> {
             experts: g.experts,
             top_k: g.top_k,
             units,
-            ring_blobs: (stream_bytes * 2 / blob).min(u64::from(g.experts)) as u32,
+            ring_blobs: (stream_bytes * 2 / blob).min(u64::from(g.experts)).min(copies as u64) as u32,
             arena_bytes: device_layout.pad_to_align().size() as u64,
             frame: frame.pad_to_align(),
             staging,
