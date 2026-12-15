@@ -192,9 +192,9 @@ CUBINS = sorted(Path('/workspaces/build/core-strata/runs').glob('*/kernels/modul
 
 @unittest.skipUnless(CUBINS, 'retained Strata kernel modules are not on this host')
 class WideGateUp(unittest.TestCase):
-    def test_roles_are_stable_tail_and_resolve_to_retained_kernels(self):
+    def test_roles_are_dynamic_and_resolve_to_retained_kernels(self):
         from models.flash import programs
-        self.assertEqual(programs.STABLE_KERNELS[-2:], programs.NATIVE_WIDE_GU_KERNELS)
+        self.assertFalse({r[0] for r in programs.NATIVE_WIDE_GU_KERNELS} & {r[0] for r in programs.STABLE_KERNELS})
         names = {f for c in CUBINS for f in programs.functions(c.read_bytes())}
         for role, space, ident, targs, *_ in programs.NATIVE_WIDE_GU_KERNELS:
             self.assertTrue(any(f.startswith('_ZN' + space) and f'{len(ident)}{ident}{targs}E' in f for f in names), role)

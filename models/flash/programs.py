@@ -280,7 +280,8 @@ NATIVE_PLAN_KERNELS = [
 
 # Qwen4-35B-A3B routed Experts (n=2048, n_ff=512) cannot use the fused
 # native_gu_swiglu_kernel, which requires n=2560 (80 dots a row); its gate/up
-# runs as the separate full-warp multi kernel. Appended last to keep ordinals.
+# runs as the separate full-warp multi kernel. Not a stable row: it is added after
+# the other dynamic entries so the recipe's baked MMQ role indices do not move.
 NATIVE_WIDE_GU_KERNELS = [
     (f'native_gu_multi_23_{sub16}', '6strata7kernels', 'native_gu_multi_kernel',
      f'ILi23ELb0ELb{sub16}EE', 'iq_kernels_cu') for sub16 in (0,1)
@@ -297,8 +298,7 @@ NATIVE_MTP_HEAD_KERNELS = [
 STABLE_KERNELS = (KERNELS+PARALLEL_KERNELS+DRAFT_KERNELS+NATIVE_HC_KERNELS+NATIVE_GDN_KERNELS
                   +NATIVE_MMVQ_KERNELS+NATIVE_QSA_KERNELS+NATIVE_MOE_KERNELS+NATIVE_COMMIT_KERNELS
                   +NATIVE_HEAD_KERNELS+NATIVE_POST_KERNELS+NATIVE_EXPERT_INPUT_KERNELS
-                  +NATIVE_MTP_EXPERT_KERNELS+NATIVE_PLE_KERNELS+NATIVE_MTP_HEAD_KERNELS+NATIVE_PLAN_KERNELS
-                  +NATIVE_WIDE_GU_KERNELS)
+                  +NATIVE_MTP_EXPERT_KERNELS+NATIVE_PLE_KERNELS+NATIVE_MTP_HEAD_KERNELS+NATIVE_PLAN_KERNELS)
 
 
 def sections(blob):
@@ -383,8 +383,9 @@ def prepare(executable, directory, expert_types, gemm_modules=(), *, chunk, weig
     if parallel:
         kernels += PARALLEL_KERNELS
     if kernel_modules:
-        kernels += NATIVE_HEAD_KERNELS+NATIVE_POST_KERNELS+NATIVE_EXPERT_INPUT_KERNELS+NATIVE_MTP_EXPERT_KERNELS+NATIVE_PLE_KERNELS+NATIVE_MTP_HEAD_KERNELS+NATIVE_PLAN_KERNELS+NATIVE_WIDE_GU_KERNELS
+        kernels += NATIVE_HEAD_KERNELS+NATIVE_POST_KERNELS+NATIVE_EXPERT_INPUT_KERNELS+NATIVE_MTP_EXPERT_KERNELS+NATIVE_PLE_KERNELS+NATIVE_MTP_HEAD_KERNELS+NATIVE_PLAN_KERNELS
         kernels.append(('native_accept', '', '_ZN6sglang11speculative16VerifyTreeGreedyIliEEvPT_S3_S3_PT0_S5_S5_S5_S5_jjj', ''))
+        kernels += NATIVE_WIDE_GU_KERNELS
     chosen, entries = [], []
     for kernel, space, ident, targs, *source in kernels:
         # A namespaced kernel by its identifier (and its source file where
