@@ -14,8 +14,6 @@ use crate::{
     resources::SlotBatch,
     Error, Result,
 };
-#[cfg(test)]
-use crate::platform::objects;
 use core::{cell::UnsafeCell, mem, ptr};
 use alloc::{collections::{btree_map::Entry, BTreeMap}, rc::Rc, vec::Vec};
 
@@ -328,7 +326,7 @@ unsafe fn alias<T>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use {super::*, crate::platform::objects};
     use crate::memory::Ask;
 
     fn region(backing: u8, offset: u64, bytes: u64) -> RegionRequirement {

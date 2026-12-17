@@ -11,8 +11,6 @@ use crate::{
         channel::{Channel, Engine, Pending},
     },
 };
-#[cfg(test)]
-use crate::platform::objects;
 use alloc::vec::Vec;
 use core::{
     mem::{align_of, size_of},
@@ -210,7 +208,7 @@ impl<'a> Channels<'a> {
 #[cfg(test)]
 mod tests {
     extern crate std;
-    use super::*;
+    use {super::*, crate::platform::objects};
     use std::boxed::Box;
 
     #[test]
