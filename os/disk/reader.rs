@@ -7,9 +7,11 @@ use super::BlockQueue;
 use crate::{
     memory::Location,
     step::Posted,
-    Error, Result,
+    Result,
 };
 use alloc::{rc::Rc, vec::Vec};
+#[cfg(test)]
+use crate::Error;
 use core::cell::RefCell;
 
 #[derive(Clone, Copy)]

@@ -11,10 +11,11 @@ use crate::{
     image::activation::retirement::Allocation,
     memory::{CoherentRam, Kind, MemoryRegion, Tier},
     model::{program::{BindingSlots, SlotStorage}, PreparationHandoff, PreparationSlot},
-    platform::objects,
     resources::SlotBatch,
     Error, Result,
 };
+#[cfg(test)]
+use crate::platform::objects;
 use core::{cell::UnsafeCell, mem, ptr};
 use alloc::{collections::{btree_map::Entry, BTreeMap}, rc::Rc, vec::Vec};
 
@@ -150,7 +151,7 @@ impl PrepareBackings {
         space: &mut Space<'_>,
         allocations: &'static mut [Allocation; PREPARE_BACKINGS],
     ) -> core::result::Result<Self, (Error, Self)> {
-        let mut this = Self {
+        let this = Self {
             requirements,
             ram: Rc::new(UnsafeCell::new((0..PREPARE_BACKINGS).map(|_| None).collect())),
             allocations,

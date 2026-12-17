@@ -10,8 +10,9 @@ use crate::{
         self,
         channel::{Channel, Engine, Pending},
     },
-    platform::objects,
 };
+#[cfg(test)]
+use crate::platform::objects;
 use alloc::vec::Vec;
 use core::{
     mem::{align_of, size_of},
