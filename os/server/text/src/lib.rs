@@ -168,6 +168,7 @@ pub unsafe extern "C" fn mos_text_http_prepare(
                 || !(choice.is_null() || choice.as_str().is_some_and(|c| ["auto", "none", "required"].contains(&c))
                     || (named(choice) && tools.iter().any(|t| t["function"]["name"] == choice["function"]["name"])))
                 || (present("tool_choice") && tools.is_empty())
+                || (present("tools") && !body["tools"].is_array())
             { return -1; }
             if choice != "none" && !tools.is_empty() {
                 declared = "# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>".into();
@@ -210,7 +211,7 @@ pub unsafe extern "C" fn mos_text_http_prepare(
                     continue;
                 }
                 let mut content = content;
-                if turn == 0 && !declared.is_empty() { content = if content.is_empty() { declared.clone() } else { format!("{content}\n\n{declared}") }; }
+                if turn == 0 && !declared.is_empty() && matches!(role, "system" | "developer") { content = if content.is_empty() { declared.clone() } else { format!("{content}\n\n{declared}") }; }
                 prompt += &format!("<|im_start|>{}\n{content}", if role == "developer" { "system" } else { role });
                 let calls = match &message["tool_calls"] {
                     serde_json::Value::Null => &[][..],

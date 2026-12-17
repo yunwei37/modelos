@@ -176,7 +176,7 @@ fn api_streams_json_stops_and_parameter_refusals_share_decoder_ownership() {
         }
         mos_text_http_drop(id);
         for (key, value) in [("temperature", serde_json::json!(0.5)), ("top_p", serde_json::json!(0.9)), ("stream", serde_json::json!(1)),
-            ("logit_bias", serde_json::json!({"1":-100})), ("logit_bias", serde_json::json!({"1":100})), ("logit_bias", serde_json::json!([])), ("logit_bias", serde_json::json!("invalid")), ("tools", serde_json::json!([{"type":"function","function":{}}])), ("tool_choice", serde_json::json!("auto")), ("messages", serde_json::json!([{"role":"user","content":"same","tool_calls":[]}])),
+            ("logit_bias", serde_json::json!({"1":-100})), ("logit_bias", serde_json::json!({"1":100})), ("logit_bias", serde_json::json!([])), ("logit_bias", serde_json::json!("invalid")), ("tools", serde_json::json!([{"type":"function","function":{}}])), ("tools", serde_json::json!("invalid")), ("tool_choice", serde_json::json!("auto")), ("messages", serde_json::json!([{"role":"user","content":"same","tool_calls":[]}])),
             ("messages", serde_json::json!([{"role":"assistant","content":"same","function_call":{"name":"lookup","arguments":"{}"}}])), ("messages", serde_json::json!([{"role":"user","content":[{"type":"image_url","image_url":{}}]}])), ("messages", serde_json::json!([{"role":"user","content":null}])), ("max_completion_tokens", serde_json::json!(0)), ("stop", serde_json::json!([""])), ("n", serde_json::json!(2)), ("seed", serde_json::json!(1.5)), ("user", serde_json::json!(42)), ("stop", serde_json::json!([]))] {
             let mut invalid = body.clone(); invalid[key] = value; assert_eq!(prepare(invalid).0, -1, "{key}");
         }
