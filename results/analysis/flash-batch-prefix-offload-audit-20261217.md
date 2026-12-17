@@ -1,6 +1,6 @@
 # Batch, prefix and expert offload audit
 
-Source reviewed: `2f50cebbc`, 2026-12-17. Scope: Flash row preparation,
+Source reviewed: `2f50cebbc`, 2026-12-17. Scope: row preparation,
 prefix restoration and CPU/PCIe expert dispatch, with particular attention to
 width 2048, 256 experts, top-k 8 and 40 layers. No concrete correctness bug
 was isolated in this review. This is a source audit with host verification,
@@ -57,7 +57,16 @@ fields and runtime behavior are retained.
 
 ## Verification
 
-Full default-stack unit verification and the freestanding runtime build are
-pending. Existing tests cover mixed request rows, bank reuse and prefix regions,
-parallel source claims, grouped CPU batches, and outgoing-slot protection.
-No new Rust test lines or runtime changes are introduced.
+- `unset RUST_MIN_STACK; ./modelos test unit`: passed, 946 Rust tests passed
+  and 64 ignored across 57 target summaries; 102 Python framework tests passed.
+  The library suite containing the reviewed runtime passed 121 tests, with
+  two ignored. Existing tests cover mixed request rows, bank reuse and prefix
+  regions, parallel source claims, grouped CPU batches and outgoing-slot protection.
+- `./modelos build --runtime-only --dry-run`: passed.
+- `./modelos build --runtime-only`: passed, including the freestanding CPU
+  expert binding. The four host dead-field warnings are absent in this build;
+  unrelated existing warnings remain. This qualifies only the runtime archive,
+  not a linked kernel, boot, device arithmetic or serving execution.
+- Rust production lines: 67,867 before and after; Rust test lines: 41,793
+  before and after. Only this audit report changes; no new compiler warnings
+  or Rust test lines are introduced.
