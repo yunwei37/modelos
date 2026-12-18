@@ -249,6 +249,7 @@ impl Resident {
         if self.down == Some(Down::Pressure(crate::memory::Tier::Vram))
             && instance.state() == crate::InstanceState::Retained
         {
+            if instance.engine.prefix.enabled() { return Ok((true, budget)); }
             if self.retire_stages(space, false)? { self.down = None; }
             return Ok((true, true));
         }

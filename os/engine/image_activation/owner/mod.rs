@@ -1826,7 +1826,7 @@ mod cold_tests {
                 assert_eq!(registry::get(id).unwrap().placement_request(), request);
                 assert!(!saved.wakeable());
                 assert!(crate::engine::image_activation::service_creation(&mut owner));
-                assert_eq!(owner.native_image.as_ref().unwrap().as_ref().ok().unwrap().instance(), Some(small_id));
+        assert_eq!(owner.native_image.as_ref().unwrap().as_ref().ok().unwrap().instance(), Some(small_id));
                 let other = owner.native_image.take();
                 let other_channel = owner.restore_channel.take();
                 owner.body = None;
