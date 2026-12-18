@@ -328,6 +328,8 @@ class ServeModelDisksTests(unittest.TestCase):
                 result = json.loads(run.stdout)
                 self.assertEqual(result['expected_models'], expected)
                 self.assertEqual([row['path'] for row in result['model_disks']], [str(tmp / row['path']) for row in extra['model_disks']])
+            run = subprocess.run([sys.executable, serve, '--image', str(receipt), '--model-disk', str(tmp / 'pack.raw'), '--dry-run'], capture_output=True, text=True, timeout=30)
+            self.assertEqual(json.loads(run.stdout)['expected_models'], 1, run.stderr)
 
     def test_receipt_without_boot_disk_is_explained(self):
         with tempfile.TemporaryDirectory() as tmp:

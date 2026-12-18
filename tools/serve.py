@@ -188,7 +188,7 @@ def main():
         for disk in [settings['disk'], *(row['path'] for row in settings['model_disks'])]:
             if not Path(disk).is_file():
                 raise ValueError(f'Disk does not exist: {disk}')
-        models = len(record.get('models', [])) + len(record.get('graphs', []))
+        models = 0 if args.model_disk is not None else len(record.get('models', [])) + len(record.get('graphs', []))
         names = [Path(row['path']).name for row in settings['model_disks']]
         settings['expected_models'] = models or max(1 if names else 0, sum(name != 'flash-parts.raw' for name in names))
         settings['required_memory_mib'] = args.memory_mib or record.get('requested_memory_mib') or record.get('required_memory_mib')
