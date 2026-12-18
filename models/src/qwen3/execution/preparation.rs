@@ -35,6 +35,7 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
     windows: DriverWindows,
     local: LocalStorage,
     sampled: bool,
+    (sampled_rows, host_logits): (u64, u64),
 ) -> Result<(&'s ProgramTemplate<'a>, &'s [CopyOperands])> {
     let config = &plan.config;
     let mut key = TemplateKey {
@@ -70,7 +71,7 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
         copy_count += 1;
     }
     let copies = core::slice::from_raw_parts(copies, copy_count);
-    key.dimensions[7] = config.sampled_rows;
+    key.dimensions[7] = sampled_rows;
     key.dimensions[4..7].copy_from_slice(&[config.kv_slots, upload_count as u64, (copy_count - upload_count) as u64]);
     if let Some(program) = preparation.template.cached(&key, None, None, &[])?.0 { return Ok((program, copies)); }
     slot.begin_recording();
@@ -106,10 +107,10 @@ pub(crate) unsafe fn record_dense<'s, 'a>(
         })
     })?;
     for row in 0..config.outputs {
-        if config.sampled_rows >> row & 1 == 0 { continue; }
+        if sampled_rows >> row & 1 == 0 { continue; }
         let offset = u64::from(row) * u64::from(config.vocab_size) * 4;
-        sequence.copy(config.logits_f32 + offset, config.host_logits + offset, config.vocab_size * 4, None, None)?;
-        sequence.copy_arguments([(25, config.logits_f32), (29, config.host_logits)]);
+        sequence.copy(config.logits_f32 + offset, host_logits + offset, config.vocab_size * 4, None, None)?;
+        sequence.copy_arguments([(25, config.logits_f32), ((1 + config.addresses().len() + plan.layers.len() * 10) as u16, host_logits)]);
     }
     preparation.template.install(&sequence.finish_template()?, key).map(|program| (program, copies)).map_err(super::stage(64))
 }

@@ -176,17 +176,17 @@ impl<'a> Runtime<'a> for Binding<'a> {
             let aliases = slot.aliases();
             let last = core::slice::from_raw_parts_mut(aliases.readback.as_ptr().cast::<u32>().cast_mut(), batch.len());
             let mut config = rounds.config;
-            let (mut leading, mut extend, mut sampled) = (0, 0, false);
+            let (mut leading, mut extend, mut sampled, mut sampled_rows) = (0, 0, false, 0u64);
             for (i, w) in batch.iter().enumerate() {
                 config.rows += w.count;
                 last[i] = config.rows - 1;
                 let prompt = self.inputs.prompt(*w).len() as u32;
                 sampled |= w.position + w.count >= prompt;
-                if w.position + w.count >= prompt && !self.inputs.sampling(*w).is_greedy() { config.sampled_rows |= 1 << i; }
+                if w.position + w.count >= prompt && !self.inputs.sampling(*w).is_greedy() { sampled_rows |= 1 << i; }
                 if w.position >= prompt { leading += 1; }
                 else { extend = extend.max(w.count); }
             }
-            config.host_logits = aliases.storage.rows.address() + aliases.storage.rows.bytes()
+            let host_logits = aliases.storage.rows.address() + aliases.storage.rows.bytes()
                 - u64::from(self.model.facts().batch) * u64::from(config.vocab_size) * 4;
             config.outputs = batch.len() as u32;
             config.phase = u32::from(phase == Phase::Decode);
@@ -218,7 +218,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
                 slot, core::iter::once(upload).chain(self.inputs.index_copies(batch,
                     forward.config.indices, batch.iter().enumerate().map(|(i, w)|
                         w.position + u32::from(i < if phase == Phase::Decode { batch.len() } else { forward.config.decode_rows as usize })))),
-                self.windows.unwrap(), self.local.unwrap(), sampled,
+                self.windows.unwrap(), self.local.unwrap(), sampled, (sampled_rows, host_logits),
             ).map_err(stage(6))?;
             slot.program = Some((program, copies, sampled));
         }
@@ -258,10 +258,12 @@ impl<'a> Runtime<'a> for Binding<'a> {
         let config = unsafe { &*slot.aliases().extra.as_ptr().cast::<u8>()
             .add(crate::activation::preparation::StepStorage::new::<crate::qwen3::native::model::ForwardConfig>().frame)
             .cast::<crate::qwen3::native::model::ForwardConfig>() };
-        self.staged_logits = unsafe { slot.aliases().rows.as_ptr().cast::<u8>().add(
-            (config.host_logits - slot.storage().rows.address()) as usize).cast() };
+        let offset = slot.storage().rows.bytes() - u64::from(self.model.facts().batch) * u64::from(config.vocab_size) * 4;
+        let host_logits = slot.storage().rows.address() + offset;
+        self.staged_logits = unsafe { slot.aliases().rows.as_ptr().cast::<u8>().add(offset as usize).cast() };
         let fields = config.addresses();
         self.bind_program_step(slot, step, output, &|port| if port < fields.len() { fields[port] }
+            else if port == fields.len() + rounds.layers.len() * 10 { host_logits }
             else { let port = port - fields.len(); rounds.layers[port / 10].addresses()[port % 10] }, RetainedRound::Target { sampled })
     }
     fn retire(&mut self, proof: os_model::program::CompletedStep<'_>, out: &mut [u32]) -> Result<()> {
