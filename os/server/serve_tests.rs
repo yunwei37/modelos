@@ -487,16 +487,10 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
     let wire = [
         body::MAGIC,
         body::VERSION,
-        32,
+        64,
         2,
-        101,
-        1,
-        3,
-        42,
-        102,
-        1,
-        4,
-        43,
+        101, 1, 3, 0, 0x3f80_0000, 0, 0, 42,
+        102, 1, 4, 0, 0x3f80_0000, 0, 0, 43,
     ];
     let mut input = std::vec![0u8; 512];
     input[0] = b'H';
@@ -527,7 +521,7 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
     assert_eq!(c.live, 1);
     assert_eq!(c.phase, Phase::Stream);
     assert_eq!(c.input, original, "binary admission retains the original bytes");
-    assert_eq!(body_range(&c), Some(33..49));
+    assert_eq!(body_range(&c), Some(49..81));
     assert_eq!(c.pending_state_tokens(), Some(5));
     instance.cancel(1, occupied[0]).unwrap();
     let mut events = [None; 16];
@@ -539,11 +533,11 @@ fn partial_batch_retries_only_its_unadmitted_suffix_while_streaming() {
             (19, &mut instance),
             11,
             &mut c,
-            &mut words[..4],
+            &mut words[..8],
         ),
         Ok((1, 0))
     );
-    assert!(words[4..].iter().all(|&word| word == 0xdeadbeef));
+    assert!(words[8..].iter().all(|&word| word == 0xdeadbeef));
     assert_eq!(c.admitted_rows, 2);
     assert_eq!(c.live, 2);
     assert_eq!(c.input, original);
