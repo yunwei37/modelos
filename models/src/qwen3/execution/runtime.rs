@@ -176,7 +176,7 @@ impl<'a> Runtime<'a> for Binding<'a> {
             let aliases = slot.aliases();
             let last = core::slice::from_raw_parts_mut(aliases.readback.as_ptr().cast::<u32>().cast_mut(), batch.len());
             let mut config = rounds.config;
-            let (mut leading, mut extend, mut sampled, mut sampled_rows) = (0, 0, false, 0u64);
+            let (mut leading, mut extend, mut sampled, mut sampled_rows) = (0, 0, false, 0u128);
             for (i, w) in batch.iter().enumerate() {
                 config.rows += w.count;
                 last[i] = config.rows - 1;
