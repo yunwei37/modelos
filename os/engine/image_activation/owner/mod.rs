@@ -1826,7 +1826,7 @@ mod cold_tests {
                 assert_eq!(registry::get(id).unwrap().placement_request(), request);
                 assert!(!saved.wakeable());
                 assert!(crate::engine::image_activation::service_creation(&mut owner));
-        assert_eq!(owner.native_image.as_ref().unwrap().as_ref().ok().unwrap().instance(), Some(small_id));
+                assert_eq!(owner.native_image.as_ref().unwrap().as_ref().ok().unwrap().instance(), Some(small_id));
                 let other = owner.native_image.take();
                 let other_channel = owner.restore_channel.take();
                 owner.body = None;
@@ -1972,7 +1972,7 @@ mod cold_tests {
             &mut owner
         ));
         assert_eq!((registry::vram_share(big_id).unwrap(), registry::vram_share(small_id).unwrap()), (0, 4 << 30), "incomplete Resources have no automatic cap; explicit shares stay set");
-                assert_eq!(owner.native_image.as_ref().unwrap().as_ref().ok().unwrap().instance(), Some(small_id));
+        assert_eq!(owner.native_image.as_ref().unwrap().as_ref().ok().unwrap().instance(), Some(small_id));
         // Retain the small frame outside the pipeline, with a later room ask,
         // then release exactly the neighbour's charged object as retirement
         // does after a real park fence. No fixture invents that GPU fence.
