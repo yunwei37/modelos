@@ -629,7 +629,10 @@ impl<'a> Binding<'a> {
                             "target" => {
                                 for port in 0..uploads.len() { copy(port)?; }
                                 append(&mut sequence, &target, round.sampled, uploads.len(), target_ports.take().unwrap(), ports, None, 3)?;
-                                for port in logits_ports.clone() { copy(port)?; }
+                                for port in logits_ports.clone() {
+                                    let operands = *copy_cpu.add(port);
+                                    ports[port].write(sequence.copy(operands.source, operands.destination, operands.bytes, None, Some(port))?);
+                                }
                                 Ok(())
                             }
                             "accept" => {
