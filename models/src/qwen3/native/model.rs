@@ -64,6 +64,8 @@ pub struct ForwardConfig {
     pub counters: u64,
     pub counter_zero: u64,
     pub qo: u64,
+    pub host_logits: u64,
+    pub sampled_rows: u64,
     pub layer_count: u32,
     pub hidden_size: u32,
     pub intermediate_size: u32,
@@ -82,8 +84,8 @@ pub struct ForwardConfig {
 }
 impl ForwardConfig {
     pub(crate) fn addresses(&self) -> &[u64] {
-        // repr(C): ids through qo are consecutive u64 pointer fields.
-        unsafe { core::slice::from_raw_parts(core::ptr::from_ref(self).byte_add(core::mem::offset_of!(Self, ids)).cast(), (core::mem::offset_of!(Self, qo) - core::mem::offset_of!(Self, ids)) / 8 + 1) }
+        // repr(C): ids through host_logits are consecutive u64 pointer fields.
+        unsafe { core::slice::from_raw_parts(core::ptr::from_ref(self).byte_add(core::mem::offset_of!(Self, ids)).cast(), (core::mem::offset_of!(Self, host_logits) - core::mem::offset_of!(Self, ids)) / 8 + 1) }
     }
 }
 impl Layer {
