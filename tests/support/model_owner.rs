@@ -721,7 +721,7 @@ fn drive_waiting_cohort<'a>(
         c.input = input;
     }
     let original: Vec<_> = connections.iter().map(|c| c.input.clone()).collect();
-    let mut scratch = vec![0u32; work.iter().map(|w| w.count as usize + 7).max().unwrap()];
+    let mut scratch = vec![0u32; work.iter().map(|w| w.count as usize + 11).max().unwrap()];
     let mut events = vec![None; work.len()];
     let mut cursor = 0;
     let mut sequences = vec![0u32; work.len()];

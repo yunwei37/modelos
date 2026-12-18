@@ -196,11 +196,11 @@ fn control_plane_reply_survives_a_full_send_buffer_and_short_writes_without_a_mo
 #[test]
 fn fragmented_body_admits_without_consuming_the_pipelined_request() {
     use crate::server::body::{MAGIC, VERSION};
-    let body: std::vec::Vec<u8> = [MAGIC, VERSION, 16, 1, 7, 1, 3, 42]
+    let body: std::vec::Vec<u8> = [MAGIC, VERSION, 32, 1, 7, 1, 3, 0, 1.0f32.to_bits(), 0, 0, 42]
         .into_iter()
         .flat_map(u32::to_le_bytes)
         .collect();
-    let head = b"POST /generate HTTP/1.1\r\nContent-Length: 32\r\n\r\n";
+    let head = b"POST /generate HTTP/1.1\r\nContent-Length: 48\r\n\r\n";
     let next = b"GET /modelos_stats HTTP/1.1\r\n\r\n";
     let mut p = Peer::new(4);
     let client = p.dial();
