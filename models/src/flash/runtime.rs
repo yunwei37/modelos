@@ -257,7 +257,7 @@ impl<'a> FlashSlot<'a> {
     /// row that yields each non-greedy group's next token.
     fn sampled_rows(&self, groups: &[super::vocabulary::BankGroup<'_>]) -> u32 {
         groups.iter().filter(|g| g.answer.is_none()
-            && !self.requests[g.work.handle.slot as usize].as_ref().unwrap().sampling.is_greedy())
+            && self.requests[g.work.handle.slot as usize].as_ref().is_some_and(|r| !r.sampling.is_greedy()))
             .fold(0, |mask, g| mask | 1 << (g.first + if g.known { g.rows - 1 } else { 0 }))
     }
     fn request_version(&self, request: &Request<'_>) -> Version {
