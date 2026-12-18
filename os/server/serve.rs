@@ -539,7 +539,7 @@ pub fn drain(
             continue;
         }
         if !connection.head_sent && connection.streaming {
-            let mut head = [0; 192];
+            let mut head = [0; 256];
             let n = http::response_head(http::OK, None, "text/event-stream", connection.close, None, connection.route.cors(), &mut head).ok_or(Error::Capacity)?;
             written += send(index, connection, &head[..n]);
             connection.head_sent = true;
@@ -587,7 +587,7 @@ pub fn drain(
                                     if connection.streaming {
                                         frame = http::chunk(bytes, output).ok_or(Error::Capacity)?;
                                     } else {
-                                        let mut head = [0; 128];
+                                        let mut head = [0; 256];
                                         let n = http::response_head(http::OK, Some(bytes), "application/json", connection.close, None, connection.route.cors(), &mut head).ok_or(Error::Capacity)?;
                                         written += send(index, connection, &head[..n]);
                                         frame = http::CHUNK_HEAD..http::CHUNK_HEAD + bytes;
