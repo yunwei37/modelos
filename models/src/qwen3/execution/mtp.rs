@@ -851,12 +851,10 @@ mod tests {
         assert_eq!(first.template_key(&[16; ROWS], 1, false, 100), original);
         first.states[0].previous = 0;
         assert_ne!(first.template_key(&[16; ROWS], 1, false, 100), original);
-        let mut split = original.clone();
-        split.split_copies(3, 1, 0, 0, 0);
-        assert!([(2, 2, 0, 0), (3, 0, 1, 0), (3, 1, 0, 1)].into_iter().all(|(u, h, p, l)| { let mut k = original.clone(); k.split_copies(u, h, p, l, 0); k != split }));
+        let key = |u, h, p, l| { let mut k = original.clone(); k.split_copies(u, h, p, l, 0); k };
+        assert!([(2, 2, 0, 0), (3, 0, 1, 0), (3, 1, 0, 1)].into_iter().all(|(u, h, p, l)| key(u, h, p, l) != key(3, 1, 0, 0)));
         let mut fresh = round(&batch, 1, 2, 9);
-        fresh.work[0].position = 0;
-        fresh.passes = 1;
+        (fresh.work[0].position, fresh.passes) = (0, 1);
         let initialized = fresh.template_key(&[16; ROWS], 1, false, 100);
         fresh.work[0].handle.slot = 5;
         assert_eq!(fresh.template_key(&[16; ROWS], 1, false, 100), initialized, "fresh clears bind their physical rows");
@@ -889,7 +887,6 @@ mod tests {
         assert_ne!(r.template_key(&[1; ROWS], 1, false, 100), r.template_key(&[16; ROWS], 1, false, 100));
         assert_ne!(r.template_key(&[16; ROWS], 1, false, 100), r.template_key(&[128; ROWS], 1, false, 100));
     }
-
     #[test]
     fn target_only_prompt_shapes_keep_the_request_count() {
         let pair = [input(0); 2];
