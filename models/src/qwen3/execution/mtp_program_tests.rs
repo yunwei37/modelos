@@ -507,7 +507,7 @@ fn verification_row_distributions_and_wake_mappings_share_the_recording() {
         assert_eq!(replayed.iter().map(|r| r.0).collect::<Vec<_>>(), if sampled == 1 || sampled == 2 { vec![1, 1, 2, 2] } else { vec![1; 4] }, "{phase:?}, {a:?}/{b:?}, sampling {sampled}");
         for (case, replay) in cases.into_iter().zip(replayed) {
             let fresh = row_distributions(&[case], phase, prompt, sampled).pop().unwrap();
-            assert_eq!((replay.1, replay.2), (fresh.1, fresh.2), "{phase:?}, {case:?}: descriptor or COPY/release differences");
+            assert!(replay.1 == fresh.1 && replay.2 == fresh.2, "{phase:?}, {case:?}, sampling {sampled}: descriptor difference {:?}, command difference {:?}", replay.1.iter().zip(&fresh.1).position(|(a, b)| a != b), replay.2.iter().zip(&fresh.2).position(|(a, b)| a != b));
         }
     }
 }
@@ -594,7 +594,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sam
         native.prepare_hybrid_program(rounds, phase, batch, intent, &mut slot).unwrap();
         assert_eq!((slot.program.as_ref().unwrap().1.iter().filter(|c| c.source == areas.rows.address()).count(), slot.program.as_ref().unwrap().1.iter().filter(|c| c.source >= input_map.virtual_address() && c.source - input_map.virtual_address() < input_map.bytes()).count()), (1, batch.len()));
         let logits = areas.readback.address() + u64::from(Flight::readback_cells(metadata_layout.draft_bytes()).unwrap()) * 8; let row_bytes = model.schema().facts().vocab * 4; let source_logits = native.hybrid_layouts[0].view(rounds.workspace, Buffer::LogitsFloat).address();
-        let copies: Vec<_> = slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination >= logits && c.destination < logits + 2 * u64::from(row_bytes)).collect();
+        let program = slot.program.as_ref().unwrap().0; let copies: Vec<_> = slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination >= logits && c.destination < logits + 2 * u64::from(row_bytes)).collect();
         let verify = phase == Phase::Decode && counts.iter().any(|&n| n > 1); let selected: Vec<_> = (0..2).filter(|i| sampled >> ((i + (requested_slot >> 1)) % 2) & 1 != 0).collect();
         assert_eq!(copies.len(), selected.len() - usize::from(selected.len() == 2 && (!verify || counts[1] == 1)));
         for (copy, &i) in copies.iter().zip(&selected) { assert_eq!(copy.source, source_logits + u64::from(if verify { counts[..=i].iter().sum::<u32>() - 1 } else { i as u32 }) * u64::from(row_bytes)); assert_eq!(copy.destination, logits + i as u64 * u64::from(row_bytes)); assert_eq!(copy.bytes, row_bytes * if copies.len() == 1 && selected.len() == 2 { 2 } else { 1 }); }
@@ -602,10 +602,10 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sam
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
         let descriptors = unsafe { core::slice::from_raw_parts(
             (base + (areas.descriptor_source.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8,
-            areas.descriptor_source.unwrap().bytes() as usize) }.to_vec();
+            program.descriptors.len()) }.to_vec();
         let push = unsafe { core::slice::from_raw_parts(
             (base + (areas.push.address() - preparation_map.virtual_address()) as usize) as *const u32,
-            areas.push.bytes() as usize / 4) }.to_vec();
+            program.push_words.len()) }.to_vec();
         let parameters = kernel_parameters(&descriptors, &push, areas.descriptors.address());
         let partition = u8::from(phase == Phase::Decode && prompt + counts.iter().max().unwrap() > 128);
         assert!(parameters.iter().filter(|p| p.len() == 384).take(geometry.layer_counts()[1] as usize).all(|p| p[380] == partition));
