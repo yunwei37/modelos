@@ -378,7 +378,7 @@ impl<'a> Binding<'a> {
                 round.work[..batch.len()].iter().map(|w| w.position + w.count))
                 .chain((sinks != 0).then(|| CopyOperands { source: rounds.metadata.zeros.address(),
                     destination: index_destination + u64::from(real_indices) * 4, bytes: sinks * 4 }));
-            let sampled_rows = batch.iter().enumerate().fold(0u64, |mask, (i, &w)| mask
+            let sampled_rows = round.work[..batch.len()].iter().enumerate().fold(0u64, |mask, (i, &w)| mask
                 | (u64::from(!self.inputs.sampling(w).is_greedy() && w.position + w.count >= round.prompt[i]) << i));
             let logits_offset = u64::from(Flight::readback_cells(rounds.metadata.layout.draft_bytes())?) * 8;
             let capacity = Flight::copy_ports(&rounds.layout, batch.len());
