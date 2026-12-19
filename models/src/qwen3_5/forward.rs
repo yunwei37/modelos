@@ -90,6 +90,8 @@ pub struct CopyPorts<'a> {
     head: Range<usize>,
 }
 impl CopyPorts<'_> {
+    /// Lengths of the hidden-save and head-gather phases, which sit at different graph points.
+    pub fn phases(&self) -> [usize; 2] { [self.hidden.len(), self.head.len()] }
     fn emit(&self, range: Range<usize>, sink: &mut impl FnMut(Step<'_>, &mut dyn Iterator<Item = (usize, u16, u64, u64)>, Option<usize>) -> Result<()>) -> Result<()> {
         for port in range {
             let CopyOperands { source, destination, bytes } = self.operands[port];
