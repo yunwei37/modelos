@@ -395,7 +395,7 @@ impl<'a> Binding<'a> {
             let logits_start = count;
             let vocab = rounds.model.schema().facts().vocab;
             let mut row = 0;
-            for (i, w) in batch.iter().enumerate() {
+            for (i, w) in round.work[..batch.len()].iter().enumerate() {
                 if sampled_rows >> i & 1 != 0 {
                     let offset = u64::from(if round.verify { row + w.count - 1 } else { i as u32 }) * u64::from(vocab) * 4;
                     let copy = CopyOperands {

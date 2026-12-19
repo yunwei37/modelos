@@ -593,11 +593,11 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sam
         assert_eq!(intent.request_passes().map(|p| p[0].target_rows).collect::<Vec<_>>(), counts);
         native.prepare_hybrid_program(rounds, phase, batch, intent, &mut slot).unwrap();
         assert_eq!((slot.program.as_ref().unwrap().1.iter().filter(|c| c.source == areas.rows.address()).count(), slot.program.as_ref().unwrap().1.iter().filter(|c| c.source >= input_map.virtual_address() && c.source - input_map.virtual_address() < input_map.bytes()).count()), (1, batch.len()));
-        let logits = areas.readback.address() + u64::from(Flight::readback_cells(metadata_layout.draft_bytes()).unwrap()) * 8; let row_bytes = model.schema().facts().vocab * 4;
+        let logits = areas.readback.address() + u64::from(Flight::readback_cells(metadata_layout.draft_bytes()).unwrap()) * 8; let row_bytes = model.schema().facts().vocab * 4; let source_logits = native.hybrid_layouts[0].view(rounds.workspace, Buffer::LogitsFloat).address();
         let copies: Vec<_> = slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination >= logits && c.destination < logits + 2 * u64::from(row_bytes)).collect();
         let verify = phase == Phase::Decode && counts.iter().any(|&n| n > 1); let selected: Vec<_> = (0..2).filter(|i| sampled >> ((i + (requested_slot >> 1)) % 2) & 1 != 0).collect();
         assert_eq!(copies.len(), selected.len() - usize::from(selected.len() == 2 && (!verify || counts[1] == 1)));
-        for (copy, &i) in copies.iter().zip(&selected) { assert_eq!(copy.destination, logits + i as u64 * u64::from(row_bytes)); assert_eq!(copy.bytes, row_bytes * if copies.len() == 1 && selected.len() == 2 { 2 } else { 1 }); }
+        for (copy, &i) in copies.iter().zip(&selected) { assert_eq!(copy.source, source_logits + u64::from(if verify { counts[..=i].iter().sum::<u32>() - 1 } else { i as u32 }) * u64::from(row_bytes)); assert_eq!(copy.destination, logits + i as u64 * u64::from(row_bytes)); assert_eq!(copy.bytes, row_bytes * if copies.len() == 1 && selected.len() == 2 { 2 } else { 1 }); }
         if copies.len() == 2 { assert_eq!(copies[1].source - copies[0].source, u64::from(if verify { counts[1] } else { 1 }) * u64::from(row_bytes)); }
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
         let descriptors = unsafe { core::slice::from_raw_parts(
