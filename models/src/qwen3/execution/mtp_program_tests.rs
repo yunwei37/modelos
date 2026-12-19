@@ -499,43 +499,36 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
 }
 #[test]
 fn verification_row_distributions_and_wake_mappings_share_the_recording() {
-    for (phase, prompt, a, b) in [(Phase::Decode, 2, [1, 1], [1, 1]), (Phase::Decode, 2, [2, 3], [3, 2]), (Phase::Decode, 127, [1, 1], [1, 1]), (Phase::Decode, 127, [2, 3], [3, 2]), (Phase::Decode, 128, [1, 1], [1, 1]),
+    for ((phase, prompt, a, b), sampled) in [(Phase::Decode, 2, [1, 1], [1, 1]), (Phase::Decode, 2, [2, 3], [3, 2]), (Phase::Decode, 2, [2, 1], [2, 1]), (Phase::Decode, 127, [1, 1], [1, 1]), (Phase::Decode, 127, [2, 3], [3, 2]), (Phase::Decode, 128, [1, 1], [1, 1]),
         (Phase::Prefill, 8, [2, 3], [3, 2]), (Phase::Prefill, 8, [2, 5], [3, 4]),
-        (Phase::Prefill, 32, [17, 18], [18, 17]), (Phase::Prefill, 1025, [1023, 1025], [1025, 1023])] {
+        (Phase::Prefill, 32, [17, 18], [18, 17]), (Phase::Prefill, 1025, [1023, 1025], [1025, 1023])].into_iter().flat_map(|case| (0..4).map(move |sampled| (case, sampled))) {
         let cases = [(0, a), (1, b), (2, b), (3, a)];
-        let replayed = row_distributions(&cases, phase, prompt);
-        assert!(replayed.iter().all(|r| r.0 == replayed[0].0), "{phase:?}, {a:?}/{b:?}");
+        let replayed = row_distributions(&cases, phase, prompt, sampled);
+        assert_eq!(replayed.iter().map(|r| r.0).collect::<Vec<_>>(), if sampled == 1 || sampled == 2 { vec![1, 1, 2, 2] } else { vec![1; 4] }, "{phase:?}, {a:?}/{b:?}, sampling {sampled}");
         for (case, replay) in cases.into_iter().zip(replayed) {
-            let fresh = row_distributions(&[case], phase, prompt).pop().unwrap();
+            let fresh = row_distributions(&[case], phase, prompt, sampled).pop().unwrap();
             assert_eq!((replay.1, replay.2), (fresh.1, fresh.2), "{phase:?}, {case:?}: descriptor or COPY/release differences");
         }
     }
 }
-fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> Vec<(usize, Vec<u8>, Vec<u32>)> {
-    let (bytes, ranges, directory, payload_bytes) = current_image();
-    let directory = modelos_core::image::NativeDirectory::embedded(&directory, bytes).unwrap();
+fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sampled: u32) -> Vec<(usize, Vec<u8>, Vec<u32>)> {
+    let (bytes, ranges, directory, payload_bytes) = current_image(); let directory = modelos_core::image::NativeDirectory::embedded(&directory, bytes).unwrap();
     let mut owner = support::Owner::new();
     let weights = owner.map(0x100000000, ranges[0].bytes);
     let rotary = owner.map(0x1000000000, ranges[1].bytes);
     let parts = [MappedPart { more: &[], source: ranges[0], mapping: &weights },
         MappedPart { more: &[], source: ranges[1], mapping: &rotary }];
-    let model = qwen::binding::Model::bind_hybrid(NativeBinding::new(directory, &parts), directory.tensor_inline_named(b"modelos.qwen3_5").unwrap().unwrap()).unwrap();
-    let payload = ProgramPayload::new(ranges[2], &payload_bytes);
+    let model = qwen::binding::Model::bind_hybrid(NativeBinding::new(directory, &parts), directory.tensor_inline_named(b"modelos.qwen3_5").unwrap().unwrap()).unwrap(); let payload = ProgramPayload::new(ranges[2], &payload_bytes);
     let sources: Vec<_> = directory.programs()
         .filter(|p| !p.function_only).collect();
-    let windows = DriverWindows { shared: 0x5000000000, local: 0x5800000000 };
-    let (code, mut templates, frame, local_map, local) = module_storage(&mut owner, &sources, payload);
+    let windows = DriverWindows { shared: 0x5000000000, local: 0x5800000000 }; let (code, mut templates, frame, local_map, local) = module_storage(&mut owner, &sources, payload);
     let entries: Vec<_> = sources.iter().zip(&code).zip(&mut templates).map(|((&source, code), template)| unsafe {
         Entry::after_module_upload(&support::module_info(source, payload), code, template, frame.virtual_address(), &windows).unwrap()
     }).collect();
-    let registry = Registry { entries: &entries };
-    let tokens = 256.max(2 * (prompt + 64)); let geometry = qwen3_5::state::Layout::for_tokens(model.schema(), tokens);
-    let backing = KvBacking::reserve(&mut owner.memory, Tier::Vram, geometry.bytes(), 4096, tokens, 1).unwrap();
-    let mut pool = KvPool::<{ modelos_core::platform::objects::RANGES }>::from_backing(backing).unwrap();
-    let state = owner.map_object(pool.object(), 0x2000000000);
-    let metadata_layout = qwen3_5::metadata::Layout::for_model(model.schema(), tokens).unwrap();
-    let metadata_map = owner.map_in(Tier::Ram, 0x3000000000, metadata_layout.bytes());
-    let metadata = qwen3_5::metadata::Port::new(metadata_layout, whole(&metadata_map), whole(&state), whole(&state).sub(0, 4096));
+    let registry = Registry { entries: &entries }; let tokens = 256.max(2 * (prompt + 64)); let geometry = qwen3_5::state::Layout::for_tokens(model.schema(), tokens);
+    let backing = KvBacking::reserve(&mut owner.memory, Tier::Vram, geometry.bytes(), 4096, tokens, 1).unwrap(); let mut pool = KvPool::<{ modelos_core::platform::objects::RANGES }>::from_backing(backing).unwrap();
+    let state = owner.map_object(pool.object(), 0x2000000000); let metadata_layout = qwen3_5::metadata::Layout::for_model(model.schema(), tokens).unwrap();
+    let metadata_map = owner.map_in(Tier::Ram, 0x3000000000, metadata_layout.bytes()); let metadata = qwen3_5::metadata::Port::new(metadata_layout, whole(&metadata_map), whole(&state), whole(&state).sub(0, 4096));
     let workspace = owner.map(0x7000000000, qwen3_5::workspace::Layout::maximum(model.schema(), &model.architecture()).unwrap().bytes());
     let layers: Vec<_> = model.layers().collect();
     let rounds = unsafe { Rounds::after_mapping(&model, &layers, whole(&workspace), whole(&state), &metadata,
@@ -551,6 +544,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
     let sibling = Work { handle: modelos_core::Handle { slot: 5 }, request: 2, ..work };
     inputs.reserve(Work { position: 0, count: prompt, ..sibling }, &words, 64).unwrap();
     for w in [work, sibling] { inputs.set_speculation(w, Speculation { drafts_at: prompt, draft_input: 100, drafts: [101, 102], draft_count: 2, ..Speculation::EMPTY }); }
+    for (i, w) in [work, sibling].into_iter().enumerate() { if sampled >> i & 1 != 0 { inputs.set_sampling(w, modelos_core::engine::Sampling { temperature: 0.8, top_p: 0.9, seed: 17 }).unwrap(); } }
     let state_layout = model.state_layout(tokens).unwrap();
     let layout = model.preparation_layout(
         model.architecture().shape_class(qwen::arch::HYBRID_DECODE_CLASS).unwrap(), state_layout,
@@ -599,6 +593,12 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
         assert_eq!(intent.request_passes().map(|p| p[0].target_rows).collect::<Vec<_>>(), counts);
         native.prepare_hybrid_program(rounds, phase, batch, intent, &mut slot).unwrap();
         assert_eq!((slot.program.as_ref().unwrap().1.iter().filter(|c| c.source == areas.rows.address()).count(), slot.program.as_ref().unwrap().1.iter().filter(|c| c.source >= input_map.virtual_address() && c.source - input_map.virtual_address() < input_map.bytes()).count()), (1, batch.len()));
+        let logits = areas.readback.address() + u64::from(Flight::readback_cells(metadata_layout.draft_bytes()).unwrap()) * 8; let row_bytes = model.schema().facts().vocab * 4;
+        let copies: Vec<_> = slot.program.as_ref().unwrap().1.iter().filter(|c| c.destination >= logits && c.destination < logits + 2 * u64::from(row_bytes)).collect();
+        let verify = phase == Phase::Decode && counts.iter().any(|&n| n > 1); let selected: Vec<_> = (0..2).filter(|i| sampled >> ((i + (requested_slot >> 1)) % 2) & 1 != 0).collect();
+        assert_eq!(copies.len(), selected.len() - usize::from(selected.len() == 2 && (!verify || counts[1] == 1)));
+        for (copy, &i) in copies.iter().zip(&selected) { assert_eq!(copy.destination, logits + i as u64 * u64::from(row_bytes)); assert_eq!(copy.bytes, row_bytes * if copies.len() == 1 && selected.len() == 2 { 2 } else { 1 }); }
+        if copies.len() == 2 { assert_eq!(copies[1].source - copies[0].source, u64::from(if verify { counts[1] } else { 1 }) * u64::from(row_bytes)); }
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
         let descriptors = unsafe { core::slice::from_raw_parts(
             (base + (areas.descriptor_source.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8,
@@ -611,7 +611,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32) -> 
         assert!(parameters.iter().filter(|p| p.len() == 384).take(geometry.layer_counts()[1] as usize).all(|p| p[380] == partition));
         for i in 0..batch.len() {
             let indices = input_map.virtual_address() + (input_layout.ids + native.inputs.bank(batch[i]) * 4) as u64;
-            assert_eq!(parameters.iter().filter(|p| p.windows(8).any(|b| b == indices.to_le_bytes())).count(), 2);
+            assert_eq!(parameters.iter().filter(|p| p.windows(8).any(|b| b == indices.to_le_bytes())).count(), if sampled >> ((i + (requested_slot >> 1)) % 2) & 1 == 0 { 2 } else { 0 });
             let next = (areas.readback.address() + ((NEXT_BANK * ROWS + i) * 8) as u64).to_le_bytes();
             assert_eq!(parameters.iter().filter(|p| p.get(..8) == Some(next.as_slice())).count(), usize::from(phase == Phase::Decode && counts.iter().any(|&n| n > 1)));
         }
