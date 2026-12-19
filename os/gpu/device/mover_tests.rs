@@ -112,8 +112,7 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
         step.seal();
         let pool = crate::gpu::copy::tests::pool(crate::gpu::copy::Table { independent: true });
         let held = [pool.take(false).unwrap(), pool.take(false).unwrap()];
-        mover.pool = Some(pool);
-        mover.commands.fill(u32::MAX);
+        mover.pool = Some(pool); mover.commands.fill(u32::MAX);
         for _ in 0..2 {
             assert_eq!(step.post_ready(&mut [&mut disk, &mut mover]), Ok(0));
             assert!(mover.commands.iter().all(|&word| word == u32::MAX));
@@ -140,7 +139,7 @@ fn completed_disk_step_uploads_through_its_own_mapping_and_collects_the_fence() 
         (release.address as *mut u32).write_volatile(1);
         mover = mover.into_device().err().unwrap();
         step.complete(mover.poll().unwrap().unwrap()).unwrap();
-        mover.pool = None;
+        mover.pool = None; assert!(!pool.saturated());
         assert!(step.completed_node(node).is_ok());
         assert_eq!(step.status(), if reset { Status::Failed(Error::Engine) } else { Status::Complete });
         assert_eq!(core::slice::from_raw_parts(target.pointer(), 4096), core::slice::from_raw_parts(disk_bytes.pointer(), 4096));
