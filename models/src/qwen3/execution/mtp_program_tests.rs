@@ -99,7 +99,7 @@ fn bound_index_width_retains_prefill_tables_and_repairs_decode_sinks() {
         }
     }
 }
-fn kernel_parameters<'b>(bytes: &'b [u8], push: &[u32], descriptor_base: u64) -> Vec<&'b [u8]> {
+fn kernel_parameters<'b>(bytes: &'b [u8], push: &[u32], descriptor_base: u64, frames: bool) -> Vec<&'b [u8]> {
     let root = gpu::launch::pushbuffer(0);
     let mut parameters = Vec::new();
     for packet in push.windows(4).filter(|p| p[0] == root[6] && p[2..] == root[8..]) {
@@ -113,7 +113,8 @@ fn kernel_parameters<'b>(bytes: &'b [u8], push: &[u32], descriptor_base: u64) ->
             let pointer = |offset| u64::from_le_bytes(bytes[bank+offset..bank+offset+8].try_into().unwrap());
             let begin = (pointer(0x348) - descriptor_base) as usize;
             let end = (pointer(0x350) - descriptor_base) as usize;
-            parameters.push(&bytes[begin..end]);
+            if frames { parameters.push(qmd); }
+            parameters.push(&bytes[if frames { bank } else { begin }..end]);
             if word(10) & (1 << 16) == 0 { address = 0; break; }
             address = u64::from(word(12)) << 8;
         }
@@ -233,7 +234,7 @@ fn gpu_accept_drafts_and_runtime_policy_reuse_both_step_slots() {
             (base + (areas.push.address() - preparation_map.virtual_address()) as usize) as *const u32,
             areas.push.bytes() as usize / 4) };
         let parameters = kernel_parameters(bytes, &push[..installed.push_words.len()],
-            areas.descriptors.address());
+            areas.descriptors.address(), false);
         let attention: Vec<_> = parameters.iter().filter(|p| p.len() == 384).map(|p| (p[380], u32::from_le_bytes(p[376..380].try_into().unwrap()))).collect();
         let draft_blocks = [model.schema().recipe.physical_rows(b"sample", target_rows).unwrap(), 1].map(|rows| (rows * (model.schema().facts().query_heads / model.schema().facts().kv_heads)).div_ceil(model.schema().program.fact(3)) * model.schema().facts().attention_maximum);
         assert_eq!(attention, [vec![(0, 1); geometry.layer_counts()[1] as usize], draft_blocks.map(|blocks| (1, blocks)).to_vec()].concat());
@@ -598,7 +599,6 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sam
         let verify = phase == Phase::Decode && counts.iter().any(|&n| n > 1); let selected: Vec<_> = (0..2).filter(|i| sampled >> ((i + (requested_slot >> 1)) % 2) & 1 != 0).collect();
         assert_eq!(copies.len(), selected.len() - usize::from(selected.len() == 2 && (!verify || counts[1] == 1)));
         for (copy, &i) in copies.iter().zip(&selected) { assert_eq!(copy.source, source_logits + u64::from(if verify { counts[..=i].iter().sum::<u32>() - 1 } else { i as u32 }) * u64::from(row_bytes)); assert_eq!(copy.destination, logits + i as u64 * u64::from(row_bytes)); assert_eq!(copy.bytes, row_bytes * if copies.len() == 1 && selected.len() == 2 { 2 } else { 1 }); }
-        if copies.len() == 2 { assert_eq!(copies[1].source - copies[0].source, u64::from(if verify { counts[1] } else { 1 }) * u64::from(row_bytes)); }
         let mut step = native.seal_hybrid_program(modelos_core::step::Step::open(next_id(9001).unwrap(), batch), slot).unwrap();
         let descriptors = unsafe { core::slice::from_raw_parts(
             (base + (areas.descriptor_source.unwrap().address() - preparation_map.virtual_address()) as usize) as *const u8,
@@ -606,7 +606,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sam
         let push = unsafe { core::slice::from_raw_parts(
             (base + (areas.push.address() - preparation_map.virtual_address()) as usize) as *const u32,
             program.push_words.len()) }.to_vec();
-        let parameters = kernel_parameters(&descriptors, &push, areas.descriptors.address());
+        let parameters = kernel_parameters(&descriptors, &push, areas.descriptors.address(), false);
         let partition = u8::from(phase == Phase::Decode && prompt + counts.iter().max().unwrap() > 128);
         assert!(parameters.iter().filter(|p| p.len() == 384).take(geometry.layer_counts()[1] as usize).all(|p| p[380] == partition));
         for i in 0..batch.len() {
@@ -619,7 +619,7 @@ fn row_distributions(cases: &[(usize, [u32; 2])], phase: Phase, prompt: u32, sam
         unsafe { step.poll(&mut []) }.unwrap();
         assert_eq!(native.retire(unsafe { step.retirement() }.unwrap(), &mut [0, 0]), Err(Error::State));
         let bound = step.retire().ok().unwrap();
-        result.push((unsafe { &*preparation.template.cache.get() }.len(), descriptors, push));
+        result.push((unsafe { &*preparation.template.cache.get() }.len(), kernel_parameters(&descriptors, &push, areas.descriptors.address(), true).into_iter().flatten().copied().collect(), push));
         drop(bound);
         drop(held);
     }
