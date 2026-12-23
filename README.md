@@ -22,7 +22,7 @@ Give it a GPU, on bare metal or in a KVM guest with the GPU passed through,
 and boot it. It is designed for OS-level RSI (recursive self-improvement).
 An agent (a program that changes the system on its own) can change settings
 and policies of the running OS through one HTTP API, and undo each change (in
-review: #269, #273).
+review: #278, #280).
 
 <p align="center">
   <img src="docs/architecture.svg" alt="ModelOS architecture: HTTP requests reach one owner core in ring 0. At start, ModelOS boots the GPU without Linux or CUDA by replaying a recording of the NVIDIA driver's boot steps. Model Objects move between VRAM, RAM and NVMe. Every OS part is a Unit, and an agent changes Units through the Tuning API in a cycle of change, measure, and keep or undo." width="100%">
@@ -114,30 +114,15 @@ for models:
   from disk to RAM to VRAM by DMA, so the memory a Linux stack spends on a
   CUDA context, a caching allocator and a page-cache copy of the weights goes
   to the model.
-- **Kernel modules → Units.** In an ordinary kernel, an agent cannot easily
-  tell which parts it may change, and one change can be spread over several
-  places. Following the plugin design of [DeepSeek Harness
-  (DSH)](https://github.com/deepseek-ai/deepseek-harness), each of the 16 OS
-  modules is a Unit that declares the Units it depends on and what can be
-  changed while it runs: settings, and for the scheduling and placement
-  policies also the code. The running system publishes this list over HTTP
-  (in review: #273).
-- **Per-subsystem knobs → one tuning API.** On Linux, disk, network and
-  scheduler settings each have their own interface (sysctl, sysfs, ethtool),
-  so a joint change takes several steps. In ModelOS one request such as
-  `disk.read_lanes=2&net.ingress=8&owner.pacing_divisor=4` changes disk,
-  network and scheduler together. Each of the 58 settings has a minimum and a
-  maximum, and one invalid value rejects the whole request. Disk, network and
-  Instance settings are on main (#265); scheduler and memory settings are in
-  review (#269).
-- **In-place edits → reversible changes.** A program that crashes halfway
-  through a change leaves an ordinary kernel half old and half new. The
-  ModelOS change controller, a program outside the kernel, writes the undo
-  steps to disk first, then applies the change, measures it on live traffic, and
-  keeps it or undoes it in reverse order. If the controller crashes in the
-  middle, it undoes the change when it is started again. In a host-side test,
-  116 trials at the limits of the settings each restored all 58 values (in
-  review: #273).
+- **Kernel modules → Units.** Each OS module is a Unit that declares its
+  dependencies and what can change at run time; see
+  [Design goals](#design-goals).
+- **Per-subsystem knobs → one tuning API.** One HTTP interface lists and
+  changes settings across modules, including parameters that policies
+  register; see [Design goals](#design-goals).
+- **In-place edits → reversible changes.** The change controller writes
+  the undo steps before each change and rolls the change back if it fails or
+  performs poorly; see [Design goals](#design-goals).
 
 ```text
   HTTP/SSE ─▶ polled NIC ─▶ TCP ─▶ HTTP ─▶ tokenizer ─▶ Request ─┐
@@ -151,6 +136,88 @@ One OS-wide budget spans every model on the machine: each model holds an
 equal floor of VRAM and RAM, the rest is lent by demand, idle models park to
 RAM, and wakes follow the deadlines of the requests waiting for them.
 
+## Design goals
+
+Here are three of the design goals of ModelOS.
+
+### 1. Make everything pluggable, in the style of DSH
+
+**Goal.** Every part of the OS is a plugin, in the style of
+[DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness),
+which makes each part of an application a plugin that can be reloaded at
+run time.
+
+**Why.** In an ordinary kernel, an agent cannot easily tell what it may
+change. With plugins, one change lands in one Unit (a self-contained OS
+module).
+
+**Today.** The 16 OS modules are Units that declare dependencies and what
+can change at run time, listed over HTTP (in review: #280). Settings and the
+code of the scheduling and Instance (one running model) policies change at
+run time; the TCP stack and weight reader change at build time; the rest
+need a rebuilt image. Replacing the whole OS image while it runs is in
+review (#279).
+
+### 2. Make side effects fully reversible
+
+**Goal.** When an optimization experiment performs poorly or fails, the
+system can roll its state back with nothing lost.
+
+**Why.** An agent runs many experiments, and many of them make things worse
+or fail. It can only keep trying on a serving machine if every experiment
+can be undone.
+
+**Today.** The change controller, a program outside the kernel, writes the
+undo steps first, applies the change, measures it on real traffic, and keeps
+it or undoes it in reverse order. After a crash it undoes the change on
+restart. In host tests, 116 trials each restored all 58 values (in review:
+#280). Settings and policy code are restored; tokens already sent, finished
+DMA transfers, and evicted cache entries cannot be taken back.
+
+### 3. One tuning interface for all modules
+
+**Goal.** All modules share one interface for their parameters. The
+parameters and policies of external models can also register with the OS.
+Everyone calls the same API and declares the range of each parameter. This
+makes it easy for an agent to tune parameters jointly across kernel modules,
+and across the kernel and user applications.
+
+**Why.** On Linux, disk, network, and scheduler settings each have their own
+interface (sysctl, sysfs, ethtool). Settings also affect each other: faster
+disk reads add network load. Tuning one setting alone hides this.
+
+**Why external parameters register.** A scheduling policy, or a placement
+policy that decides whether a model's data sits in VRAM, RAM, or on disk, is
+compiled outside the kernel, yet its constants affect the same PCIe, VRAM,
+and network. Unregistered, an agent cannot see them and must recompile the
+policy for every value it tries. Registered, they share the kernel's table,
+limit checks, and undo. Registering is optional.
+
+**Today.** One HTTP interface lists all 58 settings; if one value in a
+request is invalid, the whole request is rejected. Disk, network,
+and Instance settings and `policy.<name>` parameters are in main (#265).
+Scheduler and memory settings and `owner.<name>` parameters are in
+review (#278).
+
+**How to tune jointly.**
+
+1. Read the whole table with a GET.
+2. Send values for several modules in one POST.
+3. Measure on real traffic.
+4. Keep the change or undo it.
+
+```sh
+curl --data 'disk.read_lanes=2&net.ingress=8&owner.pacing_divisor=4&policy.pcie=64' "$MODELOS_URL/modelos/control/tuning/7"
+```
+
+`policy.pcie` exists when the sample policy `os/policy-sample` is loaded.
+
+**Across the kernel and user applications.** An application can add
+itself as a Unit in the change controller with a Python plugin (`--plugin`,
+in review: #280). One trial then changes both sides and undoes both if the
+result is bad. The two sides are applied in order. The repository has no
+ready-made application Unit yet.
+
 ## Changing a running system
 
 The commands below try a new configuration on a live ModelOS server and return
@@ -158,8 +225,8 @@ to the old one unless the result is clearly better. Run them from the
 repository root against an active Instance (a running model) that is receiving
 traffic.
 
-The scheduler setting in the second `curl` needs #269, and `eval.evolve`
-needs #269 and #273; both pull requests are under review.
+The scheduler setting in the second `curl` needs #278, and `eval.evolve`
+needs #278 and #280; both pull requests are under review.
 
 ```sh
 export MODELOS_URL=http://127.0.0.1:8000  # address of the running server
@@ -186,7 +253,7 @@ entries already evicted.
 
 Details are in the [server API](os/server/README.md#joint-runtime-tuning) and
 the eval guide section added by
-[#273](https://github.com/yunwei37/modelos/pull/273).
+[#280](https://github.com/yunwei37/modelos/pull/280).
 
 ## Models
 
@@ -326,9 +393,9 @@ as in the steps above.
   guest that owns the RTX 5090 through VFIO; the image also carries a UEFI
   boot path for physical machines.
 - **Runtime changes.** On main: one API for disk, network and Instance
-  settings (#265). Under review: scheduler and memory settings (#269, #271),
-  Units and reversible trials (#273), and replacing the whole OS image while
-  it runs (#270, #272), with rollback to the old image (#270). Image
+  settings (#265). Under review: scheduler and memory settings (#278),
+  Units and reversible trials (#280), and replacing the whole OS image while
+  it runs, with rollback to the old image (#279). Image
   replacement is also allowed on a guest with a passed-through GPU; if a
   replacement fails there, the machine restarts into the installed image,
   because QEMU cannot save the GPU's state. Image replacement is tested in a KVM
