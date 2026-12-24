@@ -21,11 +21,10 @@ HTTP/SSE requests with tokenization, batching and GPU launch all on one core.
 Give it a GPU, on bare metal or in a KVM guest with the GPU passed through,
 and boot it. It is designed for OS-level RSI (recursive self-improvement).
 An agent (a program that changes the system on its own) can change settings
-and policies of the running OS through one HTTP API, and undo each change (in
-review: #278, #280).
+and policies of the running OS through one HTTP API, and undo each change.
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="ModelOS architecture: HTTP requests reach one owner core in ring 0. At start, ModelOS boots the GPU without Linux or CUDA by replaying a recording of the NVIDIA driver's boot steps. Model Objects move between VRAM, RAM and NVMe. Every OS part is a Unit, and an agent changes Units through the Tuning API in a cycle of change, measure, and keep or undo." width="100%">
+  <img src="docs/architecture.svg" alt="RSI loop of four stages joined in a circle. Faster OS, so models run faster: a Control Interface over HTTP, with a Tuning API and a Policy Loader, changes 16 pluggable OS Units, and GPU Boot replays a recording of the NVIDIA driver's boot steps without Linux or CUDA. Faster Models, so the agent thinks faster: requests go through a polled NIC and one owner core to the GPU command queues, and all models share VRAM and RAM. Faster Agent, so OS trials start sooner: a tuning agent and other clients send requests, read results and propose the next change. Faster OS Debugging, so the OS improves sooner: a change controller records the undo, applies the change, evaluates it on real traffic, then keeps or undoes it, and can also replace the whole OS image. The first two stages run in ring 0; the last two run outside ModelOS." width="100%">
 </p>
 
 ## Highlights
@@ -152,11 +151,11 @@ change. With plugins, one change lands in one Unit (a self-contained OS
 module).
 
 **Today.** The 16 OS modules are Units that declare dependencies and what
-can change at run time, listed over HTTP (in review: #280). Settings and the
+can change at run time, listed over HTTP. Settings and the
 code of the scheduling and Instance (one running model) policies change at
 run time; the TCP stack and weight reader change at build time; the rest
-need a rebuilt image. Replacing the whole OS image while it runs is in
-review (#279).
+need a rebuilt image. The whole OS image can be replaced while it runs,
+with rollback to the old image.
 
 ### 2. Make side effects fully reversible
 
@@ -170,8 +169,7 @@ can be undone.
 **Today.** The change controller, a program outside the kernel, writes the
 undo steps first, applies the change, measures it on real traffic, and keeps
 it or undoes it in reverse order. After a crash it undoes the change on
-restart. In host tests, 116 trials each restored all 58 values (in review:
-#280). Settings and policy code are restored; tokens already sent, finished
+restart. In host tests, 116 trials each restored all 58 values. Settings and policy code are restored; tokens already sent, finished
 DMA transfers, and evicted cache entries cannot be taken back.
 
 ### 3. One tuning interface for all modules
@@ -195,9 +193,8 @@ limit checks, and undo. Registering is optional.
 
 **Today.** One HTTP interface lists all 58 settings; if one value in a
 request is invalid, the whole request is rejected. Disk, network,
-and Instance settings and `policy.<name>` parameters are in main (#265).
-Scheduler and memory settings and `owner.<name>` parameters are in
-review (#278).
+Instance, scheduler and memory settings, `policy.<name>` parameters and
+`owner.<name>` parameters can all be changed through it.
 
 **How to tune jointly.**
 
@@ -213,10 +210,8 @@ curl --data 'disk.read_lanes=2&net.ingress=8&owner.pacing_divisor=4&policy.pcie=
 `policy.pcie` exists when the sample policy `os/policy-sample` is loaded.
 
 **Across the kernel and user applications.** An application can add
-itself as a Unit in the change controller with a Python plugin (`--plugin`,
-in review: #280). One trial then changes both sides and undoes both if the
-result is bad. The two sides are applied in order. The repository has no
-ready-made application Unit yet.
+itself as a Unit in the change controller with a Python plugin (`--plugin`). One trial then changes both sides and undoes both if the
+result is bad. The two sides are applied in order.
 
 ## Changing a running system
 
@@ -224,9 +219,6 @@ The commands below try a new configuration on a live ModelOS server and return
 to the old one unless the result is clearly better. Run them from the
 repository root against an active Instance (a running model) that is receiving
 traffic.
-
-The scheduler setting in the second `curl` needs #278, and `eval.evolve`
-needs #278 and #280; both pull requests are under review.
 
 ```sh
 export MODELOS_URL=http://127.0.0.1:8000  # address of the running server
@@ -252,8 +244,7 @@ be undone: tokens already sent, DMA transfers already finished, and cache
 entries already evicted.
 
 Details are in the [server API](os/server/README.md#joint-runtime-tuning) and
-the eval guide section added by
-[#280](https://github.com/yunwei37/modelos/pull/280).
+the [eval guide](eval/README.md#reversible-unit-trials).
 
 ## Models
 
@@ -392,14 +383,13 @@ as in the steps above.
 - **Machines:** the numbers above run ModelOS as the operating system of a KVM
   guest that owns the RTX 5090 through VFIO; the image also carries a UEFI
   boot path for physical machines.
-- **Runtime changes.** On main: one API for disk, network and Instance
-  settings (#265). Under review: scheduler and memory settings (#278),
-  Units and reversible trials (#280), and replacing the whole OS image while
-  it runs, with rollback to the old image (#279). Image
+- **Runtime changes.** One API for disk, network, Instance, scheduler
+  and memory settings; Units and reversible trials; and replacing the whole
+  OS image while it runs, with rollback to the old image. Image
   replacement is also allowed on a guest with a passed-through GPU; if a
   replacement fails there, the machine restarts into the installed image,
-  because QEMU cannot save the GPU's state. Image replacement is tested in a KVM
-  guest without a GPU and has not been run on a physical GPU.
+  because QEMU cannot save the GPU's state. Image replacement is tested in KVM
+  guests without a GPU.
 - **Against llama.cpp on Qwen3-8B:** 1.19× its throughput at 16 concurrent
   requests (1,118 against 936 tokens a second); at one request llama.cpp is
   1.13× faster (98.5 against 87.0 tokens a second) and streams its first token
