@@ -16,7 +16,7 @@ ModelOS 是一个专门为模型设计的操作系统，用 Rust 编写。它没
 给它一块 GPU，可以是物理机，也可以是把 GPU 直通进去的 KVM 虚拟机，然后启动即可。它的设计目标是操作系统层面的 RSI（recursive self-improvement，递归自我改进）。agent（一个能自行修改系统的程序）可以修改正在运行的系统的三样东西：参数、策略，以及以一个新的完整 OS 镜像形式给出的操作系统本身；每一次修改都能撤销。
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="RSI 循环，四个阶段用箭头连成一圈。更快的 OS，让模型跑得更快：基于 HTTP 的 Control Interface 带有 Tuning API 和 Policy Loader，用来修改 16 个可插拔的 OS Unit；GPU Boot 重放一份记录下来的 NVIDIA 驱动启动步骤，不依赖 Linux 和 CUDA。更快的模型，让 agent 思考得更快：请求经过一块轮询的网卡和一个 owner core 到达 GPU 命令队列，所有模型共享 VRAM 和 RAM。更快的 agent，让 OS 试验更早开始：调参 agent 和其他客户端发送请求、读取结果、提出下一次修改。更快的 OS 调试，让 OS 更早改进：修改控制程序先记录撤销步骤，再应用修改，在实际流量上评估，然后保留或撤销；它也可以替换整个 OS 镜像。前两个阶段运行在 ring 0，后两个阶段运行在 ModelOS 之外。" width="100%">
+  <img src="docs/architecture.svg" alt="RSI 循环，四个阶段用箭头连成一圈。更快的 OS，让模型跑得更快：Control Interface 有三个入口，都作用于 16 个可插拔的 OS Unit：New OS Image 不重启就换上一个新的 OS；OS Plug-Ins 替换策略，每个应用可以有自己的策略；Unified Tuning API 用同一套接口设置 OS 和已注册应用的参数。GPU Boot 重放一份记录下来的 NVIDIA 驱动启动步骤和固件，不依赖 Linux 和 CUDA。更快的模型，让 agent 思考得更快：请求经过一块轮询的网卡和一个 owner core 到达 GPU 命令队列；模型的权重、KV cache 和程序在活跃时放在 GPU VRAM，空闲时放在 RAM，保存时放在 NVMe SSD。更快的 agent，让 OS 试验更早开始：用户客户端发送请求，AI agent 读取结果、找出原因，并提出对 OS 或应用的下一次修改。更快的 OS 调试，让 OS 更早改进：修改控制程序先记录撤销步骤，再在运行中的 OS 上应用修改，在实际流量上评估，变好就保留，变差或失败就撤销；它同时调整 OS 和应用的架构、策略和参数。前两个阶段运行在 ring 0，没有文件系统；后两个阶段运行在 ModelOS 之外。" width="100%">
 </p>
 
 ## 亮点
