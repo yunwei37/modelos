@@ -117,7 +117,7 @@ impl<'a> PromptBody<'a> {
         };
         if cached.is_none() {
             if summary.cpu_rows != 0 { walk.open_inputs(rows); }
-            walk.dispatch = (!cpu.is_empty()).then(|| (&*walk.fills).begin_dispatch(layer, cpu, share))
+            walk.dispatch = (!cpu.is_empty()).then(|| (&*walk.fills).begin_dispatch(layer, cpu, share, walk.shared.1))
                 .transpose()?.map(|(n, request, started)| (0, n, request, Some(started)));
             self.groups.set(Some((summary, gpu)));
         }
