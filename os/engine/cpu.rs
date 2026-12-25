@@ -11,7 +11,7 @@ mod abi {
     include!(concat!(env!("OUT_DIR"), "/cpu_abi.rs"));
 }
 use crate::{Error, Result};
-use core::{ffi::c_void, ptr, sync::atomic::{AtomicU32, Ordering}};
+use core::{ffi::c_void, ops::Range, ptr, sync::atomic::{AtomicU32, Ordering}};
 
 /// GGUF block format and projection dimensions from an admitted Image.
 #[derive(Clone, Copy)]
@@ -34,6 +34,10 @@ pub struct Layout {
     pub blob_bytes: usize,
 }
 impl Format {
+    /// Every row of both projections, for a batch one call computes alone.
+    pub fn whole(self) -> Part {
+        Part { gate_up: 0..self.hidden, quantize: true, down: 0..self.input }
+    }
     pub fn activation(self) -> Result<(usize, usize)> {
         use abi::*;
         if self.gate_up == 40 { Ok((row(self.input, Q8_0_BLOCK, Q8_0_BYTES)?, Q8_0_ALIGN)) }
@@ -114,11 +118,23 @@ fn row(n: usize, block: usize, bytes: usize) -> Result<usize> {
     (n / block).checked_mul(bytes).ok_or(Error::Invalid)
 }
 
-/// Execute one routed Expert over shared weights and exclusive output/scratch.
+/// The part of one Expert batch a call computes: gate/up rows into the hidden
+/// rows, the hidden rows' quantization, then down rows. Strata splits a layer's
+/// missed Experts over its pool this way (`ExpertPool::run_phase`): calls with
+/// disjoint row ranges of one phase may overlap, a phase starts after the one before.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub gate_up: Range<usize>,
+    pub quantize: bool,
+    pub down: Range<usize>,
+}
+
+/// Execute one routed Expert, or a `part` of it, over shared weights.
 /// # Safety
 /// CPU capability, format/layout, lengths, alignments and vendor capacities
 /// were admitted at startup. Each row names valid retained input/output storage;
-/// output and scratch are exclusive and disjoint from input and weights.
+/// output and scratch are exclusive to this batch, shared only by its parts, and
+/// disjoint from input and weights.
 /// Ready words start at zero after preceding readers drain. The first reader
 /// quantizes each input row; all Experts retain its bytes through completion.
 /// `singleton` describes the complete group, including across scratch batches.
@@ -132,21 +148,23 @@ pub unsafe fn expert(
     output_rows: *mut f32,
     rows: &[(usize, usize)],
     singleton: bool,
-    hidden_quantized: &mut [u8],
-    hidden: &mut [f32],
+    hidden_quantized: *mut u8,
+    hidden: *mut f32,
+    part: Part,
 ) {
     // Eight is the production kernel's token width, not a model/batch cap.
     const WIDTH: usize = 8;
     for down in [false, true] {
+        let range = if down { &part.down } else { &part.gate_up };
         if down {
-            for token in 0..rows.len() {
-                let x = hidden.as_ptr().add(token * format.hidden);
-                let q = hidden_quantized.as_mut_ptr().add(token * layout.hidden_bytes).cast();
+            for token in 0..if part.quantize { rows.len() } else { 0 } {
+                let x = hidden.add(token * format.hidden).cast_const();
+                let q = hidden_quantized.add(token * layout.hidden_bytes).cast();
                 if format.down == 42 { ffi::quantize_q2(x, format.hidden as i32, q); }
                 else if format.down == 12 { ffi::quantize_q8_k(x, q, format.hidden as i64); }
                 else { ffi::quantize_q8_0(x, q, format.hidden as i64); }
             }
-        } else {
+        } else if !range.is_empty() {
             for &(source, _) in rows {
                 let word = ready.get_unchecked(source);
                 if word.load(Ordering::Acquire) == 2 { continue; }
@@ -159,19 +177,20 @@ pub unsafe fn expert(
                 while word.load(Ordering::Acquire) != 2 { crate::platform::wait::mos_role_wait_word(word.as_ptr(), 2, 4096); }
             }
         }
-        let (r0, r1) = (0, if down { format.input } else { format.hidden } as i32);
+        if range.is_empty() { continue; }
+        let (r0, r1) = (range.start as i32, range.end as i32);
         for first in (0..rows.len()).step_by(WIDTH) {
             let count = (rows.len() - first).min(WIDTH);
             let mut input = [ptr::null::<c_void>(); WIDTH];
             let mut output = [ptr::null_mut::<f32>(); WIDTH];
             for t in 0..count {
                 let token = first + t;
-                input[t] = if down { hidden_quantized.as_ptr().add(token * layout.hidden_bytes) }
+                input[t] = if down { hidden_quantized.add(token * layout.hidden_bytes).cast_const() }
                     else { activation.add(rows[token].0 * layout.activation_bytes) }.cast();
                 output[t] = if down {
                     output_rows.add(rows[token].1 * format.input)
                 } else {
-                    hidden.as_mut_ptr().add(token * format.hidden)
+                    hidden.add(token * format.hidden)
                 };
             }
             let up = layout.gate_up_row_bytes * format.hidden;

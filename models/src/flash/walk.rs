@@ -62,6 +62,13 @@ const EMPTY_SWAP: Swap = Swap { gain: 0.0, layer: 0, incoming: 0, outgoing: 0, s
 pub(crate) const MAX_ROWS: usize = 8;
 /// Amortize AP dispatch over at most 64 CPU rows, then service shared rings.
 const MAX_BATCHES: usize = 8;
+/// Row ranges a split Expert's gate/up and down phases each take. A window
+/// misses two or three Experts a layer, fewer than the cores: a whole Expert a
+/// core leaves the layer waiting for one core's pass over its weights. Host
+/// kernels on 16 cores reach the memory's rate at 4 to 16 ranges.
+const SEGMENTS: u32 = 8;
+/// One token's shared hidden row: its quantized bytes, then its floats.
+const HIDDEN_ROW: usize = 8192 + 1024 * 4;
 /// The most layers a walk plans.
 pub(crate) const MAX_LAYERS: usize = 64;
 
@@ -77,6 +84,11 @@ pub(crate) struct Fills {
     board_rows: UnsafeCell<core::mem::MaybeUninit<Share>>,
     board_done: AtomicU32,
     board_jobs: AtomicU32,
+    /// Whether the board's Experts are split into row ranges, and each entry's
+    /// first shared hidden row (bits 8 up) over the gate/up ranges and the one
+    /// quantization its down ranges still wait for.
+    board_split: AtomicU32,
+    hidden: [AtomicU32; MAX_MISSES],
     /// Completed layers of the current Step; reset by the drained owner.
     pub(crate) walked: AtomicU32,
     /// The completed Step ID, and failure signal, observed by helpers.
@@ -112,8 +124,9 @@ pub(crate) struct Fills {
 
 impl Fills {
     /// Publish one source batch and its helper board before waiting for COPY.
-    /// The preceding batch's readers and source writers have drained.
-    pub(crate) fn begin_dispatch(&self, step: u32, experts: &[u32], rows: Share) -> Result<(usize, u32, u64)> {
+    /// The preceding batch's readers and source writers have drained. Experts
+    /// whose tokens all fit in `shared` hidden rows are split over the cores.
+    pub(crate) fn begin_dispatch(&self, step: u32, experts: &[u32], rows: Share, shared: usize) -> Result<(usize, u32, u64)> {
         // Close old claims before replacing the source entries or row view.
         let fence = (self.board.load(Ordering::Relaxed) >> 32) + 1;
         self.board.store(fence << 32 | u64::from(u32::MAX), Ordering::Release);
@@ -122,22 +135,31 @@ impl Fills {
         self.board_step.store(step, Ordering::Relaxed);
         unsafe { (*self.board_rows.get()).write(rows); }
         self.board_done.store(0, Ordering::Relaxed);
-        let jobs: u32 = experts[..n].iter().map(|&expert| unsafe {
-            rows.counts.add(expert as usize).read().max(1).div_ceil(MAX_ROWS as u32)
-        }).sum();
+        let count = |&expert: &u32| unsafe { rows.counts.add(expert as usize).read() };
+        let split = experts[..n].iter().all(|e| count(e) <= MAX_ROWS as u32)
+            && experts[..n].iter().map(|e| count(e) as usize).sum::<usize>() <= shared;
+        self.board_split.store(u32::from(split), Ordering::Relaxed);
+        let mut first = 0;
+        for (hidden, expert) in self.hidden.iter().zip(&experts[..n]) {
+            hidden.store(first << 8 | (SEGMENTS + 1), Ordering::Relaxed);
+            first += count(expert);
+        }
+        let jobs: u32 = experts[..n].iter().map(|e| units(count(e), split)).sum();
         self.board_jobs.store(jobs << 1, Ordering::Relaxed);
         // Publish the cursor and fence together: an old helper cannot claim
         // a new batch through the preceding row view.
         self.board.store(fence << 32, Ordering::Release);
         Ok((n, request, started))
     }
-    /// Claim a bounded burst of original eight-row batches per AP turn. Retain the
-    /// source cursor across turns so a long Expert does not rescan pending keys.
-    pub(crate) fn take(&self, fence: u64, from: usize, mut compute: impl FnMut(u32, usize, i32, Share, Rows) -> Result<()>) -> usize {
+    /// Claim a bounded burst of original eight-row batches, or of a split
+    /// Expert's row ranges, per AP turn. Retain the source cursor across turns
+    /// so a long Expert does not rescan pending keys.
+    pub(crate) fn take(&self, fence: u64, from: usize, mut compute: impl FnMut(u32, usize, i32, Share, Unit) -> Result<()>) -> usize {
         use modelos_core::model::experts::source::READING;
         let cursor = self.board.load(Ordering::Acquire);
         if cursor >> 32 != fence || cursor as u32 >= self.board_jobs.load(Ordering::Relaxed) >> 1 { return from; }
         let entries = self.source.count.load(Ordering::Relaxed) as usize;
+        let split = self.board_split.load(Ordering::Relaxed) != 0;
         let start = from.min(entries);
         let mask = if self.source.failed.load(Ordering::Acquire) == 0 { READING | 3 } else { READING };
         let mut batches = 0;
@@ -147,6 +169,9 @@ impl Fills {
             loop {
                 let value = self.source.ready[entry].load(Ordering::Acquire);
                 if value & mask != 3 & mask { break; }
+                // Down ranges read the hidden rows every gate/up range wrote.
+                let unit = value >> 2;
+                if split && unit >= SEGMENTS && mask != READING && self.hidden[entry].load(Ordering::Acquire) & 0xff != 0 { break; }
                 let cursor = self.board.load(Ordering::Acquire);
                 if cursor >> 32 != fence { return from; }
                 if cursor as u32 >= self.board_jobs.load(Ordering::Relaxed) >> 1 { return from; }
@@ -156,20 +181,36 @@ impl Fills {
                 let rows = unsafe { (*self.board_rows.get()).assume_init() };
                 let expert = (self.source.entries[entry].load(Ordering::Relaxed) % self.source.tier.experts()) as i32;
                 let total = unsafe { rows.counts.add(expert as usize).read() };
-                let first = (value >> 2) * MAX_ROWS as u32;
-                let count = (total - first).min(MAX_ROWS as u32);
-                let next = if first + count == total { value & 3 | READING } else { value + 4 };
+                let next = if unit + 1 == units(total, split) { value & 3 | READING } else { value + 4 };
                 if self.source.ready[entry].compare_exchange(value, next, Ordering::AcqRel, Ordering::Acquire).is_err() {
                     self.board.fetch_sub(1, Ordering::AcqRel);
                     continue;
                 }
                 let step = self.board_step.load(Ordering::Relaxed);
                 self.progress.store(step << 16 | 4 << 8 | entry as u32 & 0xff, Ordering::Relaxed);
-                if count != 0 {
+                if total != 0 {
                     let slot = self.source.slots[entry].load(Ordering::Relaxed) as usize;
-                    if mask == READING || self.source.failed.load(Ordering::Acquire) != 0
-                        || compute(step, slot, expert, rows, Rows { first, count }).is_err() {
-                        self.board_jobs.fetch_or(1, Ordering::Release);
+                    let hidden = &self.hidden[entry];
+                    let mut run = |part: Option<Part>| {
+                        let batch = if part.is_some() { Rows { first: 0, count: total } } else {
+                            let first = unit * MAX_ROWS as u32;
+                            Rows { first, count: (total - first).min(MAX_ROWS as u32) }
+                        };
+                        let split = part.map(|part| (hidden.load(Ordering::Relaxed) >> 8, part));
+                        if mask == READING || self.source.failed.load(Ordering::Acquire) != 0
+                            || compute(step, slot, expert, rows, Unit { rows: batch, split }).is_err() {
+                            self.board_jobs.fetch_or(1, Ordering::Release);
+                        }
+                    };
+                    if !split { run(None); }
+                    else if unit >= SEGMENTS { run(Some(Part::Down(unit - SEGMENTS))); }
+                    else {
+                        run(Some(Part::GateUp(unit)));
+                        // The last range to finish quantizes for the down phase.
+                        if hidden.fetch_sub(1, Ordering::AcqRel) & 0xff == 2 {
+                            run(Some(Part::Quantize));
+                            hidden.fetch_sub(1, Ordering::Release);
+                        }
                     }
                 }
                 self.board_done.fetch_add(1, Ordering::AcqRel);
@@ -222,6 +263,8 @@ impl Filler {
                 board_rows: UnsafeCell::new(core::mem::MaybeUninit::uninit()),
                 board_done: AtomicU32::new(0),
                 board_jobs: AtomicU32::new(0),
+                board_split: AtomicU32::new(0),
+                hidden: [const { AtomicU32::new(0) }; MAX_MISSES],
                 walked: AtomicU32::new(0),
                 completed: AtomicU64::new(0),
                 abort: AtomicU32::new(0),
@@ -435,6 +478,22 @@ impl Filler {
     }
 }
 
+/// One phase of a split Expert: a gate/up or down row range, or the hidden rows'
+/// quantization between them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Part { GateUp(u32), Quantize, Down(u32) }
+/// What one claim computes: a batch of up to eight of the Expert's rows, whole
+/// in the worker's own scratch or one part over shared hidden rows from `split.0`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Unit {
+    pub(crate) rows: Rows,
+    pub(crate) split: Option<(u32, Part)>,
+}
+/// The claims of an Expert with `rows` rows; one without rows has one claim.
+fn units(rows: u32, split: bool) -> u32 {
+    if split && rows != 0 { 2 * SEGMENTS } else { rows.max(1).div_ceil(MAX_ROWS as u32) }
+}
+
 /// The CPU kernels' per-token scratch for one Expert at a time. A Q2 down
 /// projection quantizes its hidden row to 7,424 bytes (the production ABI's
 /// `Q2_BYTES`; `graph-native-route-r34` refused layer 1 with 1 KiB a row), so
@@ -477,6 +536,9 @@ pub(crate) struct Walk<'a> {
     formats: [Option<(modelos_core::engine::cpu::Format, modelos_core::engine::cpu::Layout)>; MAX_LAYERS],
     pub(crate) fills: *const Fills,
     scratch: *mut Scratch,
+    /// The helpers' scratch as shared hidden rows for split Experts: a board
+    /// is split or whole, so no worker uses its own scratch beside them.
+    pub(super) shared: (*mut u8, usize),
     quantized: *mut u8,
     ready: &'a [AtomicU32],
     /// Whether the route tail skip may apply: some Expert is not in VRAM
@@ -621,6 +683,7 @@ impl<'a> Walk<'a> {
             formats,
             fills: &filler.fills,
             scratch,
+            shared: (native.helpers.as_ptr() as *mut u8, core::mem::size_of_val(native.helpers) / HIDDEN_ROW),
             quantized: unsafe { composition.host_pointer(HostBuffer::Input)
                 .add(composition.layout().capacity as usize * width * 4) },
             ready: unsafe { core::slice::from_raw_parts(composition.host_pointer(HostBuffer::Input)
@@ -679,7 +742,7 @@ impl<'a> Walk<'a> {
         let mut offset = self.dispatch.map_or(0, |batch| batch.0);
         if offset < experts.len() {
             let (first, n, request, started) = self.dispatch.map_or_else(||
-                fills.begin_dispatch(step, &experts[offset..], rows)
+                fills.begin_dispatch(step, &experts[offset..], rows, self.shared.1)
                     .map(|(n, request, started)| (offset, n, request, Some(started))), Ok)?;
             self.dispatch = Some((first, n, request, started));
             fills.progress.store(step << 16 | 3 << 8 | n as u32 & 0xff, Ordering::Relaxed);
@@ -697,7 +760,7 @@ impl<'a> Walk<'a> {
             }
             offset = first + n;
             if offset < experts.len() {
-                let (n, request, started) = fills.begin_dispatch(step, &experts[offset..], rows)?;
+                let (n, request, started) = fills.begin_dispatch(step, &experts[offset..], rows, self.shared.1)?;
                 self.dispatch = Some((offset, n, request, Some(started)));
                 return Ok(false);
             }
@@ -709,7 +772,7 @@ impl<'a> Walk<'a> {
     pub(crate) fn take(&mut self) {
         let fills = unsafe { &*self.fills };
         self.source_cursor = fills.take(fills.board.load(Ordering::Acquire) >> 32, self.source_cursor,
-            |step, slot, expert, rows, batch| self.compute(step, slot, expert, rows, batch));
+            |step, slot, expert, rows, unit| self.compute(step, slot, expert, rows, unit));
     }
 
     /// The preceding layer drained; helpers elect one input producer per row.
@@ -717,10 +780,10 @@ impl<'a> Walk<'a> {
         for word in self.ready.iter().take(rows as usize) { word.store(0, Ordering::Relaxed); }
     }
 
-    /// One original eight-row CPU batch of Expert `expert` (pool slot `slot`).
-    /// The complete group's cardinality still selects the singleton kernel.
+    /// One original eight-row CPU batch of Expert `expert` (pool slot `slot`), or
+    /// a part of it. The complete group's cardinality still selects the singleton kernel.
     #[cfg(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor"))]
-    fn compute(&self, step: u32, slot: usize, expert: i32, rows: Share, batch: Rows) -> Result<()> {
+    fn compute(&self, step: u32, slot: usize, expert: i32, rows: Share, Unit { rows: batch, split }: Unit) -> Result<()> {
         let (format, layout) = self.formats[step as usize].unwrap();
         let blob = unsafe {
             let blob = (*self.fills).source.tier
@@ -733,16 +796,29 @@ impl<'a> Walk<'a> {
             for (pair, row) in pairs.iter_mut().zip(rows.rows(expert as usize).skip(batch.first as usize).take(batch.count as usize)) {
                 *pair = row;
             }
-            let scratch = &mut *self.scratch;
+            let range = |segment: u32, rows: usize| {
+                let at = |s: u32| rows * s as usize / SEGMENTS as usize;
+                at(segment)..at(segment + 1)
+            };
+            let none = modelos_core::engine::cpu::Part { gate_up: 0..0, quantize: false, down: 0..0 };
+            let part = match split {
+                None => format.whole(),
+                Some((_, Part::GateUp(s))) => modelos_core::engine::cpu::Part { gate_up: range(s, format.hidden), ..none },
+                Some((_, Part::Quantize)) => modelos_core::engine::cpu::Part { quantize: true, ..none },
+                Some((_, Part::Down(s))) => modelos_core::engine::cpu::Part { down: range(s, format.input), ..none },
+            };
+            // A split batch's rows lie together: quantized bytes, then floats.
+            let quantized = split.map_or(self.scratch.cast(), |(first, _)| self.shared.0.add(first as usize * HIDDEN_ROW));
+            let hidden = quantized.add(8192 * if split.is_some() { batch.count as usize } else { MAX_ROWS });
             modelos_core::engine::cpu::expert(format, layout, blob, rows.x, self.quantized, self.ready, rows.ymiss,
                 &pairs[..batch.count as usize], rows.counts.add(expert as usize).read() == 1,
-                &mut scratch.quantized, &mut scratch.hidden);
+                quantized, hidden.cast(), part);
         };
         Ok(())
     }
     /// Host fixtures without the production math binding cannot compute Experts.
     #[cfg(not(any(all(feature = "kernel", target_os = "none"), feature = "linux-vendor")))]
-    fn compute(&self, _step: u32, _slot: usize, _expert: i32, _rows: Share, _batch: Rows) -> Result<()> {
+    fn compute(&self, _step: u32, _slot: usize, _expert: i32, _rows: Share, _unit: Unit) -> Result<()> {
         Err(Error::Engine)
     }
     /// The window and helpers borrow the same charged grouping tables.
@@ -923,7 +999,7 @@ impl<'a> Walk<'a> {
             }?;
             let cpu = &misses[fetches..fetches + cpu];
             if !cpu.is_empty() { self.open_inputs(rows.count); }
-            self.dispatch = (!cpu.is_empty()).then(|| fills.begin_dispatch(step, cpu, self.window()))
+            self.dispatch = (!cpu.is_empty()).then(|| fills.begin_dispatch(step, cpu, self.window(), self.shared.1))
                 .transpose()?.map(|(n, request, started)| (0, n, request, Some(started)));
             self.cpu_count = cpu.len();
             unsafe { core::ptr::copy_nonoverlapping(cpu.as_ptr(), self.composition.host_pointer(HostBuffer::Order).cast(), cpu.len()); }
