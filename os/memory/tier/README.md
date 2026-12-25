@@ -34,6 +34,15 @@ layers. Only complete requests set KEPT, within the current keep budget; stopped
 requests retain their slot ownership until accepted I/O drains, leaving complete
 blobs readable and returning partial blobs empty.
 
+The kept share is only the start of the ranking. Once activation finishes, the
+rest of it fills the pool's empty slots in the background (`seed::Warm`), sixteen
+blobs a batch: on every free lane while the Instance has no Step in flight, and on
+one lane during a round, after the round's own reads. A claimed slot is pinned and
+named by no key until its blob landed and the owner settles the batch between
+Steps, so a round's assignments never see it. These blobs are released ones: the
+clock may take them, and only empty slots are claimed. A pool giving chunks back
+gets its claims back first.
+
 The Engine retains a Flight's SAVE frames together, or one RESTORE, and drives
 them from the existing Image owner using the same GPU Space, model Device and Step.
 Contiguous mapping slots share map and unmap fences. The first frame's charged

@@ -5,7 +5,8 @@
 //! How many stay kept is the placement table's share
 //! (`policy::abi::Placement::ram_keep`) through one rule, `budget`: the cursor
 //! reads it at its start and at a later table (`Seed::limit`), and a smaller
-//! share gives its surplus back to the clock (`return_surplus`).
+//! share gives its surplus back to the clock (`return_surplus`). The ranking
+//! past that share then fills the slots still empty, in the background (`Warm`).
 use super::{AtomicU32, Ordering, RamTier, CLASS, KEPT};
 use crate::{Error, Result};
 
@@ -92,6 +93,96 @@ pub fn return_surplus(tier: &RamTier, (budget, kept): (usize, usize), rank: impl
     returned as u32
 }
 
+/// Blobs one background batch claims; it lands before the next one is claimed.
+const BATCH: usize = 16;
+
+/// The ranking past the kept share, read into the pool's empty slots after
+/// activation. Without it three quarters of the pool start empty and every
+/// Expert is read from disk the first time a round misses it. The blobs are
+/// ordinary released ones: the clock may take them, and only a slot that holds
+/// nothing is claimed. A claimed slot is pinned and named by no key until its
+/// blob landed, and only the owner between Steps changes the tables (`settle`),
+/// so reads may stay in flight while a round assigns other slots.
+pub(crate) struct Warm<'a> {
+    keys: &'a [u32],
+    next: usize,
+    /// Where this batch's keys start, to claim a dropped one again.
+    first: usize,
+    /// (key, slot, landed parts) of each claim.
+    claims: [(u32, u32, u8); BATCH],
+    count: usize,
+    posted: usize,
+    arrived: usize,
+    /// The pool is being given back: claim nothing.
+    held: bool,
+    /// The pool's span when no slot was empty; only a grown pool has new ones.
+    full: u32,
+}
+impl<'a> Warm<'a> {
+    pub(crate) fn new(keys: &'a [u32], next: usize) -> Self {
+        Self { keys, next, first: next, claims: [(0, 0, 0); BATCH], count: 0, posted: 0, arrived: 0, held: false, full: 0 }
+    }
+    pub(crate) fn flying(&self) -> usize {
+        self.posted - self.arrived
+    }
+    pub(crate) fn finished(&self) -> bool {
+        self.count == 0 && self.next == self.keys.len()
+    }
+    /// The next unposted part: its claim's index, key, slot and part.
+    pub(crate) fn part(&self) -> Option<(u32, u32, u32, usize)> {
+        let (key, slot, _) = *self.claims[..self.count].get(self.posted / 3)?;
+        Some((self.posted as u32 / 3, key, slot, self.posted % 3))
+    }
+    pub(crate) fn post(&mut self) {
+        self.posted += 1;
+    }
+    pub(crate) fn land(&mut self, claim: u32) {
+        self.claims[claim as usize].2 += 1;
+        self.arrived += 1;
+    }
+    pub(crate) fn hold(&mut self, held: bool) {
+        self.held = held;
+    }
+    /// Name the landed blobs and claim the next batch's empty slots. Owner core
+    /// between Steps: no assignment runs. Held, it drops what was not posted.
+    pub(crate) fn settle(&mut self, tier: &RamTier) {
+        let Some((map, keys, clock)) = tier.tier() else { return };
+        if self.flying() != 0 || (!self.held && self.arrived != self.count * 3) { return; }
+        for &(key, slot, landed) in &self.claims[..self.count] {
+            let (key, slot) = (key as usize, slot as usize);
+            // A round that missed the same key meanwhile read its own copy.
+            let named = landed == 3 && map[key] == 0;
+            if named {
+                map[key] = slot as u32 + 1;
+                keys[slot] = key + 1;
+            }
+            clock[slot] = u8::from(named);
+            if landed != 3 { self.next = self.first; }
+        }
+        (self.count, self.posted, self.arrived) = (0, 0, 0);
+        self.first = self.next;
+        let slots = tier.slots();
+        if self.held || self.full == slots { return; }
+        let clock = &mut clock[..slots as usize];
+        if !clock.contains(&0) {
+            self.full = slots;
+            return;
+        }
+        let sizing = tier.sizing.get();
+        // Bounded: near the end few empty slots fit a given layer's blob.
+        for _ in 0..2 * BATCH {
+            let Some(&key) = self.keys.get(self.next).filter(|_| self.count < BATCH) else { break };
+            self.next += 1;
+            if map[key as usize] != 0 { continue; }
+            let bytes = sizing.blob(key / tier.experts());
+            let Some(slot) = (0..clock.len()).find(|&at| clock[at] == 0 && sizing.slot_bytes(at) >= bytes) else { continue };
+            clock[slot] = 2;
+            self.claims[self.count] = (key, slot as u32, 0);
+            self.count += 1;
+        }
+    }
+}
+
 /// One activation's ranked complement. Source owns its slot requests and I/O.
 pub struct Seed<'a> {
     keys: &'a [u32],
@@ -115,6 +206,10 @@ impl<'a> Seed<'a> {
     }
     pub fn kept(&self) -> u32 {
         self.kept
+    }
+    /// The ranking this cursor did not read.
+    pub(crate) fn rest(&self) -> Warm<'a> {
+        Warm::new(self.keys, self.next)
     }
     pub fn limit(&mut self, (budget, kept): (usize, usize)) {
         self.remaining = budget.saturating_sub(kept);
@@ -174,9 +269,7 @@ mod tests {
             tier.adopt(&grant, &mut pins).unwrap();
         }
         run(&source);
-        unsafe {
-            tier.retire().unwrap();
-        }
+        unsafe { tier.retire().unwrap(); }
         assert_eq!(unsafe { objects::with_memory(|memory| memory.stats(crate::memory::Tier::Ram).free_bytes) }, free);
     }
 
@@ -189,13 +282,8 @@ mod tests {
     }
     impl Reads {
         fn new() -> Self {
-            Self {
-                payload: (0..512 * 64).map(|i| ((i / 64) % 251) as u8).collect(),
-                pending: VecDeque::new(),
-                ready: false,
-                accepted: 0,
-                fail_at: None,
-            }
+            Self { payload: (0..512 * 64).map(|i| ((i / 64) % 251) as u8).collect(),
+                pending: VecDeque::new(), ready: false, accepted: 0, fail_at: None }
         }
     }
     impl SlotReads for Reads {
@@ -208,26 +296,14 @@ mod tests {
             let Some((source, target, tag)) = self.pending.pop_back() else {
                 return Ok(None);
             };
-            core::ptr::copy_nonoverlapping(
-                self.payload.as_ptr().add(source.offset as usize),
-                target,
-                source.bytes as usize,
-            );
+            core::ptr::copy_nonoverlapping(self.payload.as_ptr().add(source.offset as usize), target, source.bytes as usize);
             Ok(Some(tag))
         }
-        fn busy(&self) -> bool {
-            !self.pending.is_empty()
-        }
+        fn flying(&self) -> usize { self.pending.len() }
         unsafe fn read(&mut self, source: FileRange, to: &MemoryRegion<CoherentRam>, offset: u64, tag: u32) -> Result<bool> {
-            if self.pending.len() == 4 {
-                return Ok(false);
-            }
-            if self.fail_at == Some(self.accepted) {
-                return Err(Error::Engine);
-            }
-            self.payload
-                .get(source.offset as usize..(source.offset + source.bytes) as usize)
-                .ok_or(Error::Invalid)?;
+            if self.pending.len() == 4 { return Ok(false); }
+            if self.fail_at == Some(self.accepted) { return Err(Error::Engine); }
+            self.payload.get(source.offset as usize..(source.offset + source.bytes) as usize).ok_or(Error::Invalid)?;
             self.pending.push_back((source, to.pointer().add(offset as usize), tag));
             self.accepted += 1;
             Ok(true)
@@ -235,11 +311,7 @@ mod tests {
     }
     fn parts(layer: u32, expert: u32) -> Result<[CachePart; 3]> {
         let expert = layer * 256 + expert;
-        Ok(core::array::from_fn(|i| CachePart {
-            logical: u64::from(expert) * 64 + i as u64 * 16,
-            bytes: 16,
-            destination: i as u64 * 16,
-        }))
+        Ok(core::array::from_fn(|i| CachePart { logical: u64::from(expert) * 64 + i as u64 * 16, bytes: 16, destination: i as u64 * 16 }))
     }
 
     #[test]
@@ -263,20 +335,43 @@ mod tests {
             assert!(!tier.kept(first));
             assert!((0..32).any(|_| source.poll_seed(&mut seed, &mut reader, parts).unwrap()));
             assert_eq!(seed.kept(), 3);
-            assert_eq!(
-                reader.accepted, 9,
-                "duplicate and beyond-budget keys start no reads"
-            );
+            assert_eq!(reader.accepted, 9, "duplicate and beyond-budget keys start no reads");
             for key in [5, 100, 511] {
                 let slot = tier.slot_of(key / 256, key % 256).unwrap();
                 assert!(tier.kept(slot));
-                assert_eq!(
-                    core::slice::from_raw_parts(tier.slot_address(slot).unwrap(), 48),
-                    &[(key % 251) as u8; 48]
-                );
+                assert_eq!(core::slice::from_raw_parts(tier.slot_address(slot).unwrap(), 48), &[(key % 251) as u8; 48]);
             }
             assert_eq!(tier.slot_of(0, 60), None);
 
+        });
+    }
+
+    #[test]
+    fn the_rest_of_the_ranking_fills_empty_slots_beside_requests_and_yields_its_claims() {
+        pool(512, 3, 1, |source| unsafe {
+            let tier = &source.tier;
+            let mut reader = Reads::new();
+            source.begin_warm(&*(0..40).rev().collect::<Vec<u32>>().leak(), 0);
+            // Idle, every lane reads; nothing is named before a boundary.
+            assert_eq!(source.warm_reads(&mut reader, true, parts), Ok(true));
+            assert_eq!((reader.accepted, tier.slot_of(0, 39), source.start()), (4, None, Ok(())));
+            // A round's request is served first, then one lane at most.
+            let (_, request) = source.begin(0, &[300]).unwrap();
+            reader.ready = true;
+            for _ in 0..2 { source.poll_reads(&mut reader, parts, |_| Ok(()), |_| Ok(false)).unwrap(); }
+            assert_eq!((source.quiet.load(Ordering::Acquire), reader.accepted, reader.pending.len()), (request, 8, 1));
+            // An empty slot stays pinned to its unfinished blob, and no victim.
+            assert_eq!(tier.tier().unwrap().2.iter().filter(|&&state| state & CLASS == 2).count(), 16);
+            // Giving the pool back drops what has not landed, and it resumes.
+            assert_eq!(source.warm_reads(&mut reader, false, parts), Ok(false));
+            assert_eq!((tier.tier().unwrap().2.iter().filter(|&&state| state & CLASS == 2).count(), tier.slot_of(0, 39).is_some(), tier.slot_of(0, 38)), (0, true, None));
+            while source.warm_reads(&mut reader, true, parts).unwrap() {}
+            for key in 0..40 {
+                let slot = tier.slot_of(0, key).unwrap();
+                assert!(!tier.kept(slot), "the clock may still take it");
+                assert_eq!(core::slice::from_raw_parts(tier.slot_address(slot).unwrap(), 48), &[key as u8; 48]);
+            }
+            assert_eq!(reader.accepted, 41 * 3 + 2, "only the dropped blob's two parts are read again");
         });
     }
 
@@ -289,14 +384,7 @@ mod tests {
                 let mut reader = Reads::new();
                 reader.fail_at = fail_at;
                 let result = source.poll_seed(&mut seed, &mut reader, parts);
-                assert_eq!(
-                    result,
-                    if fail_at.is_some() {
-                        Err(Error::Engine)
-                    } else {
-                        Ok(false)
-                    }
-                );
+                assert_eq!(result, if fail_at.is_some() { Err(Error::Engine) } else { Ok(false) });
                 let accepted = reader.accepted;
                 assert!(accepted > 0);
                 assert_eq!(tier.retire(), Err(Error::State));

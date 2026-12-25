@@ -739,6 +739,8 @@ impl<'a> Runtime<'a> for FlashSlot<'a> {
         }
         self.native = None;
         self.filler.land_swaps(decode);
+        // The walk drained: blobs read beside this round take their names.
+        unsafe { self.filler.fills.source.settle_warm() }?;
         result
     }
 

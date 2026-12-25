@@ -602,8 +602,8 @@ impl crate::memory::tier::resident::SlotReads for Fill<'_> {
     unsafe fn landed(&mut self) -> Result<Option<u32>> {
         self.reader.landed(self.step).map(|done| done.map(|(tag, _)| tag))
     }
-    fn busy(&self) -> bool {
-        self.reader.busy()
+    fn flying(&self) -> usize {
+        self.reader.flying()
     }
     unsafe fn read(&mut self, source: FileRange, to: &MemoryRegion<CoherentRam>, offset: u64, tag: u32) -> Result<bool> {
         self.reader.read(self.step, self.source, source, to, offset, tag)
