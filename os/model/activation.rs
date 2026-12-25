@@ -349,6 +349,15 @@ pub trait Model<'a> {
     fn drain_weights(&self) -> Result<bool> {
         Ok(true)
     }
+    /// Read the ranking past the kept share into the RAM tier's empty slots, a
+    /// batch at a time, while no Step of the Instance is in flight. `claim` is
+    /// false while the pool gives chunks back. True while its reads or claims
+    /// remain, so the pool is not shrunk under them.
+    /// # Safety
+    /// Owner core at a Step boundary; nothing reads or assigns the pool.
+    unsafe fn warm_weights(&self, _claim: bool) -> Result<bool> {
+        Ok(false)
+    }
     /// The RAM tier that adopted C7's original expert grant: its
     /// chunks, which the activation maps for the GPU in place, and the
     /// shrink of its pool; `None` for a model with none.

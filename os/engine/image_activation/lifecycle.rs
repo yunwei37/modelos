@@ -197,7 +197,7 @@ impl Resident {
         // Same Image Space, same resource mappings, and the original model
         // Device service one prefix transfer between other owner Steps.
         let host = instance.accounting().host;
-        let progress = if instance.engine.prefix.is_idle()
+        let mut progress = if instance.engine.prefix.is_idle()
             && self.resources.as_ref().and_then(|r| r.tail.as_deref()).is_some_and(|tail| tail.reclaiming) {
             false
         } else { instance.service_prefix(
@@ -244,8 +244,15 @@ impl Resident {
                 if let Some(resources) = self.resources.as_mut() { budget |= resources.grow_experts(instance.engine.serial)?; }
             }
             self.map_pool(space, boundary);
+            // Between Steps the reader is free for the pool's empty slots; a
+            // pool giving chunks back first gets its claimed slots back.
+            let warming = boundary && match self.body.as_ref().filter(|body| !body.is_native()) {
+                Some(body) => body.model().warm_weights(self.shrinking.is_none())?,
+                None => false,
+            };
+            progress |= warming;
             if self.operation.is_none() && !self.growing {
-                budget |= self.shrink_pool(space, boundary, instance.engine.serial)?;
+                budget |= self.shrink_pool(space, boundary && !warming, instance.engine.serial)?;
             }
         }
         if self.down == Some(Down::Evicting) {

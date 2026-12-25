@@ -207,6 +207,10 @@ impl WeightReader {
     pub fn busy(&self) -> bool {
         self.lanes.busy()
     }
+    /// The reads in flight.
+    pub fn flying(&self) -> usize {
+        self.lanes.flying()
+    }
     pub(crate) unsafe fn retire(&mut self) -> Result<()> {
         self.lanes.slots.clear();
         self.disk.retire()
@@ -342,7 +346,11 @@ impl ReadLanes {
     }
     /// Whether any read is in flight.
     pub fn busy(&self) -> bool {
-        self.slots.iter().any(|s| s.pending.is_some())
+        self.flying() != 0
+    }
+    /// The lanes holding a read.
+    pub fn flying(&self) -> usize {
+        self.slots.iter().filter(|s| s.pending.is_some()).count()
     }
     /// Begin reading `source` to `to` as a node of `step` on a free lane;
     /// `tag` comes back from `landed`. False when every lane holds a read.
@@ -362,7 +370,7 @@ impl ReadLanes {
         // Lowering the limit never withdraws a posted Move. Count even
         // high-numbered lanes until their completion tags have been collected.
         let limit = crate::tuning::READ_LANES.get();
-        if limit < self.slots.len() && self.slots.iter().filter(|s| s.pending.is_some()).count() >= limit {
+        if limit < self.slots.len() && self.flying() >= limit {
             return Ok(false);
         }
         let Some(lane) = self.slots.iter().position(|s| s.pending.is_none()) else {
