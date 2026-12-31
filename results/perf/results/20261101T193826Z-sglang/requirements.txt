@@ -196,7 +196,7 @@ setuptools==84.2.1
 sgl-deep-ep==0.1.2.post1
 sgl-deep-gemm==0.2.3.post2
 sgl-flash-mla==1.0.0
-sglang==0.5.23
+sglang==1.0.0
 sglang-kernel==0.4.10
 shellingham==1.5.4
 six==1.17.0
