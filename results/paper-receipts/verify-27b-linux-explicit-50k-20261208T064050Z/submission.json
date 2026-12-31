@@ -1,0 +1,16 @@
+{
+  "suite": "gpu",
+  "build_dir": "/workspaces/core/mtp-build",
+  "config": "/workspaces/worktrees/sub-lab-killfatal/eval/bench/scenes/verify-27b-linux-explicit-50k-20261208T064050Z.json",
+  "loss": 0,
+  "idle": false,
+  "mode": "control",
+  "case_id": null,
+  "reference": null,
+  "observe_owner": false,
+  "requests": null,
+  "request_file": null,
+  "reactivated_case": null,
+  "policy_object": null,
+  "end": 1796712050.5302248
+}

@@ -1,0 +1,34 @@
+{
+  "bindings": [
+    {
+      "model": "coloc-chat",
+      "instance": 3,
+      "requested": "latency",
+      "reply": {
+        "accepted": true,
+        "instance": 3,
+        "class": "latency",
+        "vram_share": 2371571712,
+        "channel": 0,
+        "applies": "new-channel",
+        "error": 0
+      }
+    },
+    {
+      "model": "coloc-agent",
+      "instance": 4,
+      "requested": "batch",
+      "reply": {
+        "accepted": true,
+        "instance": 4,
+        "class": "batch",
+        "vram_share": 21243449344,
+        "channel": 0,
+        "applies": "new-channel",
+        "error": 0
+      }
+    }
+  ],
+  "boundary": "Class selected at copy creation; these are actual owner class/channel replies, not a request to migrate a retained binding.",
+  "end": 1796690545.8587823
+}

@@ -1,0 +1,16 @@
+{
+  "suite": "gpu",
+  "build_dir": "/workspaces/core/mtp-build",
+  "config": "/workspaces/worktrees/sub-lab-verify/eval/bench/scenes/verify-27b-linux-explicit-oom-20261208T061248Z.json",
+  "loss": 0,
+  "idle": false,
+  "mode": "control",
+  "case_id": null,
+  "reference": null,
+  "observe_owner": false,
+  "requests": null,
+  "request_file": null,
+  "reactivated_case": null,
+  "policy_object": null,
+  "end": 1796710368.7095954
+}

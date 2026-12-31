@@ -1,0 +1,16 @@
+{
+  "suite": "perf",
+  "build_dir": "/workspaces/core/mtp-build",
+  "config": "/workspaces/worktrees/sub-lab-killfatal/eval/bench/scenes/verify-6m-bursty-modelos-20261208T064147Z.json",
+  "loss": 0,
+  "idle": false,
+  "mode": "control",
+  "case_id": null,
+  "reference": null,
+  "observe_owner": false,
+  "requests": null,
+  "request_file": null,
+  "reactivated_case": null,
+  "policy_object": null,
+  "end": 1796712158.3433185
+}
