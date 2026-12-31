@@ -9,6 +9,12 @@
   <b>English</b> | <a href="README.zh-CN.md">简体中文</a>
 </p>
 
+<p align="center">
+  <a href="https://arxiv.org/abs/2612.35986"><b>Paper (arXiv:2612.35986)</b></a> ·
+  <a href="https://eunomia.dev/blog/2026/12/30/modelos/">Technical Blog</a> ·
+  <a href="#citation">Citation</a>
+</p>
+
 ---
 
 ModelOS is an operating system built for models, written in Rust. It has no
@@ -451,6 +457,20 @@ as in the steps above.
 Start with the [design](docs/design.md), then [engineering](docs/engineering.md).
 Contributions are welcome through issues and pull requests; see
 [CONTRIBUTING](CONTRIBUTING.md).
+
+## Citation
+
+If you use ModelOS in your research or engineering work, please cite our [paper](https://arxiv.org/abs/2612.35986):
+
+```bibtex
+@article{zheng2026modelos,
+  title={ModelOS: Elevating Large Models to First-Class OS Abstractions},
+  author={Zheng, Yusheng and Hu, Yanpeng and Yu, Tong and Chu, Kexin and Zhang, Wei and Quinn, Andi},
+  journal={arXiv preprint arXiv:2612.35986},
+  year={2026},
+  url={https://arxiv.org/abs/2612.35986}
+}
+```
 
 ## License
 

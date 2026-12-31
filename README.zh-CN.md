@@ -9,6 +9,12 @@
   <a href="README.md">English</a> | <b>简体中文</b>
 </p>
 
+<p align="center">
+  <a href="https://arxiv.org/abs/2612.35986"><b>论文（arXiv:2612.35986）</b></a> ·
+  <a href="https://eunomia.dev/zh/blog/2026/12/30/modelos/">技术博客</a> ·
+  <a href="#引用">引用</a>
+</p>
+
 ---
 
 ModelOS 是一个专门为模型设计的操作系统，用 Rust 编写。它没有进程，没有用户态，也没有文件系统。整台机器只运行一个内核，这个内核管理的对象是模型：模型的权重、KV cache（保存已算过的注意力中间结果，避免重复计算）、专家（expert，混合专家模型里的子网络）和 GPU 程序。它在 ring 0（CPU 最高权限级）上自己驱动 GPU，GPU kernel 原样取自生产环境的二进制文件（cuBLAS、Strata、SGLang），并且在同一个 CPU 核上完成分词、组 batch（把多个请求合成一批一起算）和启动 GPU，以此应答 HTTP/SSE 请求。
@@ -256,6 +262,20 @@ python3 tools/serve.py --image NEW_DIR/image.json --profile offload --port 8000 
 - `docs/` 设计、工程、指南和报告；`results/` 测量结果
 
 建议先读 [design](docs/design.md)，再读 [engineering](docs/engineering.md)。欢迎通过 issue 和 pull request 参与贡献，见 [CONTRIBUTING](CONTRIBUTING.md)。
+
+## 引用
+
+如果在研究或工程工作中使用了 ModelOS，欢迎引用我们的[论文](https://arxiv.org/abs/2612.35986)：
+
+```bibtex
+@article{zheng2026modelos,
+  title={ModelOS: Elevating Large Models to First-Class OS Abstractions},
+  author={Zheng, Yusheng and Hu, Yanpeng and Yu, Tong and Chu, Kexin and Zhang, Wei and Quinn, Andi},
+  journal={arXiv preprint arXiv:2612.35986},
+  year={2026},
+  url={https://arxiv.org/abs/2612.35986}
+}
+```
 
 ## 许可证
 
