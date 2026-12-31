@@ -102,7 +102,7 @@ Measured on one NVIDIA RTX 5090 (32 GiB) via KVM VFIO passthrough, aligned with
 - Many-model serving: `verify-6m-bursty-modelos-20261208T064147Z` (6M bursty),
   `bench-rq1-count-6-modelos-1795846638875146452` (6M overload lending),
   `bench-rq1-count-6-fixed-modelos-1795854081280648697` (6M fixed shares),
-  `bench-headline-qwen4-modelos`, `bench-headline-qwen4-parkwake-1794615686394645174`.
+  `bench-headline-qwen4-modelos-1794612143034452850`, `bench-headline-qwen4-parkwake-1794615686394645174`.
 - Single-model & MoE steady state: `perfaudit-20261106-closed-main-64-1-1`,
   `bench-short-requests-sglang-1794509894231398105`,
   `bench-qwen3-06b-b128-modelos-1795808782742868044`,

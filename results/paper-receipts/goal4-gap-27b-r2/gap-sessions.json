@@ -1,0 +1,2458 @@
+{
+  "diagnostic": true,
+  "gap_s": 8,
+  "sessions": [
+    {
+      "mode": "resident",
+      "index": 0,
+      "turn1": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.191,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199865.234,
+        "owner_queue_p999_us": 199865.425,
+        "add_handle_p999_us": 976715.802,
+        "guest_host_cpu_seconds": 18.840000000000003,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1177.5000000000002,
+        "generator_cpu_seconds": 0.021791999999999995,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 810.571962,
+        "ttft_p99_ms": 810.571962,
+        "tpot_p50_ms": 11.0725358,
+        "tpot_p99_ms": 11.0725358,
+        "complete_latency_p50_ms": 976.715993,
+        "complete_latency_p99_ms": 976.715993,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 810.571962,
+            "due_to_first_p99_ms": 810.571962,
+            "due_to_end_p50_ms": 976.715993,
+            "due_to_end_p99_ms": 976.715993,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-0",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.976715993,
+              "observed_elapsed_s": 0.976715993
+            }
+          ],
+          "latency_p50_s": 0.976715993,
+          "latency_p99_s": 0.976715993,
+          "latency_mean_s": 0.976715993,
+          "jobs_per_hour_per_user": 3685.82067438308,
+          "jobs_per_hour_per_gpu": 3685.82067438308,
+          "measured_span_s": 0.976715993,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-resident-0-t1",
+            "session": "gap-0",
+            "input_tokens": 7803,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 810.571962,
+            "first_response_ms": 810.571962,
+            "tpot_ms": 11.0725358,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/resident-0-t1.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-0-t1.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-0-t1-observed.jsonl",
+          "end": 1796690288.350304
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.64,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199758.678,
+        "owner_queue_p999_us": 199759.318,
+        "add_handle_p999_us": 739207.961,
+        "guest_host_cpu_seconds": 15.04000000000002,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 940.0000000000013,
+        "generator_cpu_seconds": 0.022487,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 563.461488,
+        "ttft_p99_ms": 563.461488,
+        "tpot_p50_ms": 11.713215066666667,
+        "tpot_p99_ms": 11.713215066666667,
+        "complete_latency_p50_ms": 739.208601,
+        "complete_latency_p99_ms": 739.208601,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 563.461488,
+            "due_to_first_p99_ms": 563.461488,
+            "due_to_end_p50_ms": 739.208601,
+            "due_to_end_p99_ms": 739.208601,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-0",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.739208601,
+              "observed_elapsed_s": 0.739208601
+            }
+          ],
+          "latency_p50_s": 0.739208601,
+          "latency_p99_s": 0.739208601,
+          "latency_mean_s": 0.739208601,
+          "jobs_per_hour_per_user": 4870.0732041401125,
+          "jobs_per_hour_per_gpu": 4870.0732041401125,
+          "measured_span_s": 0.739208601,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-resident-0-t2",
+            "session": "gap-0",
+            "input_tokens": 9230,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 563.461488,
+            "first_response_ms": 563.461488,
+            "tpot_ms": 11.713215066666667,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/resident-0-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-0-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-0-t2-observed.jsonl",
+          "end": 1796690297.5770555
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "park",
+      "index": 0,
+      "turn1": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.405,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199860.461,
+        "owner_queue_p999_us": 199860.866,
+        "add_handle_p999_us": 965568.743,
+        "guest_host_cpu_seconds": 18.639999999999986,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1164.999999999999,
+        "generator_cpu_seconds": 0.021855999999999993,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 803.77586,
+        "ttft_p99_ms": 803.77586,
+        "tpot_p50_ms": 10.783109933333332,
+        "tpot_p99_ms": 10.783109933333332,
+        "complete_latency_p50_ms": 965.569148,
+        "complete_latency_p99_ms": 965.569148,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 803.77586,
+            "due_to_first_p99_ms": 803.77586,
+            "due_to_end_p50_ms": 965.569148,
+            "due_to_end_p99_ms": 965.569148,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-1",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.965569148,
+              "observed_elapsed_s": 0.965569148
+            }
+          ],
+          "latency_p50_s": 0.965569148,
+          "latency_p99_s": 0.965569148,
+          "latency_mean_s": 0.965569148,
+          "jobs_per_hour_per_user": 3728.3709897491462,
+          "jobs_per_hour_per_gpu": 3728.3709897491462,
+          "measured_span_s": 0.965569148,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-park-0-t1",
+            "session": "gap-1",
+            "input_tokens": 7709,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 803.77586,
+            "first_response_ms": 803.77586,
+            "tpot_ms": 10.783109933333332,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/park-0-t1.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-0-t1.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-0-t1-observed.jsonl",
+          "end": 1796690298.5637064
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "park_reply": {
+        "accepted": true,
+        "instance": 1,
+        "state": 7,
+        "live": 0,
+        "error": 0
+      },
+      "park_replies": [
+        {
+          "accepted": true,
+          "instance": 1,
+          "state": 7,
+          "live": 0,
+          "error": 0
+        }
+      ],
+      "parked_stats": {
+        "models": [
+          {
+            "id": "Qwen3.8-27B-NVFP4",
+            "instance": 1,
+            "state": "retained",
+            "image": 4,
+            "live": 0
+          }
+        ]
+      },
+      "park_observation": {
+        "last_incomplete_query_start_ns": 119553822223442,
+        "complete_response_ns": 119553842942798,
+        "interval_ns": 20719356
+      },
+      "park_to_retained_ns": 68361110,
+      "park_profile": {
+        "park_submit_ns": 768,
+        "park_copy_ns": 1438034,
+        "park_map_ns": 19272315,
+        "park_fence_ns": 0,
+        "park_ready_ns": 107,
+        "park_ns": 64815734
+      },
+      "parked": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "retained",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "wake_reply": {
+        "accepted": true,
+        "instance": 1,
+        "state": 6,
+        "live": 0,
+        "error": 0
+      },
+      "wake_replies": [
+        {
+          "accepted": true,
+          "instance": 1,
+          "state": 6,
+          "live": 0,
+          "error": 0
+        }
+      ],
+      "wake_observation": {
+        "last_incomplete_query_start_ns": 119562834526547,
+        "complete_response_ns": 119562841138610,
+        "interval_ns": 6612063
+      },
+      "wake_to_ready_ns": 997535119,
+      "wake_profile": {
+        "wake_submit_ns": 2958,
+        "wake_copy_ns": 646437456,
+        "wake_map_ns": 169297631,
+        "wake_fence_ns": 0,
+        "wake_ready_ns": 926452,
+        "wake_ns": 995884927
+      },
+      "woken": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.472,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199844.798,
+        "owner_queue_p999_us": 199845.27,
+        "add_handle_p999_us": 489633.628,
+        "guest_host_cpu_seconds": 11.06000000000006,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 691.2500000000036,
+        "generator_cpu_seconds": 0.021435000000000003,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 320.223237,
+        "ttft_p99_ms": 320.223237,
+        "tpot_p50_ms": 11.2909206,
+        "tpot_p99_ms": 11.2909206,
+        "complete_latency_p50_ms": 489.6341,
+        "complete_latency_p99_ms": 489.6341,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 320.223237,
+            "due_to_first_p99_ms": 320.223237,
+            "due_to_end_p50_ms": 489.6341,
+            "due_to_end_p99_ms": 489.6341,
+            "slo_requests": 1,
+            "fraction_slo": 1.0,
+            "meets_interactive_slo": true,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-1",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.4896341,
+              "observed_elapsed_s": 0.4896341
+            }
+          ],
+          "latency_p50_s": 0.4896341,
+          "latency_p99_s": 0.4896341,
+          "latency_mean_s": 0.4896341,
+          "jobs_per_hour_per_user": 7352.42908939553,
+          "jobs_per_hour_per_gpu": 7352.42908939553,
+          "measured_span_s": 0.4896341,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-park-0-t2",
+            "session": "gap-1",
+            "input_tokens": 9136,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 320.223237,
+            "first_response_ms": 320.223237,
+            "tpot_ms": 11.2909206,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/park-0-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-0-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-0-t2-observed.jsonl",
+          "end": 1796690308.8427427
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 1,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "flush",
+      "index": 0,
+      "turn1": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.41,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199821.626,
+        "owner_queue_p999_us": 199822.036,
+        "add_handle_p999_us": 948322.914,
+        "guest_host_cpu_seconds": 18.360000000000014,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1147.500000000001,
+        "generator_cpu_seconds": 0.020834,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 802.081905,
+        "ttft_p99_ms": 802.081905,
+        "tpot_p50_ms": 9.746845266666666,
+        "tpot_p99_ms": 9.746845266666666,
+        "complete_latency_p50_ms": 948.323324,
+        "complete_latency_p99_ms": 948.323324,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 802.081905,
+            "due_to_first_p99_ms": 802.081905,
+            "due_to_end_p50_ms": 948.323324,
+            "due_to_end_p99_ms": 948.323324,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-2",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.948323324,
+              "observed_elapsed_s": 0.948323324
+            }
+          ],
+          "latency_p50_s": 0.948323324,
+          "latency_p99_s": 0.948323324,
+          "latency_mean_s": 0.948323324,
+          "jobs_per_hour_per_user": 3796.1736349743096,
+          "jobs_per_hour_per_gpu": 3796.1736349743096,
+          "measured_span_s": 0.948323324,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-flush-0-t1",
+            "session": "gap-2",
+            "input_tokens": 7696,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 802.081905,
+            "first_response_ms": 802.081905,
+            "tpot_ms": 9.746845266666666,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/flush-0-t1.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-0-t1.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-0-t1-observed.jsonl",
+          "end": 1796690309.578397
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "flush_reply": {
+        "accepted": true,
+        "instance": 1,
+        "state": 1,
+        "live": 0,
+        "error": 0
+      },
+      "flush_ns": 310260,
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.443,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199830.738,
+        "owner_queue_p999_us": 199831.181,
+        "add_handle_p999_us": 1458661.226,
+        "guest_host_cpu_seconds": 26.539999999999964,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1658.7499999999977,
+        "generator_cpu_seconds": 0.022717,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 1282.3908,
+        "ttft_p99_ms": 1282.3908,
+        "tpot_p50_ms": 11.7485308,
+        "tpot_p99_ms": 11.7485308,
+        "complete_latency_p50_ms": 1458.661669,
+        "complete_latency_p99_ms": 1458.661669,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 1282.3908,
+            "due_to_first_p99_ms": 1282.3908,
+            "due_to_end_p50_ms": 1458.661669,
+            "due_to_end_p99_ms": 1458.661669,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-2",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 1.458661669,
+              "observed_elapsed_s": 1.458661669
+            }
+          ],
+          "latency_p50_s": 1.458661669,
+          "latency_p99_s": 1.458661669,
+          "latency_mean_s": 1.458661669,
+          "jobs_per_hour_per_user": 2468.0157685010095,
+          "jobs_per_hour_per_gpu": 2468.0157685010095,
+          "measured_span_s": 1.458661669,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-flush-0-t2",
+            "session": "gap-2",
+            "input_tokens": 9123,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 1282.3908,
+            "first_response_ms": 1282.3908,
+            "tpot_ms": 11.7485308,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/flush-0-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-0-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-0-t2-observed.jsonl",
+          "end": 1796690318.7644706
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "cold",
+      "index": 0,
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.494,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199827.842,
+        "owner_queue_p999_us": 199828.336,
+        "add_handle_p999_us": 1348145.025,
+        "guest_host_cpu_seconds": 24.779999999999973,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1548.7499999999982,
+        "generator_cpu_seconds": 0.022564999999999995,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 1181.430814,
+        "ttft_p99_ms": 1181.430814,
+        "tpot_p50_ms": 11.111294866666666,
+        "tpot_p99_ms": 11.111294866666666,
+        "complete_latency_p50_ms": 1348.145519,
+        "complete_latency_p99_ms": 1348.145519,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 1181.430814,
+            "due_to_first_p99_ms": 1181.430814,
+            "due_to_end_p50_ms": 1348.145519,
+            "due_to_end_p99_ms": 1348.145519,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-3",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 1.348145519,
+              "observed_elapsed_s": 1.348145519
+            }
+          ],
+          "latency_p50_s": 1.348145519,
+          "latency_p99_s": 1.348145519,
+          "latency_mean_s": 1.348145519,
+          "jobs_per_hour_per_user": 2670.3348779962084,
+          "jobs_per_hour_per_gpu": 2670.3348779962084,
+          "measured_span_s": 1.348145519,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-cold-0-t2",
+            "session": "gap-3",
+            "input_tokens": 8680,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 1181.430814,
+            "first_response_ms": 1181.430814,
+            "tpot_ms": 11.111294866666666,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/cold-0-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-cold-0-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-cold-0-t2-observed.jsonl",
+          "end": 1796690328.4719841
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 1,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "resident",
+      "index": 1,
+      "turn1": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.228,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199796.543,
+        "owner_queue_p999_us": 199796.771,
+        "add_handle_p999_us": 944929.203,
+        "guest_host_cpu_seconds": 18.319999999999936,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1144.999999999996,
+        "generator_cpu_seconds": 0.021244000000000002,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 782.919874,
+        "ttft_p99_ms": 782.919874,
+        "tpot_p50_ms": 10.797105466666666,
+        "tpot_p99_ms": 10.797105466666666,
+        "complete_latency_p50_ms": 944.929431,
+        "complete_latency_p99_ms": 944.929431,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 782.919874,
+            "due_to_first_p99_ms": 782.919874,
+            "due_to_end_p50_ms": 944.929431,
+            "due_to_end_p99_ms": 944.929431,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-4",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.944929431,
+              "observed_elapsed_s": 0.944929431
+            }
+          ],
+          "latency_p50_s": 0.944929431,
+          "latency_p99_s": 0.944929431,
+          "latency_mean_s": 0.944929431,
+          "jobs_per_hour_per_user": 3809.8083114949563,
+          "jobs_per_hour_per_gpu": 3809.8083114949563,
+          "measured_span_s": 0.944929431,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-resident-1-t1",
+            "session": "gap-4",
+            "input_tokens": 7218,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 782.919874,
+            "first_response_ms": 782.919874,
+            "tpot_ms": 10.797105466666666,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/resident-1-t1.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-1-t1.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-1-t1-observed.jsonl",
+          "end": 1796690330.0600724
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.525,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199847.229,
+        "owner_queue_p999_us": 199847.754,
+        "add_handle_p999_us": 681904.892,
+        "guest_host_cpu_seconds": 14.120000000000005,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 882.5000000000002,
+        "generator_cpu_seconds": 0.021743,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 513.99269,
+        "ttft_p99_ms": 513.99269,
+        "tpot_p50_ms": 11.191217,
+        "tpot_p99_ms": 11.191217,
+        "complete_latency_p50_ms": 681.905417,
+        "complete_latency_p99_ms": 681.905417,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 513.99269,
+            "due_to_first_p99_ms": 513.99269,
+            "due_to_end_p50_ms": 681.905417,
+            "due_to_end_p99_ms": 681.905417,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-4",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.681905417,
+              "observed_elapsed_s": 0.681905417
+            }
+          ],
+          "latency_p50_s": 0.681905417,
+          "latency_p99_s": 0.681905417,
+          "latency_mean_s": 0.681905417,
+          "jobs_per_hour_per_user": 5279.324537174047,
+          "jobs_per_hour_per_gpu": 5279.324537174047,
+          "measured_span_s": 0.681905417,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-resident-1-t2",
+            "session": "gap-4",
+            "input_tokens": 8645,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 513.99269,
+            "first_response_ms": 513.99269,
+            "tpot_ms": 11.191217,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/resident-1-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-1-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-resident-1-t2-observed.jsonl",
+          "end": 1796690339.2511175
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 1,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "park",
+      "index": 1,
+      "turn1": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.449,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199871.951,
+        "owner_queue_p999_us": 199872.4,
+        "add_handle_p999_us": 852791.596,
+        "guest_host_cpu_seconds": 16.839999999999918,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1052.499999999995,
+        "generator_cpu_seconds": 0.020904,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 728.952707,
+        "ttft_p99_ms": 728.952707,
+        "tpot_p50_ms": 8.253040333333333,
+        "tpot_p99_ms": 8.253040333333333,
+        "complete_latency_p50_ms": 852.792045,
+        "complete_latency_p99_ms": 852.792045,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 728.952707,
+            "due_to_first_p99_ms": 728.952707,
+            "due_to_end_p50_ms": 852.792045,
+            "due_to_end_p99_ms": 852.792045,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-5",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.852792045,
+              "observed_elapsed_s": 0.852792045
+            }
+          ],
+          "latency_p50_s": 0.852792045,
+          "latency_p99_s": 0.852792045,
+          "latency_mean_s": 0.852792045,
+          "jobs_per_hour_per_user": 4221.427745611769,
+          "jobs_per_hour_per_gpu": 4221.427745611769,
+          "measured_span_s": 0.852792045,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-park-1-t1",
+            "session": "gap-5",
+            "input_tokens": 6795,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 728.952707,
+            "first_response_ms": 728.952707,
+            "tpot_ms": 8.253040333333333,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/park-1-t1.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-1-t1.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-1-t1-observed.jsonl",
+          "end": 1796690340.1714647
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "park_reply": {
+        "accepted": true,
+        "instance": 1,
+        "state": 7,
+        "live": 0,
+        "error": 0
+      },
+      "park_replies": [
+        {
+          "accepted": true,
+          "instance": 1,
+          "state": 7,
+          "live": 0,
+          "error": 0
+        }
+      ],
+      "parked_stats": {
+        "models": [
+          {
+            "id": "Qwen3.8-27B-NVFP4",
+            "instance": 1,
+            "state": "retained",
+            "image": 4,
+            "live": 0
+          }
+        ]
+      },
+      "park_observation": {
+        "last_incomplete_query_start_ns": 119595321298353,
+        "complete_response_ns": 119595342394231,
+        "interval_ns": 21095878
+      },
+      "park_to_retained_ns": 68519012,
+      "park_profile": {
+        "park_submit_ns": 965,
+        "park_copy_ns": 1440836,
+        "park_map_ns": 19130667,
+        "park_fence_ns": 0,
+        "park_ready_ns": 13,
+        "park_ns": 64715963
+      },
+      "parked": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "retained",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "wake_reply": {
+        "accepted": true,
+        "instance": 1,
+        "state": 6,
+        "live": 0,
+        "error": 0
+      },
+      "wake_replies": [
+        {
+          "accepted": true,
+          "instance": 1,
+          "state": 6,
+          "live": 0,
+          "error": 0
+        }
+      ],
+      "wake_observation": {
+        "last_incomplete_query_start_ns": 119604425602957,
+        "complete_response_ns": 119604432426553,
+        "interval_ns": 6823596
+      },
+      "wake_to_ready_ns": 1089740643,
+      "wake_profile": {
+        "wake_submit_ns": 3004,
+        "wake_copy_ns": 700588801,
+        "wake_map_ns": 207106493,
+        "wake_fence_ns": 0,
+        "wake_ready_ns": 1002957,
+        "wake_ns": 1088084572
+      },
+      "woken": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.571,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199849.06,
+        "owner_queue_p999_us": 199849.631,
+        "add_handle_p999_us": 664769.906,
+        "guest_host_cpu_seconds": 13.839999999999918,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 864.9999999999949,
+        "generator_cpu_seconds": 0.02277,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 479.978895,
+        "ttft_p99_ms": 479.978895,
+        "tpot_p50_ms": 12.315779866666666,
+        "tpot_p99_ms": 12.315779866666666,
+        "complete_latency_p50_ms": 664.770477,
+        "complete_latency_p99_ms": 664.770477,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 479.978895,
+            "due_to_first_p99_ms": 479.978895,
+            "due_to_end_p50_ms": 664.770477,
+            "due_to_end_p99_ms": 664.770477,
+            "slo_requests": 1,
+            "fraction_slo": 1.0,
+            "meets_interactive_slo": true,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-5",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.664770477,
+              "observed_elapsed_s": 0.664770477
+            }
+          ],
+          "latency_p50_s": 0.664770477,
+          "latency_p99_s": 0.664770477,
+          "latency_mean_s": 0.664770477,
+          "jobs_per_hour_per_user": 5415.402946662446,
+          "jobs_per_hour_per_gpu": 5415.402946662446,
+          "measured_span_s": 0.664770477,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-park-1-t2",
+            "session": "gap-5",
+            "input_tokens": 8222,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 479.978895,
+            "first_response_ms": 479.978895,
+            "tpot_ms": 12.315779866666666,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/park-1-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-1-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-park-1-t2-observed.jsonl",
+          "end": 1796690350.4340057
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "flush",
+      "index": 1,
+      "turn1": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.543,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199780.38,
+        "owner_queue_p999_us": 199780.923,
+        "add_handle_p999_us": 755028.264,
+        "guest_host_cpu_seconds": 15.279999999999973,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 954.9999999999983,
+        "generator_cpu_seconds": 0.022488999999999995,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 562.685013,
+        "ttft_p99_ms": 562.685013,
+        "tpot_p50_ms": 12.8199718,
+        "tpot_p99_ms": 12.8199718,
+        "complete_latency_p50_ms": 755.028807,
+        "complete_latency_p99_ms": 755.028807,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 562.685013,
+            "due_to_first_p99_ms": 562.685013,
+            "due_to_end_p50_ms": 755.028807,
+            "due_to_end_p99_ms": 755.028807,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-6",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 0.755028807,
+              "observed_elapsed_s": 0.755028807
+            }
+          ],
+          "latency_p50_s": 0.755028807,
+          "latency_p99_s": 0.755028807,
+          "latency_mean_s": 0.755028807,
+          "jobs_per_hour_per_user": 4768.029996503166,
+          "jobs_per_hour_per_gpu": 4768.029996503166,
+          "measured_span_s": 0.755028807,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-flush-1-t1",
+            "session": "gap-6",
+            "input_tokens": 6038,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 562.685013,
+            "first_response_ms": 562.685013,
+            "tpot_ms": 12.8199718,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/flush-1-t1.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-1-t1.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-1-t1-observed.jsonl",
+          "end": 1796690351.3385363
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "flush_reply": {
+        "accepted": true,
+        "instance": 1,
+        "state": 1,
+        "live": 0,
+        "error": 0
+      },
+      "flush_ns": 271245,
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.683,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199822.064,
+        "owner_queue_p999_us": 199822.747,
+        "add_handle_p999_us": 1127260.244,
+        "guest_host_cpu_seconds": 21.25999999999999,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1328.7499999999995,
+        "generator_cpu_seconds": 0.022640000000000004,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 917.592972,
+        "ttft_p99_ms": 917.592972,
+        "tpot_p50_ms": 13.974522466666667,
+        "tpot_p99_ms": 13.974522466666667,
+        "complete_latency_p50_ms": 1127.260927,
+        "complete_latency_p99_ms": 1127.260927,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 917.592972,
+            "due_to_first_p99_ms": 917.592972,
+            "due_to_end_p50_ms": 1127.260927,
+            "due_to_end_p99_ms": 1127.260927,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-6",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 1.127260927,
+              "observed_elapsed_s": 1.127260927
+            }
+          ],
+          "latency_p50_s": 1.127260927,
+          "latency_p99_s": 1.127260927,
+          "latency_mean_s": 1.127260927,
+          "jobs_per_hour_per_user": 3193.58181745973,
+          "jobs_per_hour_per_gpu": 3193.58181745973,
+          "measured_span_s": 1.127260927,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-flush-1-t2",
+            "session": "gap-6",
+            "input_tokens": 7465,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 917.592972,
+            "first_response_ms": 917.592972,
+            "tpot_ms": 13.974522466666667,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/flush-1-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-1-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-flush-1-t2-observed.jsonl",
+          "end": 1796690360.3425446
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 1,
+        "owner_bytes": null
+      }
+    },
+    {
+      "mode": "cold",
+      "index": 1,
+      "before": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 0,
+        "owner_bytes": null
+      },
+      "turn2": {
+        "corpus_unique_prompts": 1,
+        "corpus_reused_requests": 0,
+        "corpus_sampling": "fixed seeded shuffle, cyclic reuse when exhausted; request arrival RNG unchanged",
+        "requests": 1,
+        "complete": 1,
+        "failed_or_short": 0,
+        "requests_without_first_token": 0,
+        "exact_streams": 0,
+        "mismatched_complete_streams": 0,
+        "exact_gate_unavailable": 1,
+        "offered_reference_unavailable": 1,
+        "coalesced_token_streams": 0,
+        "per_token_sse_qualified": true,
+        "complete_output_tokens": 16,
+        "arrival_window_s": 1,
+        "exact_gate": "token_ids_and_text",
+        "dispatch_p999_us": 0.481,
+        "dispatch_qualified": true,
+        "mismatch_rate_complete": null,
+        "mismatch_rate_offered": null,
+        "producer_p999_us": -199775.473,
+        "owner_queue_p999_us": 199775.954,
+        "add_handle_p999_us": 1098304.328,
+        "guest_host_cpu_seconds": 20.779999999999973,
+        "guest_host_cpu_seconds_per_1000_output_tokens": 1298.7499999999982,
+        "generator_cpu_seconds": 0.021653999999999996,
+        "cpu_accounting_version": 2,
+        "cpu_boundary": "accounting-v2: cgroup usage_usec or unique Tgid thread-group utime+stime; entire arrival window plus response drain; excludes generator; null without target counters",
+        "arrival_mode": "replay",
+        "ttft_p50_ms": 893.281033,
+        "ttft_p99_ms": 893.281033,
+        "tpot_p50_ms": 13.664853466666667,
+        "tpot_p99_ms": 13.664853466666667,
+        "complete_latency_p50_ms": 1098.304809,
+        "complete_latency_p99_ms": 1098.304809,
+        "interactive_slo": {
+          "goodput_rps_without_exact": 0.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 0.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": false,
+          "rate_meets_99pct_with_exact": null
+        },
+        "server_slo": {
+          "goodput_rps_without_exact": 1.0,
+          "goodput_rps_with_exact": null,
+          "fraction_slo_without_exact": 1.0,
+          "fraction_slo_with_exact": null,
+          "rate_meets_99pct_without_exact": true,
+          "rate_meets_99pct_with_exact": null
+        },
+        "models": [
+          {
+            "model_id": "qwen3.8-27b-nvfp4",
+            "requests": 1,
+            "complete": 1,
+            "fraction_complete": 1.0,
+            "due_to_first_p50_ms": 893.281033,
+            "due_to_first_p99_ms": 893.281033,
+            "due_to_end_p50_ms": 1098.304809,
+            "due_to_end_p99_ms": 1098.304809,
+            "slo_requests": 0,
+            "fraction_slo": 0.0,
+            "meets_interactive_slo": false,
+            "slo_requests_100ms": 0,
+            "fraction_slo_100ms": 0.0,
+            "meets_slo_100ms": false
+          }
+        ],
+        "jobs": {
+          "boundary": "one job is all planned turns of a recorded session; first turn due to last answer, recorded tools included; unfinished or failed sessions are misses",
+          "offered": 1,
+          "complete": 1,
+          "misses": 0,
+          "turns": 1,
+          "sessions": [
+            {
+              "session": "gap-7",
+              "planned_turns": 1,
+              "complete_turns": 1,
+              "finished_turns": 1,
+              "complete": true,
+              "miss": false,
+              "completion_time_s": 1.098304809,
+              "observed_elapsed_s": 1.098304809
+            }
+          ],
+          "latency_p50_s": 1.098304809,
+          "latency_p99_s": 1.098304809,
+          "latency_mean_s": 1.098304809,
+          "jobs_per_hour_per_user": 3277.778600712655,
+          "jobs_per_hour_per_gpu": 3277.778600712655,
+          "measured_span_s": 1.098304809,
+          "gpus": 1
+        },
+        "request_timings": [
+          {
+            "case_id": "gap-cold-1-t2",
+            "session": "gap-7",
+            "input_tokens": 6461,
+            "recorded_output_tokens": 16,
+            "observed_output_tokens": 16,
+            "submitted": true,
+            "cached_input_tokens": null,
+            "finished": true,
+            "complete": true,
+            "ttft_ms": 893.281033,
+            "first_response_ms": 893.281033,
+            "tpot_ms": 13.664853466666667,
+            "per_token_sse_qualified": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "engine": "modelos",
+          "protocol": "sglang",
+          "model": "Qwen3.8-27B-NVFP4",
+          "url": "http://10.0.2.15:8000/generate",
+          "replay": "/workspaces/worktrees/sub-t-goal-train-kv-coloc/eval/bench/corpora/goal4-gap/cold-1-t2.jsonl",
+          "replay_time_scale": 1.0,
+          "closed_clients": true,
+          "think_s": 0.0,
+          "slo": null,
+          "model_map": {
+            "qwen3.8-27b-nvfp4": {
+              "url": "http://10.0.2.15:8000/generate/1",
+              "model": "Qwen3.8-27B-NVFP4"
+            }
+          },
+          "allow_missing_reference": true,
+          "capture_reference": true,
+          "diagnostic": true,
+          "timeout_ms": 120000,
+          "launcher_manifest": "/workspaces/modelos/jobs/goal4-gap-27b-r2/guest/launcher.json",
+          "qemu_pids": [
+            321430,
+            321436
+          ],
+          "output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-cold-1-t2.json",
+          "raw_output": "/workspaces/modelos/jobs/goal4-gap-27b-r2/gap-cold-1-t2-observed.jsonl",
+          "end": 1796690369.7189255
+        },
+        "replay_time_scale": 1.0,
+        "plan_affinity_qualified": true,
+        "diagnostic": true,
+        "boundary": "compiled recorded-arrival text HTTP/SSE TCP; arbitrary per-row lengths/model identity; reference preparation and warmup excluded",
+        "dispatch_boundary": "scheduled arrival to dispatch, including cross-core queue delay; milliseconds of network connect/receive remain in TTFT",
+        "pass_": true
+      },
+      "after": {
+        "id": "Qwen3.8-27B-NVFP4",
+        "instance": 1,
+        "state": "ready",
+        "image": 4,
+        "live": 1,
+        "owner_bytes": null
+      }
+    }
+  ],
+  "boundary": "Host wall: control POST to polled state (1 ms poll); TTFT from the compiled client per turn; object-tier bytes from owner stats snapshots before park, while retained and after wake.",
+  "end": 1796690371.0568767
+}

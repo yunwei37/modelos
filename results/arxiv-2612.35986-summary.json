@@ -299,6 +299,11 @@
         "turn2_ttft_recompute_ms": [
           917.6,
           1282.4
+        ],
+        "receipts_in_repo": [
+          "results/paper-receipts/goal4-gap-27b-r2/gap-sessions.json",
+          "results/paper-receipts/goal4-gap-27b-r2/requests.json",
+          "results/paper-receipts/goal4-gap-27b-r2/memory.json"
         ]
       }
     },
@@ -317,7 +322,11 @@
           90.0
         ],
         "ttft_p50_ms": 71.0,
-        "tpot_p50_ms": 15.0
+        "tpot_p50_ms": 15.0,
+        "receipts_in_repo": [
+          "results/paper-receipts/verify-6m-bursty-modelos-20261208T064147Z/requests.json",
+          "results/paper-receipts/verify-6m-bursty-modelos-20261208T064147Z/memory.json"
+        ]
       },
       "six_model_continuous_overload_34_9_gib": {
         "modelos_lending": {
@@ -359,9 +368,9 @@
           22.83
         ],
         "receipts_in_repo": [
-          "results/index.jsonl:bench-headline-qwen4-modelos",
-          "results/index.jsonl:bench-headline-qwen4-vllm-sleep1",
-          "results/index.jsonl:bench-headline-qwen2-mixed-modelos"
+          "results/index.jsonl:bench-headline-qwen4-modelos-1794612143034452850",
+          "results/index.jsonl:bench-qwen4-vllm-sleep1-1794633731844732575",
+          "results/index.jsonl:bench-headline-qwen2-mixed-modelos-1794623896196920320"
         ]
       }
     },
@@ -401,7 +410,12 @@
           "batch_tok_s": 31.9
         },
         "no_priority_max_ttft_inflation_x": 37.4,
-        "no_preemption_max_ttft_inflation_x": 16.0
+        "no_preemption_max_ttft_inflation_x": 16.0,
+        "receipts_in_repo": [
+          "results/paper-receipts/goal4-coloc-long-on-r1/requests.json",
+          "results/paper-receipts/goal4-coloc-long-no-priority-r1/requests.json",
+          "results/paper-receipts/goal4-coloc-long-no-preemption-r1/requests.json"
+        ]
       },
       "step_policy_elf_microbench": {
         "cluster_receipt": "goal2-policy-microbench-20261208T001920Z",
@@ -530,7 +544,11 @@
           "goal3-rq5-27b-modelos-sample20-1796695079",
           "goal3-27b-linux-strace-1796695573"
         ],
-        "adapter_path": "eval/linux_image.py (tools/linux_image.rs)"
+        "adapter_path": "eval/linux_image.py (tools/linux_image.rs)",
+        "receipts_in_repo": [
+          "results/paper-receipts/verify-27b-linux-explicit-oom-20261208T061248Z/worker-done.json",
+          "results/paper-receipts/verify-27b-linux-explicit-50k-20261208T064050Z/worker-done.json"
+        ]
       },
       "footprint_and_polling": {
         "free_vram_after_boot_gib": 31.44,
@@ -551,6 +569,644 @@
           "results/index.jsonl:bench-agentx-27b-sglang-mtp-sample20-1795873796692119683",
           "results/index.jsonl:bench-rq1-count-6-modelos-1795846638875146452"
         ]
+      }
+    }
+  },
+  "figure_data": {
+    "motivation_uvm_ms": {
+      "sizes": [
+        "256 MiB",
+        "1 GiB",
+        "4 GiB"
+      ],
+      "uvm_fault": [
+        73.0,
+        241.8,
+        1023.9
+      ],
+      "pinned_dma": [
+        5.7,
+        22.6,
+        89.6
+      ],
+      "resident": [
+        0.3,
+        0.9,
+        3.2
+      ]
+    },
+    "motivation_waste_pct": {
+      "labels": [
+        "Idle\nVRAM",
+        "Over\nRoom",
+        "Idle\nKV"
+      ],
+      "values": [
+        99.1,
+        86.5,
+        95.4
+      ]
+    },
+    "rq1_cold_start_s": {
+      "labels": [
+        "Ours",
+        "CRIU*",
+        "CRIU",
+        "SGL",
+        "SLLM",
+        "Ours",
+        "llama",
+        "vLLM",
+        "Ours",
+        "Strata",
+        "llama"
+      ],
+      "values": [
+        7.0,
+        22.36,
+        28.54,
+        58.67,
+        72.87,
+        9.24,
+        36.24,
+        678.48,
+        20.24,
+        31.82,
+        50.71
+      ],
+      "resume_values": [
+        3.33,
+        19.04,
+        24.47,
+        54.62,
+        69.35,
+        5.88,
+        31.45,
+        674.47,
+        16.51,
+        31.08,
+        46.65
+      ],
+      "groups": [
+        "modelos",
+        "baseline_same",
+        "baseline",
+        "baseline",
+        "baseline",
+        "modelos",
+        "baseline",
+        "baseline",
+        "modelos",
+        "baseline",
+        "baseline"
+      ]
+    },
+    "rq1_context_switch_s": {
+      "labels": [
+        "Ours",
+        "S1",
+        "S2",
+        "CRIU",
+        "SGL",
+        "Ours",
+        "S2",
+        "S1",
+        "Ours",
+        "S1",
+        "S2",
+        "Park",
+        "Wake"
+      ],
+      "values": [
+        0.74,
+        1.495,
+        2.621,
+        11.233,
+        49.594,
+        0.0539,
+        0.602,
+        10.324,
+        0.627,
+        1.39,
+        24.962,
+        0.0294,
+        0.0881
+      ],
+      "groups": [
+        "modelos",
+        "baseline",
+        "baseline",
+        "baseline",
+        "baseline",
+        "modelos_park",
+        "baseline",
+        "baseline",
+        "modelos",
+        "baseline",
+        "baseline",
+        "modelos_park",
+        "modelos"
+      ]
+    },
+    "rq2_multimodel_slo_pct": {
+      "beyond_wall_6m": {
+        "labels": [
+          "Ours\n(Bursty)",
+          "Ours\n(Lend)",
+          "Fixed\n(Ours)",
+          "Sleep2",
+          "kvcached\n/Sleep1"
+        ],
+        "server_slo_pct": [
+          83.7,
+          66.9,
+          63.9,
+          23.9,
+          0.0
+        ],
+        "interactive_slo_pct": [
+          77.3,
+          61.3,
+          55.7,
+          13.7,
+          0.0
+        ],
+        "models_ok": [
+          "6/6\n>=70%",
+          "4/6\n>=90%",
+          "4/6\n>=90%",
+          "0/6\n>=90%",
+          "0/6"
+        ],
+        "completed": [
+          300,
+          1346,
+          1169,
+          1800,
+          0
+        ],
+        "ttft_p50_ms": [
+          71.0,
+          158.4,
+          188.7,
+          18518.6,
+          0.0
+        ],
+        "fail_tags": [
+          "",
+          "",
+          "",
+          "",
+          "OOM"
+        ],
+        "groups": [
+          "modelos",
+          "modelos_cold",
+          "baseline_fixed",
+          "baseline",
+          "baseline"
+        ]
+      },
+      "ttft_comparison_ms": {
+        "labels": [
+          "Bursty",
+          "Over.",
+          "Sleep2",
+          "Ours",
+          "vLLM",
+          "Ours"
+        ],
+        "values": [
+          71.0,
+          158.4,
+          18518.6,
+          3.5,
+          13.5,
+          18.0
+        ],
+        "groups": [
+          "modelos",
+          "modelos_cold",
+          "baseline",
+          "modelos",
+          "baseline",
+          "modelos"
+        ]
+      },
+      "bursty_6m_300": {
+        "receipt": "verify-6m-bursty-modelos-20261208T064147Z",
+        "requests": 300,
+        "complete": 300,
+        "server_slo_pct": 83.7,
+        "interactive_slo_pct": 77.3,
+        "ttft_p50_ms": 71.0,
+        "tpot_p50_ms": 15.0,
+        "per_model_srv_slo_pct": {
+          "rq1-m00": 86.7,
+          "rq1-m02": 90.0,
+          "rq1-m03": 81.7,
+          "rq1-m04": 90.0,
+          "rq1-m01_8b": 70.0,
+          "rq1-m05_8b": 70.0
+        }
+      },
+      "bursts_178": {
+        "qwen4_modelos_ttft_p50_ms": [
+          3.48,
+          3.73
+        ],
+        "qwen4_parkwake_ttft_p50_ms": [
+          3.48,
+          3.71,
+          54.75
+        ],
+        "qwen4_vllm_ttft_p50_ms": 13.5,
+        "qwen4_vllm_vram_gib": 26.0,
+        "qwen4_vllm_rss_gib": 20.7,
+        "qwen4_vllm_threads": 416,
+        "qwen2_mixed_modelos_ttft_p50_ms": [
+          18.0,
+          20.23,
+          21.51,
+          22.83
+        ]
+      }
+    },
+    "rq3_hardware_ablation_ms": {
+      "labels": [
+        "2 MiB\nTTFT",
+        "Faults\nTTFT",
+        "2 MiB\nTPOT",
+        "Copy\nOverlap"
+      ],
+      "enabled": [
+        244.56,
+        246.97,
+        12.75,
+        20.0
+      ],
+      "baseline": [
+        625.16,
+        8936.23,
+        17.68,
+        31.97
+      ]
+    },
+    "rq4_single_model": {
+      "short_and_agent_ms": {
+        "labels": [
+          "Ours",
+          "SGL",
+          "Ours",
+          "llama",
+          "Ours",
+          "SGL"
+        ],
+        "values": [
+          2.28,
+          5.48,
+          2390.0,
+          5790.0,
+          9.88,
+          18.21
+        ],
+        "groups": [
+          "modelos",
+          "baseline",
+          "modelos",
+          "baseline",
+          "modelos",
+          "baseline"
+        ]
+      },
+      "batch16_tok_s": {
+        "labels": [
+          "Ours",
+          "llama",
+          "vLLM",
+          "SGL",
+          "Ours",
+          "SGL*",
+          "vLLM"
+        ],
+        "values": [
+          1118,
+          936,
+          1310,
+          1318,
+          747,
+          143,
+          890
+        ],
+        "groups": [
+          "modelos",
+          "baseline",
+          "baseline",
+          "baseline",
+          "modelos",
+          "baseline",
+          "baseline"
+        ]
+      }
+    },
+    "rq4_footprint": {
+      "max_context_k": {
+        "labels": [
+          "Ours",
+          "SGLang"
+        ],
+        "values": [
+          48.064,
+          15.76
+        ],
+        "groups": [
+          "modelos",
+          "baseline"
+        ]
+      },
+      "free_vram_gib": {
+        "labels": [
+          "Ours",
+          "vLLM"
+        ],
+        "values": [
+          31.44,
+          28.85
+        ],
+        "groups": [
+          "modelos",
+          "baseline"
+        ]
+      },
+      "kernel_mib": {
+        "labels": [
+          "Ours",
+          "Linux\nCore",
+          "Linux\n+Mods"
+        ],
+        "values": [
+          4.27,
+          16.0,
+          21.08
+        ],
+        "groups": [
+          "modelos",
+          "baseline_same",
+          "baseline"
+        ]
+      }
+    },
+    "rq1_tool_gap_27b": {
+      "receipt": "goal4-gap-27b-r2",
+      "workload": "Multi-turn SWE-smith sessions, 5K-9K tokens, 8 s tool pause, 4 modes x 2 sessions",
+      "park_host_wall_ms": [
+        68.4,
+        68.5
+      ],
+      "park_guest_ms": [
+        64.7,
+        64.8
+      ],
+      "park_copy_ms": 1.44,
+      "park_pt_teardown_ms": [
+        19.1,
+        19.3
+      ],
+      "vram_released_gib": 27.34,
+      "vram_free_during_pause_gib": 31.24,
+      "vram_total_usable_gib": 31.44,
+      "vram_held_during_pause_gib": 0.19,
+      "preserved_prefix_mb": 422.4,
+      "preserved_prefix_tokens": 7709,
+      "wake_ms": [
+        997.5,
+        1089.7
+      ],
+      "wake_weight_dma_ms": [
+        646.4,
+        700.6
+      ],
+      "wake_weight_dma_gbps": [
+        30,
+        33
+      ],
+      "turn2_ttft_park_wake_ms": [
+        320.2,
+        480.0
+      ],
+      "turn2_ttft_recompute_ms": [
+        917.6,
+        1282.4
+      ],
+      "turn2_ttft_resident_ms": [
+        514.0,
+        563.5
+      ]
+    },
+    "rq3_coloc_06b_8b": {
+      "receipts": [
+        "goal4-coloc-long-on-r1",
+        "goal4-coloc-long-no-priority-r1",
+        "goal4-coloc-long-no-preemption-r1"
+      ],
+      "both_on": {
+        "chat_completed": "5/5",
+        "chat_interactive_slo": "5/5",
+        "chat_ttft_med_ms": 7.9,
+        "chat_ttft_max_ms": 38.9,
+        "chat_tpot_med_ms": 2.86,
+        "chat_tpot_max_ms": 14.1,
+        "batch_completed": "16/16",
+        "batch_tpot_ms": 17.28,
+        "batch_tokens_per_s": 31.9,
+        "batch_wall_s": 54.44
+      },
+      "no_runlist_priority": {
+        "chat_completed": "5/5",
+        "chat_interactive_slo": "3/5",
+        "chat_server_slo": "5/5",
+        "chat_ttft_med_ms": 34.1,
+        "chat_ttft_max_ms": 1456.3,
+        "chat_ttft_max_inflation_x": 37.4,
+        "chat_tpot_med_ms": 26.51,
+        "chat_tpot_max_ms": 30.79,
+        "chat_tpot_med_inflation_x": 9.3,
+        "batch_completed": "16/16",
+        "batch_tokens_per_s": 32.71,
+        "batch_throughput_cost_pct": 2.5
+      },
+      "no_compute_preemption": {
+        "chat_completed": "5/5",
+        "chat_interactive_slo": "4/5",
+        "chat_server_slo": "5/5",
+        "chat_ttft_med_ms": 13.1,
+        "chat_ttft_max_ms": 622.5,
+        "chat_ttft_max_inflation_x": 16.0,
+        "chat_tpot_med_ms": 15.98,
+        "chat_tpot_max_ms": 26.14,
+        "chat_tpot_med_inflation_x": 5.6,
+        "batch_completed": "16/16",
+        "batch_tokens_per_s": 33.13,
+        "batch_throughput_cost_pct": 3.7
+      }
+    },
+    "rq3_step_policy_microbench": {
+      "receipt": "goal2-policy-microbench-20261208T001920Z",
+      "host": "Intel Core Ultra 9 285K (release)",
+      "samples_load": 100,
+      "samples_hooks": 10000,
+      "policy_default_so": {
+        "loc": 907,
+        "size_bytes": 69640,
+        "loaded_new_med_us": 1.39,
+        "loaded_new_p99_us": 1.87,
+        "policy_new_med_us": 27.2,
+        "policy_new_p99_us": 29.4,
+        "hooks_ns": {
+          "plan_32": 240,
+          "placement_64": 108,
+          "tier": 194,
+          "draft": 103,
+          "route_4": 14,
+          "moe_join_48x128": 3410
+        },
+        "moe_join_pct_of_decode_step": 0.0345
+      },
+      "policy_sample_so": {
+        "size_bytes": 9056,
+        "loaded_new_med_us": 0.56,
+        "policy_new_med_us": 2.66,
+        "plan_ns": 34,
+        "placement_ns": 21
+      }
+    },
+    "rq4_same_image_linux_27b_causal": {
+      "receipts": [
+        "verify-27b-linux-explicit-oom-20261208T061248Z",
+        "goal3-27b-linux-trace-1796689486",
+        "goal3-27b-linux-prefetchonly-1796694184",
+        "goal3-27b-linux-prefetch-1796693275",
+        "goal3-rq5-27b-modelos-sample20-1796695079",
+        "goal3-27b-linux-strace-1796695573"
+      ],
+      "explicit_cumemalloc_oom": {
+        "receipt": "verify-27b-linux-explicit-oom-20261208T061248Z",
+        "vram_total_gib": 31.447,
+        "vram_free_after_ctx_gib": 30.951,
+        "alloc1_weights_gib": 19.565,
+        "alloc2_aux_gib": 0.092,
+        "vram_free_before_kv_gib": 11.166,
+        "alloc3_kv_gib": 12.447,
+        "workspace_gib": 0.931,
+        "total_virtual_gib": 33.04,
+        "modelos_faulted_2mib_pages": 548,
+        "modelos_physical_kv_gib": 1.07,
+        "modelos_total_physical_vram_gib": 21.66,
+        "explicit_50k_cap_receipt": "verify-27b-linux-explicit-50k-20261208T064050Z",
+        "explicit_50k_cap_device_only_gib": 29.55,
+        "error": "cuMemAlloc_v2: CUDA status 2 (CUDA_ERROR_OUT_OF_MEMORY)"
+      },
+      "linux_uvm_gb": {
+        "weights": 21.0,
+        "kv": 13.4,
+        "workspace": 1.0
+      },
+      "graph_copy_nodes_per_step": 150,
+      "exact_match_48k": {
+        "ttft_modelos_ms": 6004.1,
+        "ttft_linux_uvm_ms": 6799.3,
+        "ttft_linux_prefetch_ms": 6843.9,
+        "ttft_linux_pinned_s": 34.4,
+        "ttft_reduction_pct": 11.7
+      },
+      "linux_long_prefill_breakdown_ms": {
+        "total": 6799.3,
+        "cuCtxSynchronize": 6774.0,
+        "callbacks_and_graph_submit": 19.0,
+        "host_runtime": 6.2,
+        "kernel_time_max": 50.0
+      },
+      "warm_short_27b_ms": {
+        "linux_adapter": [
+          21.5,
+          131.49,
+          135.96
+        ],
+        "modelos_http": [
+          38.95,
+          168.82,
+          176.79
+        ],
+        "linux_host_path_ms": [
+          1.2,
+          1.8
+        ]
+      },
+      "decode_ipis_0_99s": {
+        "linux_call_function_ipis": 1238,
+        "linux_tlb_shootdown_ipis": 972,
+        "modelos_irqs": 0,
+        "modelos_ipis": 0
+      },
+      "ablations": {
+        "prefetch_ge_256mib": {
+          "prefetch_ms": 833.6,
+          "median_prefill_ms": 6843.9,
+          "prefill_delta_pct": 0.66
+        },
+        "pin_lt_64mib_host_ram": {
+          "tlb_ipis_after": 5,
+          "tlb_ipi_reduction_pct": 99.5,
+          "prefill_s": 34.4,
+          "prefill_penalty_x": 5.06
+        }
+      },
+      "strace_whole_run": {
+        "ioctl_calls": 1180,
+        "ioctl_wall_s": 0.24,
+        "request_wall_s": 72.0,
+        "ioctl_share_pct_max": 0.3
+      },
+      "polling_cpu_cost_6m": {
+        "receipt": "bench-rq1-count-6-modelos-1795846638875146452",
+        "host_cpus": 4,
+        "guest_host_cpu_seconds": 1460.2,
+        "cpu_seconds_per_1k_output_tokens": 3.95
+      }
+    },
+    "qwen38_flash_moe_coserving": {
+      "source": "results/tables/q4-offload.json (coordinator-b-20261110-result1) & bench-flash-expert-pipeline-r1",
+      "model": "Qwen3.8-Flash-Next IQ3_S (83.6 GB, 512 experts) + Qwen3-0.6B BF16",
+      "modelos_strata_policy": {
+        "gpu_hit_rate": 0.9432,
+        "tier_promotions": 3572,
+        "expert_pool_gib": 22.61,
+        "flash_ttft_p50_ms": 687.3,
+        "flash_tpot_p50_ms": 8.45,
+        "flash_decode_tok_s": 118.36,
+        "qwen06b_ttft_p50_ms": 7.2
+      },
+      "modelos_static_policy": {
+        "gpu_hit_rate": 0.7635,
+        "tier_promotions": 0,
+        "flash_ttft_p50_ms": 1125.6,
+        "flash_tpot_p50_ms": 11.63,
+        "flash_decode_tok_s": 85.72,
+        "qwen06b_ttft_p50_ms": 31.1
+      },
+      "linux_strata_vllm": {
+        "strata_decode_hit_rate": 0.951,
+        "expert_pool_gib": 19.42,
+        "flash_ttft_p50_ms": 1149.1,
+        "flash_tpot_p50_ms": 14.82,
+        "flash_decode_tok_s": 67.5,
+        "qwen06b_ttft_p50_ms": 52.6
+      },
+      "standalone_sharegpt_modelos": {
+        "receipt": "bench-flash-expert-pipeline-r1",
+        "flash_ttft_p50_ms": 438.7,
+        "flash_tpot_p50_ms": 7.48,
+        "flash_decode_tok_s": 133.7
       }
     }
   }

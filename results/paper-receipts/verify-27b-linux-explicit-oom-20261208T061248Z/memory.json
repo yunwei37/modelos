@@ -1,0 +1,535 @@
+{
+  "mode": "rss-watchdog",
+  "cgroup_error": "OSError(16, 'Device or resource busy')",
+  "kernel_memory_limit": false,
+  "host_cpus": [
+    20,
+    21,
+    22,
+    23
+  ],
+  "budget_bytes": 38654705664,
+  "host_budget_bytes": 8589934592,
+  "peak_tree_rss_bytes": 34669649920,
+  "peak_host_rss_bytes": 1062449152,
+  "peak_guest_rss_bytes": 34642518016,
+  "interval_ms": 100,
+  "samples": 597,
+  "boundary": "sum of process RSS; shared pages counted conservatively; QEMU RAM included",
+  "malloc_arena_max": "1",
+  "end": 1796710429.1137643,
+  "signals_to_vanished_processes": 0,
+  "worker_returncode": 1,
+  "process_peaks": [
+    {
+      "pid": 379016,
+      "parent": 379015,
+      "start": "13962274",
+      "name": "python3",
+      "rss": 31326208,
+      "anonymous": 21016576,
+      "virtual": 44589056,
+      "guest": false
+    },
+    {
+      "pid": 379020,
+      "parent": 379016,
+      "start": "13962282",
+      "name": "python3",
+      "rss": 14626816,
+      "anonymous": 7520256,
+      "virtual": 23207936,
+      "guest": false
+    },
+    {
+      "pid": 379021,
+      "parent": 379020,
+      "start": "13962284",
+      "name": "g++",
+      "rss": 2969600,
+      "anonymous": 196608,
+      "virtual": 7405568,
+      "guest": false
+    },
+    {
+      "pid": 379022,
+      "parent": 379021,
+      "start": "13962284",
+      "name": "cc1plus",
+      "rss": 228032512,
+      "anonymous": 199786496,
+      "virtual": 329310208,
+      "guest": false
+    },
+    {
+      "pid": 379024,
+      "parent": 379020,
+      "start": "13962366",
+      "name": "g++",
+      "rss": 3035136,
+      "anonymous": 200704,
+      "virtual": 7405568,
+      "guest": false
+    },
+    {
+      "pid": 379025,
+      "parent": 379024,
+      "start": "13962366",
+      "name": "cc1plus",
+      "rss": 451170304,
+      "anonymous": 422006784,
+      "virtual": 556986368,
+      "guest": false
+    },
+    {
+      "pid": 379027,
+      "parent": 379020,
+      "start": "13962746",
+      "name": "g++",
+      "rss": 3002368,
+      "anonymous": 196608,
+      "virtual": 7405568,
+      "guest": false
+    },
+    {
+      "pid": 379028,
+      "parent": 379027,
+      "start": "13962746",
+      "name": "cc1plus",
+      "rss": 204320768,
+      "anonymous": 175693824,
+      "virtual": 311390208,
+      "guest": false
+    },
+    {
+      "pid": 379030,
+      "parent": 379020,
+      "start": "13962802",
+      "name": "gcc",
+      "rss": 2998272,
+      "anonymous": 196608,
+      "virtual": 7401472,
+      "guest": false
+    },
+    {
+      "pid": 379031,
+      "parent": 379030,
+      "start": "13962802",
+      "name": "cc1",
+      "rss": 128835584,
+      "anonymous": 101634048,
+      "virtual": 228327424,
+      "guest": false
+    },
+    {
+      "pid": 379039,
+      "parent": 379030,
+      "start": "13962852",
+      "name": "as",
+      "rss": 4169728,
+      "anonymous": 729088,
+      "virtual": 9785344,
+      "guest": false
+    },
+    {
+      "pid": 379040,
+      "parent": 379020,
+      "start": "13962853",
+      "name": "gcc",
+      "rss": 2998272,
+      "anonymous": 196608,
+      "virtual": 7401472,
+      "guest": false
+    },
+    {
+      "pid": 379041,
+      "parent": 379040,
+      "start": "13962853",
+      "name": "cc1",
+      "rss": 251863040,
+      "anonymous": 223096832,
+      "virtual": 352657408,
+      "guest": false
+    },
+    {
+      "pid": 379043,
+      "parent": 379020,
+      "start": "13963132",
+      "name": "rustc",
+      "rss": 101425152,
+      "anonymous": 14458880,
+      "virtual": 464424960,
+      "guest": false
+    },
+    {
+      "pid": 379083,
+      "parent": 379020,
+      "start": "13963146",
+      "name": "ld.lld",
+      "rss": 4829184,
+      "anonymous": 548864,
+      "virtual": 173600768,
+      "guest": false
+    },
+    {
+      "pid": 379104,
+      "parent": 379016,
+      "start": "13963148",
+      "name": "cargo",
+      "rss": 37867520,
+      "anonymous": 13340672,
+      "virtual": 63651840,
+      "guest": false
+    },
+    {
+      "pid": 379117,
+      "parent": 379104,
+      "start": "13963156",
+      "name": "build-script-bu",
+      "rss": 2293760,
+      "anonymous": 143360,
+      "virtual": 3280896,
+      "guest": false
+    },
+    {
+      "pid": 379122,
+      "parent": 379104,
+      "start": "13963156",
+      "name": "build-script-bu",
+      "rss": 2338816,
+      "anonymous": 163840,
+      "virtual": 3297280,
+      "guest": false
+    },
+    {
+      "pid": 379121,
+      "parent": 379117,
+      "start": "13963156",
+      "name": "rustc",
+      "rss": 7852032,
+      "anonymous": 2039808,
+      "virtual": 310448128,
+      "guest": false
+    },
+    {
+      "pid": 379124,
+      "parent": 379104,
+      "start": "13963156",
+      "name": "rustc",
+      "rss": 117288960,
+      "anonymous": 33779712,
+      "virtual": 453287936,
+      "guest": false
+    },
+    {
+      "pid": 379125,
+      "parent": 379104,
+      "start": "13963156",
+      "name": "rustc",
+      "rss": 155467776,
+      "anonymous": 68182016,
+      "virtual": 507547648,
+      "guest": false
+    },
+    {
+      "pid": 379155,
+      "parent": 379104,
+      "start": "13963161",
+      "name": "rustc",
+      "rss": 166486016,
+      "anonymous": 49442816,
+      "virtual": 525385728,
+      "guest": false
+    },
+    {
+      "pid": 379179,
+      "parent": 379104,
+      "start": "13963163",
+      "name": "build-script-bu",
+      "rss": 2330624,
+      "anonymous": 188416,
+      "virtual": 3260416,
+      "guest": false
+    },
+    {
+      "pid": 379180,
+      "parent": 379179,
+      "start": "13963163",
+      "name": "python3",
+      "rss": 14659584,
+      "anonymous": 7536640,
+      "virtual": 23220224,
+      "guest": false
+    },
+    {
+      "pid": 379181,
+      "parent": 379180,
+      "start": "13963166",
+      "name": "g++",
+      "rss": 2961408,
+      "anonymous": 196608,
+      "virtual": 7409664,
+      "guest": false
+    },
+    {
+      "pid": 379182,
+      "parent": 379181,
+      "start": "13963166",
+      "name": "cc1plus",
+      "rss": 58945536,
+      "anonymous": 40468480,
+      "virtual": 93466624,
+      "guest": false
+    },
+    {
+      "pid": 379192,
+      "parent": 379104,
+      "start": "13963176",
+      "name": "rustc",
+      "rss": 31985664,
+      "anonymous": 7274496,
+      "virtual": 344039424,
+      "guest": false
+    },
+    {
+      "pid": 379225,
+      "parent": 379104,
+      "start": "13963183",
+      "name": "rustc",
+      "rss": 287592448,
+      "anonymous": 171122688,
+      "virtual": 706658304,
+      "guest": false
+    },
+    {
+      "pid": 379230,
+      "parent": 379104,
+      "start": "13963184",
+      "name": "rustc",
+      "rss": 85225472,
+      "anonymous": 14692352,
+      "virtual": 432791552,
+      "guest": false
+    },
+    {
+      "pid": 379235,
+      "parent": 379104,
+      "start": "13963185",
+      "name": "rustc",
+      "rss": 213991424,
+      "anonymous": 101859328,
+      "virtual": 561590272,
+      "guest": false
+    },
+    {
+      "pid": 379203,
+      "parent": 379179,
+      "start": "13963178",
+      "name": "cargo",
+      "rss": 25591808,
+      "anonymous": 3997696,
+      "virtual": 45920256,
+      "guest": false
+    },
+    {
+      "pid": 379217,
+      "parent": 379203,
+      "start": "13963181",
+      "name": "rustc",
+      "rss": 232124416,
+      "anonymous": 110071808,
+      "virtual": 583540736,
+      "guest": false
+    },
+    {
+      "pid": 379245,
+      "parent": 379104,
+      "start": "13963188",
+      "name": "rustc",
+      "rss": 240263168,
+      "anonymous": 125087744,
+      "virtual": 618700800,
+      "guest": false
+    },
+    {
+      "pid": 379273,
+      "parent": 379104,
+      "start": "13963252",
+      "name": "rustc",
+      "rss": 101228544,
+      "anonymous": 21663744,
+      "virtual": 437293056,
+      "guest": false
+    },
+    {
+      "pid": 379310,
+      "parent": 379104,
+      "start": "13963273",
+      "name": "rustc",
+      "rss": 258457600,
+      "anonymous": 149204992,
+      "virtual": 655278080,
+      "guest": false
+    },
+    {
+      "pid": 379326,
+      "parent": 379104,
+      "start": "13963290",
+      "name": "rustc",
+      "rss": 118718464,
+      "anonymous": 24854528,
+      "virtual": 457670656,
+      "guest": false
+    },
+    {
+      "pid": 379353,
+      "parent": 379203,
+      "start": "13963306",
+      "name": "rustc",
+      "rss": 133541888,
+      "anonymous": 31404032,
+      "virtual": 477532160,
+      "guest": false
+    },
+    {
+      "pid": 379365,
+      "parent": 379104,
+      "start": "13963314",
+      "name": "rustc",
+      "rss": 199254016,
+      "anonymous": 83116032,
+      "virtual": 591941632,
+      "guest": false
+    },
+    {
+      "pid": 379400,
+      "parent": 379104,
+      "start": "13963346",
+      "name": "rustc",
+      "rss": 642863104,
+      "anonymous": 488091648,
+      "virtual": 1161547776,
+      "guest": false
+    },
+    {
+      "pid": 379423,
+      "parent": 379104,
+      "start": "13963357",
+      "name": "rustc",
+      "rss": 210911232,
+      "anonymous": 86478848,
+      "virtual": 585334784,
+      "guest": false
+    },
+    {
+      "pid": 379449,
+      "parent": 379104,
+      "start": "13963364",
+      "name": "rustc",
+      "rss": 418574336,
+      "anonymous": 320360448,
+      "virtual": 814620672,
+      "guest": false
+    },
+    {
+      "pid": 379476,
+      "parent": 379104,
+      "start": "13963516",
+      "name": "rustc",
+      "rss": 113913856,
+      "anonymous": 26746880,
+      "virtual": 467656704,
+      "guest": false
+    },
+    {
+      "pid": 379488,
+      "parent": 379104,
+      "start": "13963641",
+      "name": "rustc",
+      "rss": 441380864,
+      "anonymous": 287223808,
+      "virtual": 859254784,
+      "guest": false
+    },
+    {
+      "pid": 379597,
+      "parent": 379016,
+      "start": "13964101",
+      "name": "git",
+      "rss": 8224768,
+      "anonymous": 2392064,
+      "virtual": 54165504,
+      "guest": false
+    },
+    {
+      "pid": 379616,
+      "parent": 379016,
+      "start": "13964342",
+      "name": "rsync",
+      "rss": 10047488,
+      "anonymous": 3371008,
+      "virtual": 17281024,
+      "guest": false
+    },
+    {
+      "pid": 379617,
+      "parent": 379616,
+      "start": "13964342",
+      "name": "rsync",
+      "rss": 42778624,
+      "anonymous": 38494208,
+      "virtual": 52920320,
+      "guest": false
+    },
+    {
+      "pid": 379618,
+      "parent": 379617,
+      "start": "13964342",
+      "name": "rsync",
+      "rss": 97628160,
+      "anonymous": 96444416,
+      "virtual": 120557568,
+      "guest": false
+    },
+    {
+      "pid": 379619,
+      "parent": 379016,
+      "start": "13964452",
+      "name": "bash",
+      "rss": 3518464,
+      "anonymous": 335872,
+      "virtual": 7634944,
+      "guest": false
+    },
+    {
+      "pid": 379621,
+      "parent": 379619,
+      "start": "13964453",
+      "name": "cpio",
+      "rss": 1990656,
+      "anonymous": 135168,
+      "virtual": 6242304,
+      "guest": false
+    },
+    {
+      "pid": 379622,
+      "parent": 379619,
+      "start": "13964453",
+      "name": "gzip",
+      "rss": 2068480,
+      "anonymous": 688128,
+      "virtual": 3391488,
+      "guest": false
+    },
+    {
+      "pid": 379635,
+      "parent": 379016,
+      "start": "13964860",
+      "name": "qemu-system-x86",
+      "rss": 34642518016,
+      "anonymous": 65429504,
+      "virtual": 69289623552,
+      "guest": true
+    }
+  ]
+}

@@ -15,6 +15,19 @@ results with tolerances, and the one command for each table.
   hybrid Gated DeltaNet + full attention + MTP), which `arXiv:2612.35986` v1
   refers to by its `qwen3_5` family name (`Qwen3.5-27B`).
 
+## Quick artifact verification (no GPU required, ~1 min)
+
+Evaluators without an RTX 5090 VFIO host can verify repository integrity,
+cross-check raw in-repo receipts against `arXiv:2612.35986`, and regenerate all
+9 evaluation figures plus Table 1 directly from the repository:
+
+```sh
+./modelos test unit                                               # Rust unit tests (host CPU only)
+python3 tools/verify_artifact.py                                  # Verify manifest, tables, and raw receipts
+python3 tools/reproduce_paper_figures.py --out /tmp/modelos-figs  # Regenerate Figs. 1-11 (PDF) + Table 1
+./modelos bench run cold-start-modelos --dry-run                  # Validate scene resolution without booting a VM
+```
+
 ## The one entry point
 
 ```
@@ -85,7 +98,15 @@ Guests are launched through one launcher (`eval/guest.py`), one raw timing disk
    then run `./modelos bench fetch --strict`. Note that
    `eval/bench/corpora/agent-trace-2k-swesmith.jsonl` uses public
    `SWE-bench/SWE-smith` traces (SemiAnalysis AgentX requires upstream access).
-3. Run `./modelos bench run <experiment> --dry-run` first to verify resolved
+3. Note on `eval/bench/data.toml` provenance: 57 of 66 entries reference public
+   HuggingFace/GitHub sources or in-repo corpora, while 9 entries refer to
+   host-local baseline environments or capture artifacts (`venv_sglang`,
+   `venv_trtllm`, `vllm8b_capture_hook`, `cuda13_vllm`, `qwen3-8b-reference`,
+   `functions2021`, `azure_conv`, `corpus_rq3_xsched_pair`, `sllm_rq1_store`).
+   Full bare-metal/VFIO GPU reproduction also requires a board-specific GPU
+   boot tape and captured CUDA operator package prepared via `docs/getting-started.md`
+   and `docs/environment.md`.
+4. Run `./modelos bench run <experiment> --dry-run` first to verify resolved
    paths before booting a VFIO guest.
 
 ## Paper (arXiv:2612.35986) to repository RQ crosswalk
@@ -97,9 +118,9 @@ research questions (`RQ1`–`RQ4`):
 | Paper section (`arXiv:2612.35986`) | Repo suite & scenes (`eval/bench/`) | Primary provenance records |
 |---|---|---|
 | **RQ1: Cold start & park/wake** (Figs. 4–5, tool-gap study) | Repo **RQ2** (`cold-start-modelos`, `cold-start-27b-modelos-sample20`, `cold-start-flash-modelos-sample20`, `activation-modelos-27b`, `activation-modelos-flash`, `headline-qwen4-parkwake`) + tool-gap `SWE-smith` study | `results/bench/20261215T090041Z-8a2b1f16c-modelos-g485.json`, `results/bench/20261218T070009Z-091b075c4-modelos-g485.json`, `results/index.jsonl`, `results/arxiv-2612.35986-summary.json` |
-| **RQ2: Global multi-model serving** (Fig. 6, Table 1: 6M bursty/overload & 178-req bursts) | Repo **RQ1** (`rq1-count-6-modelos`, `rq1-count-6-fixed-modelos`, 6M bursty, `headline-qwen4-modelos`, `headline-qwen2-mixed-modelos`) | `results/index.jsonl` (`bench-rq1-count-6-*`, `bench-headline-qwen*`), `results/arxiv-2612.35986-summary.json` (`verify-6m-bursty-modelos-20261208T064147Z`) |
-| **RQ3: GPU mechanisms, colocation & Step Policies** (Figs. 7–8) | Repo **RQ3** (2 MiB pages, replayable faults, async copy overlap, access counters, 0.6B+8B colocation priority/preemption, ELF Step Policy microbench, Flash `static` vs `strata`) | `results/tables/q4-offload.json`, `results/arxiv-2612.35986-summary.json` (`goal4-coloc-long-*`, `goal2-policy-microbench-*`) |
-| **RQ4: Steady-state efficiency, same-Image Linux attribution & footprint** (Figs. 8–11) | Repo **RQ4** (`short-requests-*`, `qwen3-06b-b128-*`, `qwen3-8b-*`, `qwen38-27b-nvfp4-*`, `agentx-27b-*`, `flash-qwen-strata`) + Repo **RQ5** (`eval/linux_image.py`, `rq5-27b-*`) | `results/index.jsonl`, `results/tables/q4-offload.json`, `results/arxiv-2612.35986-summary.json` (`verify-27b-linux-explicit-oom-*`, `goal3-27b-linux-trace-*`) |
+| **RQ2: Global multi-model serving** (Fig. 6, Table 1: 6M bursty/overload & 178-req bursts) | Repo **RQ1** (`rq1-count-6-modelos`, `rq1-count-6-fixed-modelos`, 6M bursty, `headline-qwen4-modelos`, `headline-qwen2-mixed-modelos`) | `results/index.jsonl` (`bench-rq1-count-6-*`, `bench-headline-qwen*`), `results/paper-receipts/verify-6m-bursty-modelos-20261208T064147Z/`, `results/arxiv-2612.35986-summary.json` |
+| **RQ3: GPU mechanisms, colocation & Step Policies** (Figs. 7–8) | Repo **RQ3** (2 MiB pages, replayable faults, async copy overlap, access counters, 0.6B+8B colocation priority/preemption, ELF Step Policy microbench, Flash `static` vs `strata`) | `results/tables/q4-offload.json`, `results/paper-receipts/goal4-coloc-long-*/`, `results/arxiv-2612.35986-summary.json` (`goal2-policy-microbench-*`) |
+| **RQ4: Steady-state efficiency, same-Image Linux attribution & footprint** (Figs. 8–11) | Repo **RQ4** (`short-requests-*`, `qwen3-06b-b128-*`, `qwen3-8b-*`, `qwen38-27b-nvfp4-*`, `agentx-27b-*`, `flash-qwen-strata`) + Repo **RQ5** (`eval/linux_image.py`, `rq5-27b-*`) | `results/index.jsonl`, `results/tables/q4-offload.json`, `results/paper-receipts/verify-27b-linux-explicit-*/`, `results/arxiv-2612.35986-summary.json` (`goal3-27b-linux-trace-*`) |
 
 ## Layout
 
@@ -111,14 +132,20 @@ research questions (`RQ1`–`RQ4`):
 | `eval/bench/manifest.toml` | experiments to claim, kind, results-line case, runtime, tolerance |
 | `eval/bench/tables/<table>.toml` | paper table to the results lines that fill it |
 | `eval/bench/scenes/` | the frozen scene each run used (written by `bench run`) |
-| `results/arxiv-2612.35986-summary.json` | structured paper-artifact provenance ledger (RQ1–RQ4 metrics, model checkpoints, receipts) |
+| `results/arxiv-2612.35986-summary.json` | structured paper-artifact provenance ledger (RQ1–RQ4 metrics, model checkpoints, receipts, figure data) |
+| `results/paper-receipts/` | verbatim JSON receipts from `lab` paper runs (6M bursty, 27B tool-gap, 0.6B+8B colocation, 27B Linux OOM) |
 | `results/index.jsonl` | append-only lane results lines (`2026-11-05`–`2026-12-08`) |
 | `results/bench/` | hourly continuous-CI benchmark receipts (`2026-12-04`–`2026-12-24`) |
+| `tools/verify_artifact.py` | zero-GPU provenance and cross-receipt verifier |
+| `tools/reproduce_paper_figures.py` | zero-GPU generator for all 9 paper figures and Table 1 |
 
 A scene names data by `bench/data.toml` key (`{data:qwen3-0_6b_hf}`), never by
 absolute path.
 
-## Claims and their experiments
+## Internal `bench run --claim` matrix
+
+The table below lists the repository's internal `./modelos bench run --claim`
+groups and `./modelos bench report` commands behind the paper crosswalk above.
 
 | Claim | Experiments (one command: `bench run --claim <claim>`) | Table |
 |---|---|---|
@@ -136,9 +163,9 @@ absolute path.
 | Diagnostic: Flash prefill controls | `flash-prefill-*` | engineering only |
 | Diagnostic: production schedule capture, serving correctness | `qwen3-8b-vllm-capture`, `flash-qwen-idle`, `qwen-multi-image-smoke`, … | engineering only |
 
-The simulation behind the headline's expected counts is
-`experiments/headline-sim/` (no GPU, seconds); it is a costing tool, not a
-replacement for the real runs.
+Historical simulation rows remain indexed in `eval/bench/tables/headline.toml`
+as a costing reference only; every claim in `arXiv:2612.35986` is backed by
+real GPU runs.
 
 ## Tables and their one command
 
