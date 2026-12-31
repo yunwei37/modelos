@@ -1,9 +1,19 @@
 # ARTIFACT: ModelOS benchmarks
 
-Every number in `docs/design.md` and `docs/osdi/plan.md` comes from one
-framework here. This file is the artifact-review entry point: hardware, setup,
-a claim-to-experiment table, runtimes, expected results with tolerances, and the
-one command for each table.
+Every number in [arXiv:2612.35986](https://arxiv.org/abs/2612.35986),
+`docs/design.md`, and `docs/osdi/plan.md` traces to this repository's benchmark
+framework and provenance records. This file is the artifact-review entry point:
+hardware, setup, the paper-to-repository claim crosswalk, runtimes, expected
+results with tolerances, and the one command for each table.
+
+- **Structured paper provenance ledger:** [`results/arxiv-2612.35986-summary.json`](results/arxiv-2612.35986-summary.json)
+  (maps every paper figure and table in RQ1–RQ4 to its exact model checkpoint,
+  receipt ID, in-repo file path, and continuous-CI verification record through
+  2026-12-24).
+- **27B model identity:** all repository catalogs (`models/catalog/qwen3.8-27b-nvfp4.toml`),
+  scenes, and receipts use `RadixArk/Qwen3.8-27B-NVFP4` (`architecture = "qwen3_5"`,
+  hybrid Gated DeltaNet + full attention + MTP), which `arXiv:2612.35986` v1
+  refers to by its `qwen3_5` family name (`Qwen3.5-27B`).
 
 ## The one entry point
 
@@ -29,29 +39,67 @@ lose one; the job directory, which is raw data, still holds the measurement).
 the one configuration its scene names. Every experiment runs this way; no
 config lives outside `eval/bench/`.
 
-`bench run` freezes the scene into `eval/bench/scenes/<experiment>.json` and records
-that repository path in the results line, so every number traces back to the
-file that produced it. No scene, corpus or wrapper stays outside Git.
+Canonical scene definitions (`eval/bench/experiments/`), small corpora
+(`eval/bench/corpora/`), the large-input catalog (`eval/bench/data.toml`),
+experiment tolerances (`eval/bench/manifest.toml`), and table templates
+(`eval/bench/tables/`) all live in Git. At execution time, `bench run` (and
+`bench run --dry-run`) substitutes host paths from `paths.toml` and writes a
+resolved per-run snapshot under `eval/bench/scenes/<experiment>.json`
+(intentionally gitignored in `.gitignore` as local run evidence).
 
-## Hardware
+## Hardware and VM configuration
 
-| | |
-|---|---|
-| GPU | RTX 5090, 32 GB VRAM, Resizable BAR, Gen5 x16 |
-| CPU | Intel Core Ultra 9 285K: 8 P-cores (5.5-5.7 GHz), 16 E-cores |
-| RAM | 64 GB DDR5-6000, dual channel |
-| Disk | Crucial T710 2 TB NVMe, Gen5 x4 |
-| Hypervisor | QEMU 10.2.1, KVM, GPU passed through with VFIO |
-| Host kernel | 7.3.0-rc3 |
-| Guest | Linux 6.12.113, NVIDIA 615.78.08 |
+Two matched Intel Core Ultra 9 285K + RTX 5090 hosts produced the evaluations:
 
-Guests are pinned: the small-model guest gets 8 vCPUs on P-cores 0-7 and 32 GiB;
-the offload guest gets 20 vCPUs on CPUs 0-19 and 32 GiB; CPUs 20-23 hold QEMU
-I/O and the load generator. All systems share one launcher
-(`eval/guest.py`), one timing disk (`format=raw,cache=none,aio=io_uring`),
-and one load generator (`eval/loadgen`). Baselines are the release builds
-the plan freezes: vLLM 0.32.0, SGLang 0.5.23, TensorRT-LLM 1.2.1, Strata
-0.1.45.3.
+| | Primary serving / CI host (`g485`) | Secondary ablation / bring-up host (`lab`) |
+|---|---|---|
+| GPU | NVIDIA GeForce RTX 5090 (32 GiB VRAM, Resizable BAR, PCIe Gen5 x16, KVM VFIO passthrough) | Same |
+| CPU | Intel Core Ultra 9 285K (24 cores: 8 P-cores, 16 E-cores) | Same |
+| Host RAM | 64 GiB DDR5-6000 | 128 GiB DDR5 |
+| NVMe | Crucial T710 2 TB PCIe Gen5 x4 (`CT2000T710SSD8`) | Local NVMe |
+| Host OS / kernel | Ubuntu 26.04 LTS, Linux `7.3.0-rc3` | Ubuntu 26.04 LTS, Linux `7.3.0-rc3` |
+| Hypervisor | QEMU 10.x (KVM + VFIO) | QEMU 10.x (KVM + VFIO) |
+| Stock Linux baseline guest | Linux `6.12.113`, NVIDIA `615.78.08` (CUDA 13.0) | Linux `6.12.113`, NVIDIA `615.78.08` (CUDA 13.0) |
+
+Guests are launched through one launcher (`eval/guest.py`), one raw timing disk
+(`format=raw,cache=none,aio=io_uring`), and one compiled load generator
+(`eval/loadgen`):
+
+- `eval/guest.py` defines 32 GiB guests with pinned vCPUs: `small` gets 8 vCPUs
+  on P-cores 0–7, `offload` gets 20 vCPUs on CPUs 0–19, and CPUs 20–23 hold QEMU
+  I/O threads and the load generator.
+- The 600 s 6M polling CPU accounting in `arXiv:2612.35986` (`1,460.2` host
+  CPU-s) and selected early/lab runs used a 4-core VM allocation; every
+  comparison runs ModelOS and its Linux baselines in the same VM configuration.
+- Frozen baselines: vLLM 0.30.0 (with `kvcached 0.1.6`) and vLLM 0.32.0,
+  SGLang 0.5.23, Strata 0.1.45.3, TensorRT-LLM 1.2.1, `llama.cpp` v1.0.0,
+  CRIU 4.2.1, and ServerlessLLM.
+
+### Reproducing on an external host
+
+1. Edit `paths.toml` (or set `MODELOS_*` path overrides) to point `workspace`,
+   `build`, `local_timing`, and `firmware` at your local NVMe directories.
+2. Fetch the public HuggingFace checkpoints listed in `eval/bench/data.toml`
+   (`Qwen/Qwen3-0.6B`, `Qwen/Qwen3-8B`, `Qwen/Qwen3Guard-Gen-0.6B/8B`,
+   `RadixArk/Qwen3.8-27B-NVFP4`, `ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF`),
+   then run `./modelos bench fetch --strict`. Note that
+   `eval/bench/corpora/agent-trace-2k-swesmith.jsonl` uses public
+   `SWE-bench/SWE-smith` traces (SemiAnalysis AgentX requires upstream access).
+3. Run `./modelos bench run <experiment> --dry-run` first to verify resolved
+   paths before booting a VFIO guest.
+
+## Paper (arXiv:2612.35986) to repository RQ crosswalk
+
+The repository benchmark suite organizes scenes into `RQ1`–`RQ5`, while
+[arXiv:2612.35986](https://arxiv.org/abs/2612.35986) presents them as four
+research questions (`RQ1`–`RQ4`):
+
+| Paper section (`arXiv:2612.35986`) | Repo suite & scenes (`eval/bench/`) | Primary provenance records |
+|---|---|---|
+| **RQ1: Cold start & park/wake** (Figs. 4–5, tool-gap study) | Repo **RQ2** (`cold-start-modelos`, `cold-start-27b-modelos-sample20`, `cold-start-flash-modelos-sample20`, `activation-modelos-27b`, `activation-modelos-flash`, `headline-qwen4-parkwake`) + tool-gap `SWE-smith` study | `results/bench/20261215T090041Z-8a2b1f16c-modelos-g485.json`, `results/bench/20261218T070009Z-091b075c4-modelos-g485.json`, `results/index.jsonl`, `results/arxiv-2612.35986-summary.json` |
+| **RQ2: Global multi-model serving** (Fig. 6, Table 1: 6M bursty/overload & 178-req bursts) | Repo **RQ1** (`rq1-count-6-modelos`, `rq1-count-6-fixed-modelos`, 6M bursty, `headline-qwen4-modelos`, `headline-qwen2-mixed-modelos`) | `results/index.jsonl` (`bench-rq1-count-6-*`, `bench-headline-qwen*`), `results/arxiv-2612.35986-summary.json` (`verify-6m-bursty-modelos-20261208T064147Z`) |
+| **RQ3: GPU mechanisms, colocation & Step Policies** (Figs. 7–8) | Repo **RQ3** (2 MiB pages, replayable faults, async copy overlap, access counters, 0.6B+8B colocation priority/preemption, ELF Step Policy microbench, Flash `static` vs `strata`) | `results/tables/q4-offload.json`, `results/arxiv-2612.35986-summary.json` (`goal4-coloc-long-*`, `goal2-policy-microbench-*`) |
+| **RQ4: Steady-state efficiency, same-Image Linux attribution & footprint** (Figs. 8–11) | Repo **RQ4** (`short-requests-*`, `qwen3-06b-b128-*`, `qwen3-8b-*`, `qwen38-27b-nvfp4-*`, `agentx-27b-*`, `flash-qwen-strata`) + Repo **RQ5** (`eval/linux_image.py`, `rq5-27b-*`) | `results/index.jsonl`, `results/tables/q4-offload.json`, `results/arxiv-2612.35986-summary.json` (`verify-27b-linux-explicit-oom-*`, `goal3-27b-linux-trace-*`) |
 
 ## Layout
 
@@ -63,7 +111,9 @@ the plan freezes: vLLM 0.32.0, SGLang 0.5.23, TensorRT-LLM 1.2.1, Strata
 | `eval/bench/manifest.toml` | experiments to claim, kind, results-line case, runtime, tolerance |
 | `eval/bench/tables/<table>.toml` | paper table to the results lines that fill it |
 | `eval/bench/scenes/` | the frozen scene each run used (written by `bench run`) |
-| `results/index.jsonl` | every results line, one per run |
+| `results/arxiv-2612.35986-summary.json` | structured paper-artifact provenance ledger (RQ1–RQ4 metrics, model checkpoints, receipts) |
+| `results/index.jsonl` | append-only lane results lines (`2026-11-05`–`2026-12-08`) |
+| `results/bench/` | hourly continuous-CI benchmark receipts (`2026-12-04`–`2026-12-24`) |
 
 A scene names data by `bench/data.toml` key (`{data:qwen3-0_6b_hf}`), never by
 absolute path.
@@ -106,7 +156,9 @@ replacement for the real runs.
 ## Badges (ACM artifact review)
 
 - **Available**: everything needed is in this repository plus the inputs listed
-  in `eval/bench/data.toml`; no config or wrapper lives outside Git.
+  in `eval/bench/data.toml`; canonical scene definitions, corpora, and table
+  templates all live in Git (only per-run resolved `eval/bench/scenes/` copies
+  are gitignored).
 - **Functional**: `./modelos bench run <experiment> --wait` runs end to end on
   the hardware above; `./modelos bench report headline` regenerates the table.
 - **Replicated**: a re-run must land inside each experiment's tolerance in

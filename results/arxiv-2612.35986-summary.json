@@ -1,0 +1,557 @@
+{
+  "schema_version": 1,
+  "paper": {
+    "title": "ModelOS: Elevating Large Models to First-Class OS Abstractions",
+    "authors": [
+      "Yusheng Zheng",
+      "Yanpeng Hu",
+      "Tong Yu",
+      "Kexin Chu",
+      "Wei Zhang",
+      "Andi Quinn"
+    ],
+    "arxiv_id": "2612.35986",
+    "arxiv_url": "https://arxiv.org/abs/2612.35986",
+    "repository_url": "https://github.com/yunwei37/modelos",
+    "paper_snapshot_date": "2026-12-19",
+    "verified_against_ci_through": "2026-12-24",
+    "codebase_at_paper_snapshot": {
+      "total_rust_loc": 67328,
+      "kernel_substrate_and_drivers_loc": 49722,
+      "model_bindings_and_linux_adapter_loc": 16699,
+      "step_policies_loc": 907,
+      "kernel_text_mib": 4.27,
+      "rust_unit_tests": 1093
+    },
+    "post_paper_main_additions": {
+      "summary": "After the 2026-12-19 paper snapshot, main added Qwen4-35B-A3B (IQ4_XS GGUF via tools/qwen4_image.py), OpenAI-compatible serving/watchdog tooling (tools/serve.py, tools/smoke_serve.py, tools/watchdog.py), and the online RSI control plane (eval.evolve reversible tuning and whole-image replacement). Continuous g485 CI runs through 2026-12-24 confirmed core cold-start and park/wake mechanisms while growing kernel .text from 4.27 MiB to 4.57 MiB (4,787,400 B).",
+      "latest_ci_receipt": "results/bench/20261224T080011Z-118c08a24-modelos-g485.json",
+      "latest_ci_commit": "118c08a24",
+      "latest_ci_metrics": {
+        "kernel_text_bytes": 4787400,
+        "cold_start_27b_qemu_to_first_s": 9.8421,
+        "cold_start_27b_guest_resume_to_first_s": 5.8955,
+        "activation_27b_park_s": 0.0574,
+        "activation_27b_wake_s": 0.7878,
+        "activation_27b_first_token_s": 1.0768,
+        "activation_flash_park_s": 0.0298,
+        "activation_flash_wake_s": 0.0906
+      }
+    }
+  },
+  "models": {
+    "qwen3-0.6b": {
+      "catalog": "models/catalog/qwen3-0.6b.toml",
+      "huggingface": "Qwen/Qwen3-0.6B",
+      "precision": "BF16",
+      "data_toml_key": "qwen3-0_6b_hf"
+    },
+    "qwen3-8b": {
+      "catalog": "models/catalog/qwen3-8b.toml",
+      "huggingface": "Qwen/Qwen3-8B",
+      "precision": "BF16",
+      "data_toml_key": "qwen3-8b-hf"
+    },
+    "qwen3guard-gen-0.6b": {
+      "catalog": "models/catalog/qwen3guard-gen-0.6b.toml",
+      "huggingface": "Qwen/Qwen3Guard-Gen-0.6B",
+      "precision": "BF16"
+    },
+    "qwen3guard-gen-8b": {
+      "catalog": "models/catalog/qwen3guard-gen-8b.toml",
+      "huggingface": "Qwen/Qwen3Guard-Gen-8B",
+      "precision": "BF16"
+    },
+    "qwen3.8-27b-nvfp4": {
+      "catalog": "models/catalog/qwen3.8-27b-nvfp4.toml",
+      "huggingface": "RadixArk/Qwen3.8-27B-NVFP4",
+      "gguf_huggingface": "rafaelsobek/Qwen3.8-27B-NVFP4-GGUF",
+      "architecture": "qwen3_5 (48 Gated DeltaNet + 16 full-attention layers, dense MLP, MTP)",
+      "precision": "NVFP4 W4A4 with FP8 attention",
+      "data_toml_key": "qwen38-27b-nvfp4",
+      "paper_naming_note": "Referred to by its qwen3_5 architecture family name 'Qwen3.5-27B' in arXiv:2612.35986 v1; all repository catalogs, scenes, and receipts use RadixArk/Qwen3.8-27B-NVFP4."
+    },
+    "qwen3.8-flash-next": {
+      "catalog": "models/catalog/flash.toml",
+      "huggingface": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "architecture": "512-expert sparse MoE",
+      "precision": "IQ3_S (83.6 GB)",
+      "data_toml_key": "strata_pack"
+    },
+    "qwen4-35b-a3b": {
+      "scope": "post-paper main addition (not in arXiv:2612.35986)",
+      "builder": "tools/qwen4_image.py",
+      "precision": "IQ4_XS GGUF (2 shards, no MTP)",
+      "verified_status": "Live verified on RTX 5090 (32 GiB), 64/64 expert cache chunks VRAM-resident (10.30 GiB free VRAM), passes all 12 tools/smoke_serve.py checks alongside Qwen3-0.6B."
+    }
+  },
+  "hardware_and_vm": {
+    "gpu": "NVIDIA GeForce RTX 5090 (32 GiB VRAM, Resizable BAR, PCIe Gen5 x16) via KVM VFIO passthrough",
+    "cpu": "Intel Core Ultra 9 285K (24 cores: 8 P-cores + 16 E-cores)",
+    "hosts": {
+      "g485": {
+        "role": "Primary serving, cold-start, multi-model, and hourly CI host",
+        "ram_gib": 64,
+        "disk": "Crucial T710 2 TB PCIe Gen5 x4 NVMe (CT2000T710SSD8)",
+        "host_kernel": "Linux 7.3.0-rc3"
+      },
+      "lab": {
+        "role": "Secondary host for mechanism ablations, tool-gap, colocation, and Qwen4 bring-up",
+        "ram_gib": 128,
+        "host_kernel": "Linux 7.3.0-rc3"
+      }
+    },
+    "guest_vm": {
+      "launcher": "eval/guest.py",
+      "memory_gib": 32,
+      "profiles_vcpus": {
+        "small": "8 vCPUs pinned to P-cores 0-7",
+        "offload": "20 vCPUs pinned to CPUs 0-19",
+        "host_io_and_loadgen": "4 cores pinned to CPUs 20-23"
+      },
+      "paper_4core_note": "The 600 s 6M polling CPU accounting (1,460.2 host CPU-s) and several early/lab runs used a 4-core VM allocation; eval/guest.py defines the small (8 vCPU) and offload (20 vCPU) profiles.",
+      "stock_linux_baseline_guest": "Linux 6.12.113, NVIDIA 615.78.08 (CUDA 13.0)",
+      "baselines": "vLLM 0.30/0.32, SGLang 0.5.23, Strata 0.1.45.3, llama.cpp v1.0.0, CRIU 4.2.1, kvcached 0.1.6, ServerlessLLM"
+    }
+  },
+  "rq_crosswalk": {
+    "paper_RQ1_model_context_switches_and_cold_start": "Repo RQ2 (cold-start-* and activation-* scenes) + tool-gap SWE-smith study",
+    "paper_RQ2_global_multi_model_serving": "Repo RQ1 (rq1-count-6-*, bursty 6M, headline-qwen4-*, headline-qwen2-mixed-*)",
+    "paper_RQ3_hardware_mechanisms_colocation_and_policies": "Repo RQ3 (2 MiB / replayable fault / copy-overlap / access-counter ablations, colocation priority/preemption, ELF Step Policy microbench, Flash static vs strata policy)",
+    "paper_RQ4_efficiency_linux_attribution_and_footprint": "Repo RQ4 (single-model short/batch/agentx/MoE steady-state) + Repo RQ5 (same-Model-Image Linux libcuda adapter attribution, footprint, polling CPU cost)"
+  },
+  "claims": {
+    "motivation": {
+      "uvm_fault_vs_pinned_dma_ms": {
+        "sizes": [
+          "256 MiB",
+          "1 GiB",
+          "4 GiB"
+        ],
+        "uvm_fault_ms": [
+          73.0,
+          241.8,
+          1023.9
+        ],
+        "pinned_dma_ms": [
+          5.7,
+          22.6,
+          89.6
+        ],
+        "resident_ms": [
+          0.3,
+          0.9,
+          3.2
+        ],
+        "slowdown_range_x": [
+          10.7,
+          12.8
+        ]
+      },
+      "idle_waste_pct": {
+        "azure_functions_32_traces_idle_vram_pct": 99.1,
+        "overprovisioned_headroom_pct": 86.5,
+        "agent_kv_idle_393_sessions_pct": 95.4
+      }
+    },
+    "rq1_cold_start": {
+      "boundary": "VM launch to first token (and kernel resume to first token) under empty host page caches",
+      "qwen3_0_6b": {
+        "modelos_vm_launch_s": 7.0,
+        "modelos_kernel_resume_s": 3.33,
+        "baselines_vm_launch_s": {
+          "criu_memfd_prealloc": 22.36,
+          "criu_disk_4_2_1": 28.54,
+          "sglang": 58.67,
+          "serverlessllm_native": 72.87
+        },
+        "baselines_resume_s": {
+          "criu_memfd_prealloc": 19.04,
+          "criu_disk_4_2_1": 24.47,
+          "sglang": 54.62,
+          "serverlessllm_native": 69.35
+        },
+        "speedups_vm_launch_x": {
+          "vs_criu_memfd": 3.19,
+          "vs_criu_disk": 4.08,
+          "vs_sglang": 8.38,
+          "vs_sllm": 10.4
+        },
+        "receipts_in_repo": [
+          "results/index.jsonl:bench-cold-start-modelos-1794492219203349097",
+          "results/index.jsonl:bench-cold-start-criu-1794495212022526566",
+          "results/index.jsonl:bench-cold-start-sglang-1794495766669804514"
+        ]
+      },
+      "qwen3_8_27b_nvfp4": {
+        "modelos_vm_launch_s": 9.24,
+        "modelos_kernel_resume_s": 5.88,
+        "baselines_vm_launch_s": {
+          "llamacpp": 36.24,
+          "vllm_cold": 678.48
+        },
+        "baselines_resume_s": {
+          "llamacpp": 31.45,
+          "vllm_cold": 674.47
+        },
+        "speedups_vm_launch_x": {
+          "vs_llamacpp": 3.92,
+          "vs_vllm_cold": 73.4
+        },
+        "receipts_in_repo": [
+          "results/bench/20261218T070009Z-091b075c4-modelos-g485.json (bench-cold-start-27b-modelos-sample20-1797577491310342729, commit 091b075c4)",
+          "results/index.jsonl:bench-cold-start-27b-llamacpp-sample20-1795902999743515111",
+          "results/bench/20261224T080011Z-118c08a24-modelos-g485.json (strongest_baseline ref bench-cold-start-27b-vllm-sample20-1796374811485620724, commit 6df8beb49)"
+        ]
+      },
+      "qwen3_8_flash_next": {
+        "modelos_vm_launch_s": 20.24,
+        "modelos_kernel_resume_s": 16.51,
+        "baselines_vm_launch_s": {
+          "strata": 31.82,
+          "llamacpp": 50.71
+        },
+        "speedups_vm_launch_x": {
+          "vs_strata": 1.57,
+          "vs_llamacpp": 2.51
+        },
+        "receipts_in_repo": [
+          "results/index.jsonl:bench-cold-start-flash-llamacpp-sample20-1795904296590405891",
+          "results/bench/20261218T070009Z-091b075c4-modelos-g485.json",
+          "results/bench/20261224T080011Z-118c08a24-modelos-g485.json (strongest_baseline ref bench-cold-start-flash-strata-sample20-1796497211188751388)"
+        ]
+      }
+    },
+    "rq1_park_wake_and_activation": {
+      "qwen3_0_6b_beside_flash_disk_activation": {
+        "modelos_ms": [
+          731,
+          750
+        ],
+        "modelos_median_s": 0.74,
+        "modelos_alone_ms": 284,
+        "modelos_warm_ram_park_ms": [
+          63,
+          68
+        ],
+        "modelos_warm_ram_wake_ms": 45.5,
+        "baselines_s": {
+          "vllm_sleep1": 1.495,
+          "vllm_sleep2": 2.621,
+          "criu": 11.233,
+          "sglang_fresh": 49.594,
+          "sllm_park": 3.02
+        },
+        "receipts_in_repo": [
+          "results/index.jsonl:bench-headline-qwen4-parkwake-1794615686394645174",
+          "results/index.jsonl:bench-activation-vllm-sleep1-1794497825108927189"
+        ]
+      },
+      "qwen3_8_27b_nvfp4_park_wake": {
+        "mirrored_weights_host_ram_gib": 19.6,
+        "modelos_park_ms_range": [
+          53.9,
+          63.0
+        ],
+        "modelos_wake_ready_ms": 627,
+        "modelos_wake_first_token_s": 0.92,
+        "modelos_round_trip_s": 0.98,
+        "modelos_cold_nvme_resume_s": 5.81,
+        "vllm_sleep1_same_tier_park_s": 10.324,
+        "vllm_sleep1_same_tier_wake_ready_s": 1.39,
+        "vllm_sleep1_same_tier_round_trip_s": 12.27,
+        "speedup_round_trip_vs_sleep1_x": 12.5,
+        "vllm_sleep2_disk_park_s": 0.602,
+        "vllm_sleep2_disk_wake_ready_s": 24.962,
+        "vllm_sleep2_disk_wake_first_token_s": 25.36,
+        "speedup_cold_nvme_vs_sleep2_ready_x": 4.3,
+        "speedup_host_ram_wake_vs_sleep2_ready_x": 39.8,
+        "receipts_in_repo": [
+          "results/bench/20261215T090041Z-8a2b1f16c-modelos-g485.json (bench-activation-modelos-27b-1797325903298489476, commit 8a2b1f16c: park_s=0.05391, deactivate_to_inactive_s=0.06297, wake_s=0.6272, activate_to_first_token_s=0.9195)",
+          "results/bench/20261224T080011Z-118c08a24-modelos-g485.json (baseline refs bench-activation-27b-vllm-sleep1-sample20-1796479210872154752 and bench-activation-27b-vllm-sleep2-sample20-1796461212117885527)"
+        ]
+      },
+      "qwen3_8_flash_next_park_wake": {
+        "modelos_park_ms": 29.4,
+        "modelos_wake_ms": 88.1,
+        "modelos_dense_spine_dma_ms": 7.2,
+        "receipts_in_repo": [
+          "results/bench/20261218T070009Z-091b075c4-modelos-g485.json (bench-activation-modelos-flash-1797577408281332504: park_s=0.0297, wake_s=0.0895)",
+          "results/bench/20261218T220009Z-0fcaf3c0d-modelos-g485.json (bench-activation-modelos-flash-1797631637065870639: park_s=0.0283, wake_s=0.0699)"
+        ]
+      },
+      "tool_gap_27b_swesmith": {
+        "cluster_receipt": "goal4-gap-27b-r2",
+        "workload": "Multi-turn SWE-smith sessions, 5K-9K tokens, 8 s tool pause",
+        "park_ms": 68.5,
+        "vram_released_gib": 27.34,
+        "vram_held_during_pause_gib": 0.19,
+        "preserved_prefix_tokens": 7709,
+        "wake_s": 1.0,
+        "turn2_ttft_park_wake_ms": [
+          320.2,
+          480.0
+        ],
+        "turn2_ttft_resident_ms": [
+          514.0,
+          563.5
+        ],
+        "turn2_ttft_recompute_ms": [
+          917.6,
+          1282.4
+        ]
+      }
+    },
+    "rq2_multimodel_serving": {
+      "slo_targets": {
+        "server": "2 s TTFT / 100 ms TPOT",
+        "interactive": "500 ms TTFT / 30 ms TPOT"
+      },
+      "six_model_bursty_34_9_gib": {
+        "cluster_receipt": "verify-6m-bursty-modelos-20261208T064147Z",
+        "completed": "300/300",
+        "server_slo_pct": 83.7,
+        "interactive_slo_pct": 77.3,
+        "per_model_server_slo_pct_range": [
+          70.0,
+          90.0
+        ],
+        "ttft_p50_ms": 71.0,
+        "tpot_p50_ms": 15.0
+      },
+      "six_model_continuous_overload_34_9_gib": {
+        "modelos_lending": {
+          "receipt_in_repo": "results/index.jsonl:bench-rq1-count-6-modelos-1795846638875146452",
+          "completed": "1346/1800",
+          "server_slo_pct": 66.9,
+          "interactive_slo_pct": 61.3,
+          "ttft_p50_ms": 158.4,
+          "tpot_p50_ms": 19.3,
+          "note": "All 1,800 submitted requests enter SLO denominators; 4x0.6B achieve 99.3-100% server SLO while lending spare VRAM to finish 150 8B requests; ttft_p50_ms (158.4 ms) is computed over requests that received a first token (1,361/1,800)."
+        },
+        "modelos_fixed": {
+          "receipt_in_repo": "results/index.jsonl:bench-rq1-count-6-fixed-modelos-1795854081280648697",
+          "completed": "1169/1800",
+          "server_slo_pct": 63.9,
+          "interactive_slo_pct": 55.7,
+          "ttft_p50_ms": 188.7,
+          "tpot_p50_ms": 16.9
+        },
+        "vllm_sleep2": {
+          "completed": "1800/1800",
+          "server_slo_pct": 23.9,
+          "interactive_slo_pct": 13.7,
+          "ttft_p50_s": 18.5,
+          "tpot_p50_ms": 10.2
+        },
+        "kvcached_and_vllm_sleep1": "OOM (0/6 models served)"
+      },
+      "within_capacity_178_bursts": {
+        "4x0_6b_modelos_ttft_p50_ms": [
+          3.48,
+          3.73
+        ],
+        "4x0_6b_vllm_ttft_p50_ms": 13.5,
+        "4x0_6b_vllm_vram_gib": 26.0,
+        "4x0_6b_vllm_threads": 416,
+        "0_6b_plus_8b_modelos_ttft_p50_ms": [
+          18.0,
+          22.83
+        ],
+        "receipts_in_repo": [
+          "results/index.jsonl:bench-headline-qwen4-modelos",
+          "results/index.jsonl:bench-headline-qwen4-vllm-sleep1",
+          "results/index.jsonl:bench-headline-qwen2-mixed-modelos"
+        ]
+      }
+    },
+    "rq3_hardware_mechanisms_and_policies": {
+      "hardware_ablations_27b": {
+        "2mib_vs_4kib_ttft_ms": [
+          244.56,
+          625.16
+        ],
+        "2mib_vs_4kib_tpot_ms": [
+          12.75,
+          17.68
+        ],
+        "replayable_fault_vs_eager_commit_ttft_ms": [
+          246.97,
+          8936.23
+        ],
+        "async_copy_overlap_ms": [
+          20.0,
+          31.97
+        ],
+        "access_counter_decode_overhead_pct": [
+          0.4,
+          0.63
+        ]
+      },
+      "colocation_0_6b_chat_beside_8b_batch16": {
+        "cluster_receipts": [
+          "goal4-coloc-long-on-r1",
+          "goal4-coloc-long-no-priority-r1",
+          "goal4-coloc-long-no-preemption-r1"
+        ],
+        "both_on": {
+          "chat_interactive_slo": "5/5",
+          "chat_ttft_med_ms": 7.9,
+          "chat_ttft_max_ms": 38.9,
+          "batch_tok_s": 31.9
+        },
+        "no_priority_max_ttft_inflation_x": 37.4,
+        "no_preemption_max_ttft_inflation_x": 16.0
+      },
+      "step_policy_elf_microbench": {
+        "cluster_receipt": "goal2-policy-microbench-20261208T001920Z",
+        "policy_default_loc": 907,
+        "policy_default_bytes": 69640,
+        "open_med_us": 1.39,
+        "init_med_us": 27.2,
+        "per_step_hooks_ns_range": [
+          14,
+          240
+        ],
+        "moe_join_48x128_us": 3.41
+      }
+    },
+    "rq4_steady_state_and_moe": {
+      "short_0_6b_64tok_e2e_ms": {
+        "modelos": 2.28,
+        "sglang": 5.48,
+        "speedup_x": 2.4,
+        "receipts_in_repo": [
+          "results/index.jsonl:perfaudit-20261106-closed-main-64-1-1",
+          "results/index.jsonl:bench-short-requests-sglang-1794509894231398105"
+        ]
+      },
+      "batch128_0_6b_round_s": {
+        "modelos": 2.39,
+        "llamacpp": 5.79,
+        "speedup_x": 2.4,
+        "receipts_in_repo": [
+          "results/index.jsonl:bench-qwen3-06b-b128-modelos-1795808782742868044",
+          "results/index.jsonl:bench-qwen3-06b-b128-llamacpp-1795902646967087407"
+        ]
+      },
+      "batch16_throughput_tok_s": {
+        "qwen3_8b": {
+          "modelos": 1118,
+          "llamacpp": 936,
+          "vllm": 1310,
+          "sglang": 1318,
+          "receipts_in_repo": [
+            "results/index.jsonl:bench-qwen3-8b-modelos-1795809854682218617",
+            "results/index.jsonl:bench-qwen3-8b-llamacpp-1795905518335081020"
+          ]
+        },
+        "qwen3_8_27b_nvfp4": {
+          "modelos": 747,
+          "sglang_mtp": 143,
+          "vllm": 890,
+          "ttft_128tok_ms": {
+            "modelos": 56,
+            "vllm": 80,
+            "sglang": 87
+          },
+          "agent_20k_tpot_ms": {
+            "modelos": 9.88,
+            "sglang_mtp": 18.21
+          },
+          "receipts_in_repo": [
+            "results/index.jsonl:bench-qwen38-27b-nvfp4-modelos-1795310631820095057",
+            "results/index.jsonl:bench-qwen38-27b-nvfp4-vllm-client-r1",
+            "results/index.jsonl:bench-qwen38-27b-nvfp4-sglang-client-r1",
+            "results/index.jsonl:bench-agentx-27b-modelos-sample20-1795929554159638903",
+            "results/index.jsonl:bench-agentx-27b-sglang-mtp-sample20-1795873796692119683"
+          ]
+        }
+      },
+      "flash_moe_coserving_with_0_6b": {
+        "modelos_strata_policy": {
+          "gpu_hit_rate": 0.9432,
+          "tier_promotions": 3572,
+          "expert_pool_gib": 22.61,
+          "flash_ttft_p50_ms": 687.3,
+          "flash_tpot_p50_ms": 8.45,
+          "flash_decode_tok_s": 118.36,
+          "qwen06b_ttft_p50_ms": 7.2
+        },
+        "modelos_static_policy": {
+          "gpu_hit_rate": 0.7635,
+          "flash_ttft_p50_ms": 1125.6,
+          "flash_tpot_p50_ms": 11.63,
+          "flash_decode_tok_s": 85.72,
+          "qwen06b_ttft_p50_ms": 31.1
+        },
+        "linux_strata_vllm": {
+          "gpu_hit_rate": 0.951,
+          "expert_pool_gib": 19.42,
+          "flash_ttft_p50_ms": 1149.1,
+          "flash_tpot_p50_ms": 14.82,
+          "flash_decode_tok_s": 67.5,
+          "qwen06b_ttft_p50_ms": 52.6
+        },
+        "standalone_sharegpt_modelos": {
+          "cluster_receipt": "bench-flash-expert-pipeline-r1",
+          "flash_ttft_p50_ms": 438.7,
+          "flash_tpot_p50_ms": 7.48,
+          "flash_decode_tok_s": 133.7
+        },
+        "receipts_in_repo": [
+          "results/tables/q4-offload.json:coordinator-b-20261110-result1-modelos-strata",
+          "results/tables/q4-offload.json:coordinator-b-20261110-result1-modelos-static",
+          "results/tables/q4-offload.json:coordinator-b-20261110-result1-linux-strata-vllm"
+        ]
+      }
+    },
+    "rq4_same_image_linux_27b_and_footprint": {
+      "same_image_48064_tokens_bit_identical": {
+        "virtual_layout_gib": 33.04,
+        "modelos_physical_vram_gib": 21.66,
+        "modelos_faulted_2mib_kv_pages": 548,
+        "modelos_prefill_ms": 6004.1,
+        "linux_explicit_cumemalloc": "CUDA_ERROR_OUT_OF_MEMORY (11.17 GiB free before 12.45 GiB KV arena)",
+        "linux_uvm_prefill_ms": 6799.3,
+        "linux_uvm_prefetch_prefill_ms": 6843.9,
+        "linux_uvm_host_pinned_prefill_s": 34.4,
+        "prefill_reduction_vs_uvm_pct": 11.7,
+        "linux_irqs": 43215,
+        "linux_decode_tlb_shootdown_ipis_0_99s": 972,
+        "modelos_irqs": 0,
+        "modelos_ipis": 0,
+        "cluster_receipts": [
+          "verify-27b-linux-explicit-oom-20261208T061248Z",
+          "verify-27b-linux-explicit-50k-20261208T064050Z",
+          "goal3-27b-linux-trace-1796689486",
+          "goal3-27b-linux-prefetchonly-1796694184",
+          "goal3-27b-linux-prefetch-1796693275",
+          "goal3-rq5-27b-modelos-sample20-1796695079",
+          "goal3-27b-linux-strace-1796695573"
+        ],
+        "adapter_path": "eval/linux_image.py (tools/linux_image.rs)"
+      },
+      "footprint_and_polling": {
+        "free_vram_after_boot_gib": 31.44,
+        "vllm_max_free_vram_gib": 28.85,
+        "max_single_request_27b_context_tokens": 48064,
+        "sglang_max_27b_context_tokens": 15760,
+        "context_expansion_x": 3.05,
+        "kernel_text_paper_mib": 4.27,
+        "linux_core_text_mib": 16.0,
+        "linux_plus_modules_text_mib": 21.08,
+        "polling_cpu_seconds_600s_6m": 1460.2,
+        "polling_cpu_seconds_per_1k_output_tokens": 3.95,
+        "receipts_in_repo": [
+          "results/index.jsonl:bench-flash-sharegpt-1client-1795323243055384228",
+          "results/index.jsonl:bench-agent-swesmith-27b-modelos-1795335304935766882",
+          "results/index.jsonl:bench-qwen3-8b-vllm-1794505586996242640",
+          "results/index.jsonl:bench-agentx-27b-modelos-sample20-1795929554159638903",
+          "results/index.jsonl:bench-agentx-27b-sglang-mtp-sample20-1795873796692119683",
+          "results/index.jsonl:bench-rq1-count-6-modelos-1795846638875146452"
+        ]
+      }
+    }
+  }
+}

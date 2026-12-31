@@ -1,3 +1,10 @@
+> **Historical snapshot (2026-11-22 / 2026-11-24):** This document is preserved
+> unchanged as an early project record taken before the full December benchmark
+> campaign. For current verified [arXiv:2612.35986](https://arxiv.org/abs/2612.35986)
+> measurements and receipt mappings, see [`README.md`](../README.md),
+> [`ARTIFACT.md`](../ARTIFACT.md), and
+> [`results/arxiv-2612.35986-summary.json`](../results/arxiv-2612.35986-summary.json).
+
 # The ten numbers, on Flash and the 27B, with receipts
 
 The ten numbers are grouped under the five questions of `docs/osdi/experiments.md`
