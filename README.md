@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2612.35986"><b>Paper (arXiv:2612.35986)</b></a> ·
   <a href="https://eunomia.dev/blog/2026/12/30/modelos/">Technical Blog</a> ·
+  <a href="ARTIFACT.md">Artifact Guide</a> ·
   <a href="#citation">Citation</a>
 </p>
 
@@ -36,65 +37,95 @@ whole OS image. Each change can be undone.
 
 ## Highlights
 
-Measured on one NVIDIA RTX 5090 (32 GB).
+Measured on one NVIDIA RTX 5090 (32 GiB) via KVM VFIO passthrough, aligned with
+[arXiv:2612.35986](https://arxiv.org/abs/2612.35986) and indexed in
+[`results/arxiv-2612.35986-summary.json`](results/arxiv-2612.35986-summary.json).
 
-- **2.4× llama.cpp's throughput on a batch.** 128 concurrent Qwen3-0.6B
-  requests of 128 prompt and 128 output tokens finish a round in 2.39 s on
-  ModelOS and in 5.79 s on llama.cpp (BF16 GGUF, CUDA, flash attention);
-  llama.cpp's first token comes sooner, at 0.57 s against 1.15 s.
-- **2.4× faster short requests than SGLang.** A Qwen3-0.6B request with a
-  64-token prompt completes in 2.28 ms against SGLang's 5.48 ms; 1.9× at 512
-  tokens and 1.5× at 1,024.
-- **1.4× faster first token than vLLM, 1.5× than SGLang.** Qwen3.8-27B streams
-  its first token 56 ms after a 128-token request; vLLM takes 80 ms and SGLang
-  87 ms.
-- **11× faster cold start than SGLang, 4.9× faster than CRIU restore.**
-  Qwen3-0.6B streams its first token 4.95 s after the guest starts; a fresh
-  SGLang process takes 54.6 s and a CRIU restore 24.5 s.
-  Qwen3.8-27B streams its first token 8.0 s after the guest starts, 3.9×
-  sooner than llama.cpp's 31.5 s.
-- **A parked model is ready again in 1.19 s.** vLLM's sleep mode takes 1.55 to
-  1.69 s for the same model.
-- **Long contexts for a 27B model on one 32 GB card.** Qwen3.8-27B (NVFP4,
-  hybrid Gated DeltaNet attention, MTP) serves a 48,064-token agent request
-  with its first token at 8.48 s and 14.9 ms a token after that, and a
-  27,648-token request at 5.10 s; SGLang on the same card accepts inputs up to
-  15,760 tokens.
-- **The whole GPU goes to the model.** 31.44 GiB of the 32 GB is free for
-  models after boot; a vLLM process leaves at most 28.85 GiB for weights and
-  KV on the same card.
-- **Many models on one GPU.** Six models (Qwen3-0.6B and 8B, Qwen3Guard,
-  fine-tuned copies) at 0.5 requests a second each complete 1,346 of 1,800
-  requests, against 1,169 for the same models in fixed equal VRAM shares.
+- **Sub-second park and wake (12.5× faster round trip than vLLM Sleep Level 1).**
+  With 19.6 GiB of Qwen3.8-27B (NVFP4, `qwen3_5` architecture) mirrored in host
+  RAM, ModelOS parks in **53.9–63.0 ms** via GPU page-table teardown and wakes
+  in **627 ms** to ready (**0.92 s** to first token), for a **0.98 s** round
+  trip against **12.27 s** on same-tier vLLM Sleep Level 1. Without host-RAM
+  mirroring, ModelOS resumes 27B from cold NVMe in **5.81 s** (**4.30×** faster
+  than Sleep Level 2's 24.96 s). The 512-expert Qwen3.8-Flash-Next MoE parks in
+  **29.4 ms** and wakes in **88.1 ms**.
+- **Direct ring-0 cold start (up to 73.4× faster than cold vLLM, 3.92× faster
+  than llama.cpp, 3.19–4.08× faster than CRIU).** From VM launch to first token
+  under empty page caches, Qwen3-0.6B starts in **7.00 s** (**3.33 s** from
+  kernel resume; vs 22.36 s `memfd` CRIU, 28.54 s disk CRIU, 58.67 s SGLang,
+  72.87 s ServerlessLLM), Qwen3.8-27B in **9.24 s** (**5.88 s** resume; vs
+  36.24 s llama.cpp and 678.5 s cold vLLM), and 83.6 GB Qwen3.8-Flash-Next in
+  **20.24 s** (**16.51 s** resume; **1.57×** faster than Strata and **2.51×**
+  faster than llama.cpp).
+- **Oversubscribed multi-model serving beyond 32 GiB VRAM.** Serving six models
+  totaling 34.9 GiB (four 0.6B, Qwen3-8B, Qwen3Guard-8B), ModelOS completes
+  **300/300** bursty requests at **83.7%** server SLO (**71.0 ms** median TTFT,
+  all six models at 70–90% SLO). Under continuous overload (1,800 requests),
+  global VRAM lending achieves **66.9%** server SLO and **61.3%** interactive
+  SLO (**1,346/1,800** completed, vs **1,169** with fixed equal shares and
+  **23.9% / 13.7%** on vLLM Sleep Level 2, whose median TTFT hits 18.5 s;
+  kvcached and Sleep Level 1 OOM).
+- **Steady-state single-model and MoE efficiency.** Short 64-token Qwen3-0.6B
+  requests finish in **2.28 ms** (**2.4×** faster than SGLang's 5.48 ms; 1.9×
+  at 512 and 1.5× at 1,024 tokens); 128 concurrent Qwen3-0.6B requests finish a
+  round in **2.39 s** (**2.4×** faster than llama.cpp's 5.79 s); Qwen3.8-27B
+  streams its first token in **56 ms** on a 128-token prompt (vs 80 ms vLLM,
+  87 ms SGLang) and sustains **9.88 ms** decode TPOT on 20K agent traces
+  (**1.85×** faster than SGLang MTP). Colocated with 0.6B, Qwen3.8-Flash-Next
+  decodes at **118.4 tok/s** (**1.75×** faster than Linux Strata + vLLM's
+  67.5 tok/s; **133.7 tok/s** standalone on ShareGPT).
+- **Same-Image Linux attribution and 3.05× longer single-GPU context.**
+  Reclaiming CUDA context and allocator overhead exposes **31.44 of 32 GiB**
+  VRAM after boot (vs ≤28.85 GiB in vLLM), letting Qwen3.8-27B serve a
+  **48,064-token** request (**3.05×** SGLang's 15,760-token preallocated limit).
+  On Linux, explicit `cuMemAlloc` of the identical 27B Model Image (33.04 GiB
+  virtual layout) hits OOM; ModelOS commits **21.66 GiB** lazily via 2 MiB
+  replayable page faults, cutting 48K prefill latency by **11.7%** vs Linux UVM
+  (6.00 vs 6.80 s) with **0 interrupts and 0 TLB shootdowns** (vs 43,215 IRQs
+  and 972 decode TLB IPIs in 0.99 s on Linux).
 
 <details>
-<summary>Receipts (job IDs in <code>results/index.jsonl</code>)</summary>
+<summary>Receipts (structured ledger in <code>results/arxiv-2612.35986-summary.json</code>, <code>results/index.jsonl</code>, and <code>results/bench/</code>)</summary>
 
-- Against llama.cpp: `bench-qwen3-06b-b128-modelos-1795808782742868044`,
+- Full claim-to-receipt provenance map for [arXiv:2612.35986](https://arxiv.org/abs/2612.35986)
+  (including both in-repo receipts and cluster job IDs):
+  [`results/arxiv-2612.35986-summary.json`](results/arxiv-2612.35986-summary.json)
+  and [`ARTIFACT.md`](ARTIFACT.md).
+- 27B & Flash park/wake and cold start:
+  `results/bench/20261215T090041Z-8a2b1f16c-modelos-g485.json` (`activation-modelos-27b`),
+  `results/bench/20261218T070009Z-091b075c4-modelos-g485.json` (`cold-start-27b-modelos-sample20`, `activation-modelos-flash`),
+  `bench-cold-start-modelos-1794492219203349097`,
+  `bench-cold-start-criu-1794495212022526566`,
+  `bench-cold-start-sglang-1794495766669804514`,
+  `bench-cold-start-27b-llamacpp-sample20-1795902999743515111`,
+  `bench-cold-start-flash-llamacpp-sample20-1795904296590405891`.
+- Many-model serving: `verify-6m-bursty-modelos-20261208T064147Z` (6M bursty),
+  `bench-rq1-count-6-modelos-1795846638875146452` (6M overload lending),
+  `bench-rq1-count-6-fixed-modelos-1795854081280648697` (6M fixed shares),
+  `bench-headline-qwen4-modelos`, `bench-headline-qwen4-parkwake-1794615686394645174`.
+- Single-model & MoE steady state: `perfaudit-20261106-closed-main-64-1-1`,
+  `bench-short-requests-sglang-1794509894231398105`,
+  `bench-qwen3-06b-b128-modelos-1795808782742868044`,
   `bench-qwen3-06b-b128-llamacpp-1795902646967087407`,
   `bench-qwen3-8b-modelos-1795809854682218617`,
-  `bench-qwen3-8b-llamacpp-1795905518335081020` (median of five rounds).
-- Short requests: `perfaudit-20261106-closed-main-64-1-1`,
-  `perfaudit-20261106-closed-main-512-1-1`,
-  `perfaudit-20261106-closed-main-1024-1-1`,
-  `bench-short-requests-sglang-1794509894231398105` (median of five).
-- First token: `bench-qwen38-27b-nvfp4-modelos-1795310631820095057`,
+  `bench-qwen3-8b-llamacpp-1795905518335081020`,
+  `bench-qwen38-27b-nvfp4-modelos-1795310631820095057`,
   `bench-qwen38-27b-nvfp4-vllm-client-r1`,
-  `bench-qwen38-27b-nvfp4-sglang-client-r1`.
-- Cold start: `bench-cold-start-modelos-1795645466122989356`,
-  `bench-cold-start-sglang-1794495766669804514`,
-  `bench-cold-start-criu-1794495212022526566` (guest start to first token,
-  median of five).
-- Cold start of the 27B: `bench-cold-start-27b-modelos-sample20-1795867403324364067`
-  (median of four), `bench-cold-start-27b-llamacpp-sample20-1795902999743515111`
-  (one run).
-- Activation: `bench-activation-modelos-qwen-1795892341137307534` (median of five),
-  `bench-activation-vllm-sleep1-1794497825108927189`.
-- Long context: `bench-agentx-27b-modelos-sample20-1795929554159638903`,
-  `bench-agentx-27b-sglang-mtp-sample20-1795873796692119683`.
-- Memory: `graph-native-route-co29`, `bench-qwen3-8b-vllm-1794505586996242640`.
-- Many models: `bench-rq1-count-6-modelos-1795846638875146452`,
-  `bench-rq1-count-6-fixed-modelos-1795854081280648697`.
+  `bench-qwen38-27b-nvfp4-sglang-client-r1`,
+  `results/tables/q4-offload.json` (`coordinator-b-20261110-result1-modelos-strata`,
+  `coordinator-b-20261110-result1-linux-strata-vllm`).
+- Context, VRAM footprint & same-Image Linux attribution:
+  `bench-agentx-27b-modelos-sample20-1795929554159638903`,
+  `bench-agentx-27b-sglang-mtp-sample20-1795873796692119683`,
+  `bench-flash-sharegpt-1client-1795323243055384228`,
+  `bench-agent-swesmith-27b-modelos-1795335304935766882`,
+  `bench-qwen3-8b-vllm-1794505586996242640`,
+  `verify-27b-linux-explicit-oom-20261208T061248Z`,
+  `goal3-27b-linux-trace-1796689486`.
+- Note on 27B checkpoint naming: all repository catalogs, scenes, and receipts
+  use `RadixArk/Qwen3.8-27B-NVFP4` (`models/catalog/qwen3.8-27b-nvfp4.toml`,
+  `architecture = "qwen3_5"`), which [arXiv:2612.35986](https://arxiv.org/abs/2612.35986)
+  refers to by its `qwen3_5` architecture family name (`Qwen3.5-27B`).
 
 </details>
 
@@ -298,7 +329,7 @@ image; tune it in later trials. Details are in the
 |---|---|---|---|
 | Qwen3-0.6B, Qwen3-8B | BF16 | `qwen3-0.6b.toml`, `qwen3-8b.toml` | Served over HTTP/SSE; measured in the highlights above |
 | Qwen3Guard-Gen 0.6B, 8B | BF16 fine-tunes | `qwen3guard-gen-*.toml` | Served alongside the Qwen3 models (many-model result above) |
-| Qwen3.8-27B | NVFP4, MTP draft, hybrid Gated DeltaNet | `qwen3.8-27b-nvfp4.toml` | Served; measured in the highlights above |
+| Qwen3.8-27B (`qwen3_5` family; `Qwen3.5-27B` in paper) | NVFP4 (`RadixArk/Qwen3.8-27B-NVFP4`), MTP draft, hybrid Gated DeltaNet | `qwen3.8-27b-nvfp4.toml` | Served; measured in the highlights above |
 | Qwen3.8-Flash-Next | IQ3_S mixture of experts, experts in RAM | `flash.toml` | Served; its composed path is still in development |
 | Qwen4-35B-A3B (no MTP) | IQ4_XS GGUF, two shards | `flash.toml` architecture | Assembled with `tools/qwen4_image.py` (four concurrent slots by default, `--batch 4`). Verified live on an RTX 5090 (32 GB) with all experts VRAM-resident (64/64 cache chunks, 10.30 GiB free VRAM): serves OpenAI JSON and SSE chat completions and passes all 12 checks of `tools/smoke_serve.py` alongside Qwen3-0.6B. The MTP draft is out of scope for v1 |
 
@@ -426,6 +457,12 @@ as in the steps above.
   moments and Step-lived gradients share the Step and device interface of
   serving ([`os/engine/training.rs`](os/engine/training.rs)); the forward and
   backward Steps are in development.
+- **Paper snapshot vs `main`:** [arXiv:2612.35986](https://arxiv.org/abs/2612.35986)
+  evaluates the 67,328-LOC / 4.27 MiB `.text` paper snapshot (verified up to
+  2026-12-19). Subsequent `main` commits add `Qwen4-35B-A3B`
+  (`tools/qwen4_image.py`), OpenAI-compatible serving/watchdog tooling, and the
+  online RSI control plane (`eval.evolve`, whole-image replacement; kernel
+  `.text` ~4.57 MiB in continuous CI `results/bench/20261224T080011Z-118c08a24-modelos-g485.json`).
 - **Machines:** the numbers above run ModelOS as the operating system of a KVM
   guest that owns the RTX 5090 through VFIO; the image also carries a UEFI
   boot path for physical machines.
