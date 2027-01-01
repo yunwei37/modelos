@@ -57,14 +57,13 @@ fn a_blob_an_earlier_fill_read_is_a_pcie_source_only_once_kept() {
     let alias = owner.map(GPU, pool.range.bytes);
     let source = &filler.fills.source;
     let (counts, offsets, pairs, computed) = ([31, 0, 19, 23, 17, 9, 1, 0], [0; 9], [0; 1], &[const { AtomicU32::new(0) }; 8]);
-    let (n, request, _) = filler.fills.begin_dispatch(1, &[0, 1, 2, 3, 4, 5, 6, 7], Share {
-        counts: counts.as_ptr(), offsets: offsets.as_ptr(), source: pairs.as_ptr(),
-        destinations: pairs.as_ptr(), x: core::ptr::null(), ymiss: core::ptr::null_mut(),
-    }).unwrap();
+    let share = |counts: &[u32; 8]| Share { counts: counts.as_ptr(), offsets: offsets.as_ptr(), source: pairs.as_ptr(),
+        destinations: pairs.as_ptr(), x: core::ptr::null(), ymiss: core::ptr::null_mut() };
+    let (n, request, _) = filler.fills.begin_dispatch(1, &[0, 1, 2, 3, 4, 5, 6, 7], share(&counts), 120).unwrap();
     // The source request and helper board are published before collection.
     assert_eq!((n, source.requested.load(Ordering::Acquire), filler.fills.board.load(Ordering::Acquire), filler.fills.board_jobs.load(Ordering::Relaxed)), (8, request, 1 << 32, 36));
     assert!((0..8).all(|expert| source.tier.slot_of(1, expert) == Some(source.slots[expert as usize].load(Ordering::Relaxed))));
-    let compute = &|_: u32, _: usize, e: i32, _: Share, batch: Rows| { let bits = ((1 << batch.count) - 1) << batch.first; assert_eq!(computed[e as usize].fetch_or(bits, Ordering::Relaxed) & bits, 0); Ok(()) };
+    let compute = &|_: u32, _: usize, e: i32, _: Share, Unit { rows: batch, split }: Unit| { assert!(split.is_none()); let bits = ((1 << batch.count) - 1) << batch.first; assert_eq!(computed[e as usize].fetch_or(bits, Ordering::Relaxed) & bits, 0); Ok(()) };
     for entry in [0, 2, 3, 7] { source.ready[entry].store(3, Ordering::Release); }
     assert_eq!(filler.fills.take(1, 0, compute), 3);
     filler.fills.take(0, 0, |_, _, _, _, _| unreachable!());
@@ -88,6 +87,25 @@ fn a_blob_an_earlier_fill_read_is_a_pcie_source_only_once_kept() {
     source.tier.release(&source.slots[..n], &[], false);
     source.filled.store(request, Ordering::Release);
     source.quiet.store(request, Ordering::Release);
+    // A window's few missed Experts split: every core shares one Expert's
+    // gate/up rows, one of them quantizes the hidden rows, then down rows.
+    let (counts, parts) = ([0, 3, 0, 1, 0, 8, 0, 0], &[const { [const { AtomicU32::new(0) }; 3] }; 8]);
+    let (n, _, _) = filler.fills.begin_dispatch(1, &[5, 1, 3], share(&counts), 12).unwrap();
+    for entry in &source.ready[..n] { entry.store(3, Ordering::Release); }
+    let compute = &|_: u32, _: usize, e: i32, _: Share, Unit { rows, split }: Unit| {
+        let ((first, part), seen) = (split.unwrap(), parts[e as usize].each_ref().map(|bits| bits.load(Ordering::Acquire)));
+        assert_eq!((rows.count, first), (counts[e as usize], [0, 8, 0, 11, 0, 0][e as usize]));
+        let (phase, bit, before) = match part { Part::GateUp(s) => (0, s, [seen[0], 0, 0]), Part::Quantize => (1, 0, [0xff, 0, 0]), Part::Down(s) => (2, s, [0xff, 1, seen[2]]) };
+        assert_eq!(seen, before);
+        assert_eq!(parts[e as usize][phase].fetch_or(1 << bit, Ordering::AcqRel) & 1 << bit, 0);
+        Ok(())
+    };
+    std::thread::scope(|scope| for _ in 0..4 { scope.spawn(move || {
+        let fills = unsafe { &*(board as *const Fills) };
+        while fills.board_done.load(Ordering::Acquire) < 48 { fills.take(2, 0, compute); }
+    }); });
+    assert!([5, 1, 3].iter().all(|&e: &usize| parts[e].each_ref().map(|bits| bits.load(Ordering::Acquire)) == [0xff, 1, 0xff]));
+    source.tier.release(&source.slots[..n], &[], false);
     let slot = filler.fills.source.tier.slot_of(1, 3).unwrap();
     assert!(!filler.fills.source.tier.kept(slot));
     assert_eq!(filler.fills.source.tier.kept_gpu(1, 3), None);
@@ -102,7 +120,6 @@ fn a_blob_an_earlier_fill_read_is_a_pcie_source_only_once_kept() {
         filler.fills.source.tier.kept_gpu(1, 3),
         Some((GPU + 512 + u64::from(slot) * (STRIDE + 4096), STRIDE))
     );
-    assert_eq!(filler.fills.source.requested.load(Ordering::Relaxed), 1);
     // Removing a fenced alias hides a kept source immediately.
     pool.bind_gpu(0);
     assert!(!eligible());

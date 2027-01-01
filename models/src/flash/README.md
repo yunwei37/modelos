@@ -597,6 +597,14 @@ The composition frame charges the shared input bytes and one coherent ready
 word per capacity row. The next layer resets those words after every preceding
 source batch and helper drains.
 
+When every Expert of a source batch has at most eight rows and those rows fit the
+helpers' scratch taken together, as a decode window's few misses do, the board
+splits each Expert into eight gate/up and eight down row ranges. The ranges write
+shared hidden rows in that scratch; the core that finishes the last gate/up range
+quantizes them and releases the down ranges. A board is split or whole, never
+both, so no worker uses its private scratch beside them. The kernels and every
+output byte are those of the whole Expert.
+
 Each CPU worker computes at most eight eight-row batches per AP turn under the
 original atomic fence and claim protocol, amortizing dispatch before yielding
 to shared rings and cache/TLB service. Its source cursor resumes without rescanning

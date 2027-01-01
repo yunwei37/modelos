@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Host control using the role's exact Rust backend and vendor object.
-use modelos_core::engine::cpu::{expert, Format};
+use modelos_core::engine::cpu::{expert, Format, Part};
 use std::{
     alloc::{alloc_zeroed, dealloc, Layout},
     fs,
@@ -67,7 +67,7 @@ fn main() {
     let rows: Vec<_> = (0..tokens).map(|token| (token, token)).collect();
     unsafe { expert(
         format, l, blob.bytes(), input.as_ptr(), activation.ptr, &ready, output.as_mut_ptr(), &rows, false,
-        hidden_q.bytes(), &mut hidden,
+        hidden_q.ptr, hidden.as_mut_ptr(), format.whole(),
     ); }
     let observed = raw(&output);
     let out = PathBuf::from(&args[7]);
@@ -94,12 +94,16 @@ fn main() {
     // Reverse traversal and scatter into alternating rows, preserving gaps.
     let mut scattered = vec![f32::NAN; format.input * tokens * 2];
     let rows: Vec<_> = (0..tokens).rev().map(|token| (token, token * 2 + 1)).collect();
-    for partition in rows.chunks(tokens.div_ceil(2).max(1)) {
+    // Each batch runs as uneven row parts, the last range of a phase first.
+    let (h, d) = (format.hidden / 8 * 3, format.input / 8 * 5);
+    let parts = [(h..format.hidden, false, 0..0), (0..h, false, 0..0), (0..0, true, 0..0),
+        (0..0, false, d..format.input), (0..0, false, 0..d)].map(|(gate_up, quantize, down)| Part { gate_up, quantize, down });
+    for partition in rows.chunks(tokens.div_ceil(2).max(1)) { for part in &parts {
         unsafe { expert(
             format, l, blob.bytes(), input.as_ptr(), activation.ptr, &ready, scattered.as_mut_ptr(), partition, false,
-            hidden_q.bytes(), &mut hidden,
+            hidden_q.ptr, hidden.as_mut_ptr(), part.clone(),
         ); }
-    }
+    } }
     for token in 0..tokens {
         let first = token * 2 * format.input;
         assert!(scattered[first..first + format.input].iter().all(|x| x.is_nan()));

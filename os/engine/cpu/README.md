@@ -24,6 +24,12 @@ source row, and the down projection writes its destination row through the
 vendor pointer table. Results are unweighted; routing combine belongs to the
 caller. There is no temporary Expert table or opcode/index dispatch.
 
+`Part` names what one call computes of a batch: a range of gate/up rows into the
+hidden rows, their quantization, and a range of down rows. `Format::whole` is the
+batch one core computes alone. Strata splits a layer's missed Experts over its
+pool the same way: a decode window misses fewer Experts a layer than there are
+cores, so a whole Expert a core would leave the others idle.
+
 The call receives whether the complete Expert group is a singleton.
 For an IQ4_NL singleton group this selects the unchanged ggml dot, matching
 Strata's default dispatch; a group of several routed tokens keeps its

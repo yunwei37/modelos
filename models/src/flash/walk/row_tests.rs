@@ -6,34 +6,18 @@ fn prompt_cpu_batches_use_grouped_slots_and_full_expert_cardinality() {
     for tokens in [1, 8, 9, 17, 64, 65, 127, 128, 512] {
         // Expert 2 serves every token, and Expert 0 stays on the GPU.
         let ids: std::vec::Vec<_> = (0..tokens).flat_map(|_| [2, 0]).collect();
-        let mut counts = [0; 3];
-        let mut offsets = [0; 4];
-        let mut order = [0; 3];
-        let mut slots = std::vec![0; ids.len()];
-        let mut source = std::vec![0; ids.len()];
-        let mut identity = std::vec![0; ids.len()];
-        let mut tables = Tables {
-            counts: &mut counts,
-            offsets: &mut offsets,
-            order: &mut order,
-            slots: &mut slots,
-            source: &mut source,
-            identity: &mut identity,
-        };
+        let (mut counts, mut offsets, mut order) = ([0; 3], [0; 4], [0; 3]);
+        let [mut slots, mut source, mut identity] = [0; 3].map(|_| std::vec![0; ids.len()]);
+        let mut tables = Tables { counts: &mut counts, offsets: &mut offsets, order: &mut order,
+            slots: &mut slots, source: &mut source, identity: &mut identity };
         let table = modelos_core::model::join::Table {
             strategy: modelos_core::model::join::Strategy::Probe,
             split: &[modelos_core::model::join::Target::Resident, modelos_core::model::join::Target::Probe, modelos_core::model::join::Target::Cpu], pcie: 256, room: 4 };
         for captured in [false, true] {
             let summary = tables.build(&ids, 2, table, captured).unwrap();
-            assert_eq!(
-                (summary.gpu_rows, summary.cpu_rows),
-                (tokens as u32, tokens as u32)
-            );
-            let share = Share {
-                source: tables.source.as_ptr(), offsets: tables.offsets.as_ptr(),
-                counts: tables.counts.as_ptr(), destinations: tables.identity.as_ptr(),
-                x: core::ptr::null(), ymiss: core::ptr::null_mut(),
-            };
+            assert_eq!((summary.gpu_rows, summary.cpu_rows), (tokens as u32, tokens as u32));
+            let share = Share { source: tables.source.as_ptr(), offsets: tables.offsets.as_ptr(), counts: tables.counts.as_ptr(),
+                destinations: tables.identity.as_ptr(), x: core::ptr::null(), ymiss: core::ptr::null_mut() };
             let mut r = unsafe { share.rows(2) };
             let singleton = r.len() == 1;
             assert_eq!(unsafe { share.rows(1) }.len(), 0);
@@ -47,16 +31,11 @@ fn prompt_cpu_batches_use_grouped_slots_and_full_expert_cardinality() {
                 for (token, slot) in r.by_ref().take(MAX_ROWS) {
                     input[n] = token; output[n] = slot; n += 1;
                 }
-                if n == 0 {
-                    break;
-                }
+                if n == 0 { break; }
                 assert_eq!(n, (tokens - seen).min(MAX_ROWS));
                 for i in 0..n {
                     assert_eq!(input[i], seen + i);
-                    assert_eq!(
-                        output[i],
-                        if captured { (seen + i) * 2 } else { tokens + seen + i }
-                    );
+                    assert_eq!(output[i], if captured { (seen + i) * 2 } else { tokens + seen + i });
                 }
                 seen += n;
                 batches += 1;
