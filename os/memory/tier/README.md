@@ -21,7 +21,8 @@ these owner-maintained facts instead of observing every Expert again.
 Assignment claims the fitting Expert prefix once, fixing its retained atomic
 slot table and required reads before publishing the source request. Capacity
 leaves that prefix pinned; completion or drained cancellation releases the same
-table. Assignment first protects cached keys throughout the requested batch,
+table. A request whose blobs are all held publishes nothing: it needs no read, so
+the walk computes from those slots without waiting for an owner pass. Assignment first protects cached keys throughout the requested batch,
 so an earlier miss cannot evict a later hit and trigger a redundant disk read.
 If the full request cannot fit, those temporary reservations return to the
 clock so the fitting prefix still progresses; unclaimed hits retain no pin.

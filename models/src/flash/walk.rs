@@ -690,7 +690,10 @@ impl<'a> Walk<'a> {
                 fills.pool_jobs.fetch_add(experts[first..first + n].iter().filter(|&&e| unsafe { rows.counts.add(e as usize).read() } != 0).count() as u64, Ordering::Relaxed);
                 self.dispatch = Some((first, n, request, None));
             }
-            if source.quiet.load(Ordering::Acquire) != request { return Ok(false); }
+            // A held request has no read of its own: on a source failure it still
+            // waits for the PLE writers, as a request with reads does.
+            if source.quiet.load(Ordering::Acquire) != request
+                || (source.failed.load(Ordering::Acquire) != 0 && fills.poll_ple().is_pending()) { return Ok(false); }
             self.dispatch = None;
             if source.failed.load(Ordering::Acquire) != 0 || fills.board_jobs.load(Ordering::Acquire) & 1 != 0 {
                 return Err(Error::Engine);

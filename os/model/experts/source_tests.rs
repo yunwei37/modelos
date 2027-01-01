@@ -48,9 +48,9 @@ fn pending_expert_reads_keep_assignments_until_success_or_failure_drains() {
         parts(1, expert).unwrap().map(|part| (part.logical, part.bytes))).collect();
     assert_eq!(reader.posted.iter().map(|r| (r.offset, r.bytes)).collect::<std::vec::Vec<_>>(), expected);
     assert_eq!(source.quiet.load(Ordering::Acquire), request);
+    // Every blob is held: the request needs no read, so no owner pass either.
     let (_, next) = source.begin(1, &[2, 1]).unwrap();
-    poll(&mut reader).unwrap();
-    assert_eq!((source.filled.load(Ordering::Acquire), reader.posted.len(), [0, 1].map(|k| source.ready[k].load(Ordering::Acquire))), (next, 6, [3, 3]));
+    assert_eq!((source.quiet.load(Ordering::Acquire), reader.posted.len(), [0, 1].map(|k| source.ready[k].load(Ordering::Acquire))), (next, 6, [3, 3]));
     // A later refusal publishes failure, retaining the accepted target until its disk fence.
     reader.ready = false; reader.fail_at = Some(reader.posted.len() + 3);
     let (_, failed) = source.begin(1, &[3, 4]).unwrap();

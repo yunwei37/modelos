@@ -131,11 +131,14 @@ impl Source {
             next += usize::from(missing);
             self.ready[k].store(if missing { 0 } else { 3 }, Ordering::Relaxed);
         }
-        self.requested.store(fence, Ordering::Release);
-        if count == 0 {
-            self.filled.store(fence, Ordering::Release);
-            self.quiet.store(fence, Ordering::Release);
+        if needed == 0 {
+            // Every blob is held. The owner has nothing to read, so it never
+            // sees this request and the walk does not wait for its pass. The
+            // pins end here: only this walk claims again, after its readers.
+            self.tier.release(&self.slots[..claimed], &[], false);
+            return Ok((claimed, self.quiet.load(Ordering::Acquire)));
         }
+        self.requested.store(fence, Ordering::Release);
         Ok((claimed, fence))
     }
     /// Retire only after seeding and every accepted source writer drained.
