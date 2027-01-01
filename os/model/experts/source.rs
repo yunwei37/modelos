@@ -11,6 +11,7 @@ use core::{
 };
 pub const MAX_MISSES: usize = 512;
 const EXPERT_PART: u32 = 2;
+const WARM_PART: u32 = 3;
 /// All CPU row batches claimed; low two bits retain the landed part count.
 pub const READING: u32 = 1 << 31;
 
@@ -18,8 +19,8 @@ impl SlotReads for crate::disk::weights::WeightReader {
     unsafe fn landed(&mut self) -> Result<Option<u32>> {
         self.poll()
     }
-    fn busy(&self) -> bool {
-        self.busy()
+    fn flying(&self) -> usize {
+        self.flying()
     }
     unsafe fn read(&mut self, source: crate::image::FileRange, to: &MemoryRegion<CoherentRam>, offset: u64, tag: u32) -> Result<bool> {
         self.read(source, to, offset, tag)
@@ -58,6 +59,8 @@ pub struct Source {
     read_base: Cell<u64>,
     seed: UnsafeCell<Option<Seeding>>,
     seed_error: Cell<Option<Error>>,
+    /// The ranking past the kept share, read behind the requests.
+    warm: UnsafeCell<Option<crate::memory::tier::seed::Warm<'static>>>,
     /// The share of the RAM tier's pool the profile's ranked seed may keep,
     /// as the Instance's placement table writes it (`Placement::ram_keep`):
     /// the table at activation (`adopt`), then each later one
@@ -90,6 +93,7 @@ impl Source {
             read_base: Cell::new(0),
             seed: UnsafeCell::new(None),
             seed_error: Cell::new(None),
+            warm: UnsafeCell::new(None),
             ram_keep: Cell::new(0),
             tier: crate::memory::tier::RamTier::new(),
             need: UnsafeCell::new([0; MAX_MISSES]),
@@ -149,8 +153,13 @@ impl Source {
         self.read_base.set(0);
         Ok((*self.reader.get()).take())
     }
+    /// Whether a request or PLE read is in flight; a background read is not
+    /// one: it writes only a slot no key names.
     pub fn busy(&self) -> bool {
-        unsafe { (*self.reader.get()).as_ref().is_some_and(|r| r.busy()) }
+        unsafe { (*self.reader.get()).as_ref().is_some_and(|r| self.requests_fly(r)) }
+    }
+    fn requests_fly(&self, reader: &impl SlotReads) -> bool {
+        reader.flying() > unsafe { (*self.warm.get()).as_ref() }.map_or(0, |warm| warm.flying())
     }
     pub fn reads(&self) -> u64 {
         unsafe {
@@ -243,13 +252,77 @@ impl Source {
                     (b" share=", u64::from(self.ram_keep.get())),
                 ],
             );
+            *self.warm.get() = Some(seed.rest());
             state.cursor = None;
+            self.read_base.set(reader.reads());
         }
-        crate::memory::MemoryRegion::retire_slot(&mut state.metadata).map_err(|_| Error::State)?;
-        *self.seed.get() = None;
-
-        self.read_base.set(reader.reads());
         Ok(true)
+    }
+    /// Progress the background fill with no Step of this Instance in flight:
+    /// every free lane reads. `claim` is false while the pool gives chunks
+    /// back; true is returned until its claims are gone.
+    /// # Safety
+    /// Serialized owner core; no walk assigns and no reader uses the pool.
+    pub unsafe fn warm(
+        &self, claim: bool,
+        parts: impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>,
+    ) -> Result<bool> {
+        let Some(reader) = (*self.reader.get()).as_mut() else { return Ok(false) };
+        self.warm_reads(reader, claim, parts)
+    }
+    pub(crate) unsafe fn warm_reads(
+        &self, reader: &mut impl SlotReads, claim: bool,
+        mut parts: impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>,
+    ) -> Result<bool> {
+        // A failed Step's own reads drain through its original service first.
+        if (*self.warm.get()).is_none() || self.requests_fly(reader) || self.failed.load(Ordering::Acquire) != 0 {
+            return Ok(false);
+        }
+        while let Some(tag) = reader.landed()? { self.land_warm(tag); }
+        if let Some(warm) = (*self.warm.get()).as_mut() { warm.hold(!claim); }
+        self.settle_warm()?;
+        self.post_warm(reader, &mut parts, usize::MAX)?;
+        Ok((*self.warm.get()).as_ref().is_some_and(|warm| warm.flying() != 0))
+    }
+    /// Name the blobs that landed and claim the next ones, after a Step drained.
+    /// # Safety
+    /// As `warm`.
+    pub unsafe fn settle_warm(&self) -> Result<()> {
+        let Some(warm) = (*self.warm.get()).as_mut() else { return Ok(()) };
+        warm.settle(&self.tier);
+        if warm.finished() {
+            // The ranking's storage outlives its last reader only.
+            *self.warm.get() = None;
+            if let Some(state) = (*self.seed.get()).as_mut() {
+                crate::memory::MemoryRegion::retire_slot(&mut state.metadata).map_err(|_| Error::State)?;
+            }
+            *self.seed.get() = None;
+        }
+        Ok(())
+    }
+    unsafe fn land_warm(&self, tag: u32) {
+        // Outside the service's own count, as the activation's preload is.
+        self.read_base.set(self.read_base.get() + 1);
+        if let Some(warm) = (*self.warm.get()).as_mut() { warm.land(tag >> 8); }
+    }
+    unsafe fn post_warm(
+        &self, reader: &mut impl SlotReads,
+        parts: &mut impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>, lanes: usize,
+    ) -> Result<()> {
+        let Some(warm) = (*self.warm.get()).as_mut() else { return Ok(()) };
+        while let Some((claim, key, slot, part)) = warm.part().filter(|_| warm.flying() < lanes) {
+            let part = parts(key / self.tier.experts(), key % self.tier.experts())?[part];
+            let (to, offset) = self.tier.slot_buffer(slot).ok_or(Error::State)?;
+            let source = crate::image::FileRange { offset: part.logical, bytes: part.bytes };
+            if !reader.read(source, to, offset + part.destination, WARM_PART | (claim << 8))? { break; }
+            warm.post();
+        }
+        Ok(())
+    }
+    /// Start reading `keys` from `next` behind the requests.
+    #[cfg(test)]
+    pub(crate) fn begin_warm(&self, keys: &'static [u32], next: usize) {
+        unsafe { *self.warm.get() = Some(crate::memory::tier::seed::Warm::new(keys, next)); }
     }
     /// Drain preparation before Body returns the same reader or pool backing.
     /// # Safety
@@ -259,11 +332,15 @@ impl Source {
             return Ok(true);
         };
         let reader = (*self.reader.get()).as_mut().ok_or(Error::State)?;
-        if state.cursor.is_some() {
+        if state.cursor.is_some() || (*self.warm.get()).is_some() {
             if !self.drain_reads(reader)? {
                 return Ok(false);
             }
             state.cursor = None;
+            if let Some(mut warm) = (*self.warm.get()).take() {
+                warm.hold(true);
+                warm.settle(&self.tier);
+            }
         }
         crate::memory::MemoryRegion::retire_slot(&mut state.metadata).map_err(|_| Error::State)?;
         *self.seed.get() = None;
@@ -308,7 +385,7 @@ impl Source {
         self.failed.store(1, Ordering::Release);
         self.filled.store(self.requested.load(Ordering::Acquire), Ordering::Release);
         self.poll_reads(reader, |_, _| Err(Error::State), |_| Ok(()), |_| Ok(false))?;
-        Ok(!reader.busy())
+        Ok(reader.flying() == 0)
     }
     pub fn start(&self) -> Result<()> {
         // A failed request can publish before its remaining disk lanes drain.
@@ -367,7 +444,7 @@ impl Source {
     }
     unsafe fn serve_request(
         &self,
-        mut parts_of: impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>,
+        parts_of: &mut impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>,
         reader: &mut impl crate::memory::tier::resident::SlotReads,
     ) -> Result<()> {
         if self.serving.get() == 0 { return Ok(()); }
@@ -419,10 +496,10 @@ impl Source {
         };
         self.poll_reads(reader, parts, row_landed, rows)
     }
-    unsafe fn poll_reads<R: SlotReads>(
+    pub(crate) unsafe fn poll_reads<R: SlotReads>(
         &self,
         reader: &mut R,
-        parts: impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>,
+        mut parts: impl FnMut(u32, u32) -> Result<[crate::memory::tier::resident::CachePart; 3]>,
         mut row_landed: impl FnMut(u32) -> Result<()>,
         rows: impl FnOnce(&mut R) -> Result<bool>,
     ) -> Result<()> {
@@ -439,19 +516,24 @@ impl Source {
                 if tag & 0xff == EXPERT_PART {
                     self.ready[(tag >> 8) as usize].fetch_add(1, Ordering::Release);
                     self.landed.set(self.landed.get() + 1);
+                } else if tag & 0xff == WARM_PART {
+                    self.land_warm(tag);
                 } else {
                     row_landed(tag)?;
                 }
             }
             if self.failed.load(Ordering::Acquire) == 0 && !rows(reader)? {
-                self.serve_request(parts, reader)?;
+                self.serve_request(&mut parts, reader)?;
+                // Behind the round's own reads, and on one lane: a later miss
+                // finds the other lanes free.
+                if self.serving.get() == 0 { self.post_warm(reader, &mut parts, 1)?; }
             }
             Ok(())
         })();
         if let Err(error) = result {
             crate::log::note(b"ROLE_GRAPH_SOURCE_ERROR code=", &[(b"", error as u64)]);
         }
-        let busy = reader.busy();
+        let busy = self.requests_fly(reader);
         if result.is_err() {
             self.failed.store(1, Ordering::Release);
             self

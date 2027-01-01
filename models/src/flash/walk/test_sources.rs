@@ -154,7 +154,7 @@ fn ple_reads_only_selected_rows_and_keeps_out_of_order_destinations() {
     struct Reader { pending: std::vec::Vec<u32>, offsets: std::vec::Vec<u64> }
     impl SlotReads for Reader {
         unsafe fn landed(&mut self) -> Result<Option<u32>> { Ok(self.pending.pop()) }
-        fn busy(&self) -> bool { !self.pending.is_empty() }
+        fn flying(&self) -> usize { self.pending.len() }
         unsafe fn read(&mut self, source: FileRange, to: &MemoryRegion<CoherentRam>, offset: u64, tag: u32) -> Result<bool> {
             if self.pending.len() == 2 { return Ok(false); }
             assert_eq!(source.bytes, super::super::ple::ROW_BYTES);

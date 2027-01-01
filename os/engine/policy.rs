@@ -191,6 +191,9 @@ mod hook_tests {
 ///   that served 11-22's decode at 49 ms, with the hottest keys held apart
 ///   so they take none of it; the kept quarter is Strata's pinned set for
 ///   the GPU's in-place reads.
+///
+/// The share names what stays, not what is loaded: after activation the rest
+/// of the ranking fills the clock's empty slots (`memory::tier::seed::Warm`).
 pub const RAM_KEEP: u32 = 64;
 
 /// The round the `batch` hook planned for a Step.

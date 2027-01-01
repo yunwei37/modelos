@@ -48,8 +48,8 @@ pub trait SlotReads {
     /// # Safety
     /// Owner core.
     unsafe fn landed(&mut self) -> crate::Result<Option<u32>>;
-    /// Whether any read is in flight.
-    fn busy(&self) -> bool;
+    /// The reads in flight.
+    fn flying(&self) -> usize;
     /// Begin reading `source` to `to`; false when no lane is free.
     /// # Safety
     /// `to` retains sector padding around the payload at `offset`. Nothing
@@ -356,7 +356,7 @@ mod tier {
                     *cursor += 1;
                 }
             }
-            Ok(*landed == slots * 3 && *cursor == slots * 3 && !reader.busy())
+            Ok(*landed == slots * 3 && *cursor == slots * 3 && reader.flying() == 0)
         }
     }
 
@@ -375,7 +375,7 @@ mod tier {
                     tag
                 }))
             }
-            fn busy(&self) -> bool { !self.0.is_empty() }
+            fn flying(&self) -> usize { self.0.len() }
             unsafe fn read(&mut self, source: FileRange, to: &MemoryRegion<CoherentRam>, offset: u64, tag: u32) -> Result<bool> {
                 if self.0.len() == self.1 { return Ok(false); }
                 self.0.push((source, to.pointer().add(offset as usize), tag));

@@ -299,6 +299,9 @@ impl<'a> modelos_core::model::Model<'a> for FlashContext<'a> {
     fn poll_weights(&self) -> Result<bool> {
         unsafe { self.filler.fills.source.poll_weights(|layer, expert| self.model.expert_parts(layer, expert)) }
     }
+    unsafe fn warm_weights(&self, claim: bool) -> Result<bool> {
+        self.filler.fills.source.warm(claim, |layer, expert| self.model.expert_parts(layer, expert))
+    }
     fn drain_weights(&self) -> Result<bool> {
         unsafe { self.filler.fills.source.drain_weights() }
     }
