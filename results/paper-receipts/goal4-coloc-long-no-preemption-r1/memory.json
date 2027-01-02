@@ -1,0 +1,75 @@
+{
+  "mode": "rss-watchdog",
+  "cgroup_error": "OSError(16, 'Device or resource busy')",
+  "kernel_memory_limit": false,
+  "host_cpus": [
+    20,
+    21,
+    22,
+    23
+  ],
+  "budget_bytes": 38654705664,
+  "host_budget_bytes": 8589934592,
+  "peak_tree_rss_bytes": 34505949184,
+  "peak_host_rss_bytes": 129499136,
+  "peak_guest_rss_bytes": 34421665792,
+  "interval_ms": 100,
+  "samples": 769,
+  "boundary": "sum of process RSS; shared pages counted conservatively; QEMU RAM included",
+  "malloc_arena_max": "1",
+  "end": 1796690715.144283,
+  "signals_to_vanished_processes": 0,
+  "worker_returncode": 0,
+  "process_peaks": [
+    {
+      "pid": 330784,
+      "parent": 330783,
+      "start": "11989122",
+      "name": "python3",
+      "rss": 31313920,
+      "anonymous": 21037056,
+      "virtual": 44740608,
+      "guest": false
+    },
+    {
+      "pid": 330788,
+      "parent": 330784,
+      "start": "11989128",
+      "name": "git",
+      "rss": 101228544,
+      "anonymous": 87883776,
+      "virtual": 264437760,
+      "guest": false
+    },
+    {
+      "pid": 330807,
+      "parent": 330784,
+      "start": "11989154",
+      "name": "python3",
+      "rss": 31289344,
+      "anonymous": 18853888,
+      "virtual": 59842560,
+      "guest": false
+    },
+    {
+      "pid": 330812,
+      "parent": 330807,
+      "start": "11989161",
+      "name": "qemu-system-x86",
+      "rss": 34421665792,
+      "anonymous": 37797888,
+      "virtual": 69098520576,
+      "guest": true
+    },
+    {
+      "pid": 330938,
+      "parent": 330807,
+      "start": "11991180",
+      "name": "python3",
+      "rss": 29626368,
+      "anonymous": 16379904,
+      "virtual": 107544576,
+      "guest": false
+    }
+  ]
+}

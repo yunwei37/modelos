@@ -9,6 +9,13 @@
   <a href="README.md">English</a> | <b>简体中文</b>
 </p>
 
+<p align="center">
+  <a href="https://arxiv.org/abs/2612.35986"><b>论文（arXiv:2612.35986）</b></a> ·
+  <a href="https://eunomia.dev/zh/blog/2026/12/30/modelos/">技术博客</a> ·
+  <a href="ARTIFACT.md">Artifact 复现指南</a> ·
+  <a href="#引用">引用</a>
+</p>
+
 ---
 
 ModelOS 是一个专门为模型设计的操作系统，用 Rust 编写。它没有进程，没有用户态，也没有文件系统。整台机器只运行一个内核，这个内核管理的对象是模型：模型的权重、KV cache（保存已算过的注意力中间结果，避免重复计算）、专家（expert，混合专家模型里的子网络）和 GPU 程序。它在 ring 0（CPU 最高权限级）上自己驱动 GPU，GPU kernel 原样取自生产环境的二进制文件（cuBLAS、Strata、SGLang），并且在同一个 CPU 核上完成分词、组 batch（把多个请求合成一批一起算）和启动 GPU，以此应答 HTTP/SSE 请求。
@@ -21,29 +28,23 @@ ModelOS 是一个专门为模型设计的操作系统，用 Rust 编写。它没
 
 ## 亮点
 
-以下数据均在一块 NVIDIA RTX 5090（32 GB）上测得。
+以下数据均在一块 NVIDIA RTX 5090（32 GiB，KVM VFIO 直通）上测得，与 [arXiv:2612.35986](https://arxiv.org/abs/2612.35986) 保持一致，完整溯源索引见 [`results/arxiv-2612.35986-summary.json`](results/arxiv-2612.35986-summary.json)。
 
-- **批量请求的吞吐量是 llama.cpp 的 2.4 倍。** 128 个并发的 Qwen3-0.6B 请求，每个请求输入 128 个 token、输出 128 个 token，一轮全部完成在 ModelOS 上用时 2.39 s，在 llama.cpp 上用时 5.79 s（BF16 GGUF、CUDA、flash attention）；llama.cpp 的首 token 更早出现，为 0.57 s，ModelOS 为 1.15 s。
-- **短请求比 SGLang 快 2.4 倍。** 一个提示长度为 64 个 token 的 Qwen3-0.6B 请求用时 2.28 ms，SGLang 用时 5.48 ms；提示长度为 512 个 token 时快 1.9 倍，1,024 个 token 时快 1.5 倍。
-- **首 token 比 vLLM 快 1.4 倍，比 SGLang 快 1.5 倍。** Qwen3.8-27B 收到一个 128 token 的请求后 56 ms 流式返回首 token；vLLM 需要 80 ms，SGLang 需要 87 ms。
-- **冷启动比 SGLang 快 11 倍，比 CRIU 恢复快 4.9 倍。** 虚拟机启动后 4.95 s，Qwen3-0.6B 流式返回首 token；新启动的 SGLang 进程需要 54.6 s，CRIU 恢复需要 24.5 s。Qwen3.8-27B 在虚拟机启动后 8.0 s 流式返回首 token；llama.cpp 需要 31.5 s，是 ModelOS 的 3.9 倍。
-- **一个停放（park）的模型 1.19 s 内重新可用。** vLLM 的 sleep 模式对同一个模型需要 1.55 到 1.69 s。
-- **一块 32 GB 显卡上，27B 模型也能处理长上下文。** Qwen3.8-27B（NVFP4、混合 Gated DeltaNet 注意力、MTP）处理一个 48,064 token 的 agent 请求，首 token 在 8.48 s 出现，之后每个 token 14.9 ms；处理一个 27,648 token 的请求，首 token 在 5.10 s 出现。同一块显卡上的 SGLang 最多只接受 15,760 token 的输入。
-- **整块 GPU 都留给模型。** 启动后 32 GB 中有 31.44 GiB 可供模型使用；在同一块显卡上，一个 vLLM 进程最多只给权重和 KV 留出 28.85 GiB。
-- **一块 GPU 上运行多个模型。** 六个模型（Qwen3-0.6B 和 8B、Qwen3Guard、微调副本）各自每秒 0.5 个请求，1,800 个请求中完成 1,346 个；同样这些模型如果按固定的等份划分 VRAM（显存），只完成 1,169 个。
+- **亚秒级停放与唤醒（往返比 vLLM Sleep Level 1 快 12.5 倍）。** 在主机内存保留 19.6 GiB 的 Qwen3.8-27B（NVFP4，`qwen3_5` 架构）权重镜像后，ModelOS 通过拆除 GPU 页表在 **53.9–63.0 ms** 内停放，**627 ms** 唤醒就绪（**0.92 s** 输出首 token），完整往返 **0.98 s**，对比同层级 vLLM Sleep Level 1 的 **12.27 s**。不保留主机内存镜像时，从冷 NVMe 恢复 27B 用时 **5.81 s**（比 Sleep Level 2 的 24.96 s 快 **4.30 倍**）。512 专家的 Qwen3.8-Flash-Next MoE 停放仅 **29.4 ms**、唤醒 **88.1 ms**。
+- **Ring 0 直接冷启动（比冷启动 vLLM 最高快 73.4 倍，比 llama.cpp 快 3.92 倍，比 CRIU 快 3.19–4.08 倍）。** 空页缓存下从虚拟机启动到首 token，Qwen3-0.6B 用时 **7.00 s**（内核恢复起 **3.33 s**；对比 `memfd` CRIU 22.36 s、磁盘 CRIU 28.54 s、SGLang 58.67 s、ServerlessLLM 72.87 s），Qwen3.8-27B 用时 **9.24 s**（内核恢复起 **5.88 s**；对比 llama.cpp 36.24 s、冷启动 vLLM 678.5 s），83.6 GB 的 Qwen3.8-Flash-Next 用时 **20.24 s**（内核恢复起 **16.51 s**；比 Strata 快 **1.57 倍**，比 llama.cpp 快 **2.51 倍**）。
+- **突破 32 GiB 显存墙的多模型服务。** 在单卡上同时服务六个总权重 34.9 GiB 的模型（四个 0.6B、Qwen3-8B、Qwen3Guard-8B），ModelOS 在突发轨迹中完成全部 **300/300** 请求，服务端 SLO 达成率 **83.7%**（中位 TTFT **71.0 ms**，六个模型各自均达 70–90% SLO）。在持续过载（1,800 个请求）下，全局显存借用达到 **66.9%** 服务端 SLO 与 **61.3%** 交互 SLO（完成 **1,346/1,800**，对比固定等分显存的 **1,169**，以及 vLLM Sleep Level 2 的 **23.9% / 13.7%** 与 18.5 s 中位 TTFT；kvcached 与 Sleep Level 1 直接 OOM）。
+- **稳态单模型与 MoE 效率。** 64 token 的 Qwen3-0.6B 短请求端到端完成用时 **2.28 ms**（比 SGLang 的 5.48 ms 快 **2.4 倍**；512 token 快 1.9 倍，1,024 token 快 1.5 倍）；128 个并发 Qwen3-0.6B 请求一轮完成用时 **2.39 s**（比 llama.cpp 的 5.79 s 快 **2.4 倍**）；Qwen3.8-27B 在 128 token 提示上 **56 ms** 返回首 token（vLLM 80 ms，SGLang 87 ms），在 20K 多轮 agent 轨迹上保持 **9.88 ms** 解码 TPOT（比 SGLang MTP 快 **1.85 倍**）。与 0.6B 混部时，Qwen3.8-Flash-Next 解码达到 **118.4 tok/s**（是 Linux Strata + vLLM 的 67.5 tok/s 的 **1.75 倍**；ShareGPT 单独运行达 **133.7 tok/s**）。
+- **同镜像 Linux 驱动归因与 3.05 倍单卡上下文。** 回收 CUDA 上下文与分配器开销后，启动即可向模型开放 **32 GiB 中的 31.44 GiB**（vLLM 最多 28.85 GiB），让 Qwen3.8-27B 单请求上下文达到 **48,064 token**（是 SGLang 预分配 15,760 token 上限的 **3.05 倍**）。在 Linux 上运行完全相同的 27B Model Image 时，显式 `cuMemAlloc` 分配 33.04 GiB 虚拟布局直接 OOM；ModelOS 通过 2 MiB 可重放页故障按需提交 **21.66 GiB**，48K 预填充延迟比 Linux UVM 低 **11.7%**（6.00 对 6.80 s），且解码期间 **0 中断、0 TLB 击落**（Linux UVM 为 43,215 次中断与 0.99 s 内 972 次 TLB IPI）。
 
 <details>
-<summary>实验记录（job ID 见 <code>results/index.jsonl</code>）</summary>
+<summary>实验记录（结构化台账见 <code>results/arxiv-2612.35986-summary.json</code>、<code>results/index.jsonl</code> 与 <code>results/bench/</code>）</summary>
 
-- 与 llama.cpp 对比：`bench-qwen3-06b-b128-modelos-1795808782742868044`、`bench-qwen3-06b-b128-llamacpp-1795902646967087407`、`bench-qwen3-8b-modelos-1795809854682218617`、`bench-qwen3-8b-llamacpp-1795905518335081020`（五轮取中位数）。
-- 短请求：`perfaudit-20261106-closed-main-64-1-1`、`perfaudit-20261106-closed-main-512-1-1`、`perfaudit-20261106-closed-main-1024-1-1`、`bench-short-requests-sglang-1794509894231398105`（五次取中位数）。
-- 首 token：`bench-qwen38-27b-nvfp4-modelos-1795310631820095057`、`bench-qwen38-27b-nvfp4-vllm-client-r1`、`bench-qwen38-27b-nvfp4-sglang-client-r1`。
-- 冷启动：`bench-cold-start-modelos-1795645466122989356`、`bench-cold-start-sglang-1794495766669804514`、`bench-cold-start-criu-1794495212022526566`（从虚拟机启动到首 token，五次取中位数）。
-- 27B 冷启动：`bench-cold-start-27b-modelos-sample20-1795867403324364067`（四次取中位数）、`bench-cold-start-27b-llamacpp-sample20-1795902999743515111`（一次）。
-- 唤醒：`bench-activation-modelos-qwen-1795892341137307534`（五次取中位数）、`bench-activation-vllm-sleep1-1794497825108927189`。
-- 长上下文：`bench-agentx-27b-modelos-sample20-1795929554159638903`、`bench-agentx-27b-sglang-mtp-sample20-1795873796692119683`。
-- 显存：`graph-native-route-co29`、`bench-qwen3-8b-vllm-1794505586996242640`。
-- 多模型：`bench-rq1-count-6-modelos-1795846638875146452`、`bench-rq1-count-6-fixed-modelos-1795854081280648697`。
+- [arXiv:2612.35986](https://arxiv.org/abs/2612.35986) 完整声明与实验凭据映射（含仓库内凭据与集群 job ID）：[`results/arxiv-2612.35986-summary.json`](results/arxiv-2612.35986-summary.json) 与 [`ARTIFACT.md`](ARTIFACT.md)。
+- 27B 与 Flash 停放唤醒及冷启动：`results/bench/20261215T090041Z-8a2b1f16c-modelos-g485.json`（`activation-modelos-27b`）、`results/bench/20261218T070009Z-091b075c4-modelos-g485.json`（`cold-start-27b-modelos-sample20`、`activation-modelos-flash`）、`bench-cold-start-modelos-1794492219203349097`、`bench-cold-start-criu-1794495212022526566`、`bench-cold-start-sglang-1794495766669804514`、`bench-cold-start-27b-llamacpp-sample20-1795902999743515111`、`bench-cold-start-flash-llamacpp-sample20-1795904296590405891`。
+- 多模型服务：`verify-6m-bursty-modelos-20261208T064147Z`（6M 突发）、`bench-rq1-count-6-modelos-1795846638875146452`（6M 过载借用）、`bench-rq1-count-6-fixed-modelos-1795854081280648697`（6M 固定等分）、`bench-headline-qwen4-modelos-1794612143034452850`、`bench-headline-qwen4-parkwake-1794615686394645174`。
+- 单模型与 MoE 稳态：`perfaudit-20261106-closed-main-64-1-1`、`bench-short-requests-sglang-1794509894231398105`、`bench-qwen3-06b-b128-modelos-1795808782742868044`、`bench-qwen3-06b-b128-llamacpp-1795902646967087407`、`bench-qwen3-8b-modelos-1795809854682218617`、`bench-qwen3-8b-llamacpp-1795905518335081020`、`bench-qwen38-27b-nvfp4-modelos-1795310631820095057`、`bench-qwen38-27b-nvfp4-vllm-client-r1`、`bench-qwen38-27b-nvfp4-sglang-client-r1`、`results/tables/q4-offload.json`（`coordinator-b-20261110-result1-modelos-strata`、`coordinator-b-20261110-result1-linux-strata-vllm`）。
+- 长上下文、显存足迹与同镜像 Linux 归因：`bench-agentx-27b-modelos-sample20-1795929554159638903`、`bench-agentx-27b-sglang-mtp-sample20-1795873796692119683`、`bench-flash-sharegpt-1client-1795323243055384228`、`bench-agent-swesmith-27b-modelos-1795335304935766882`、`bench-qwen3-8b-vllm-1794505586996242640`、`verify-27b-linux-explicit-oom-20261208T061248Z`、`goal3-27b-linux-trace-1796689486`。
+- 关于 27B 权重命名的说明：本仓库全部目录文件、测试场景与实验凭据均使用 `RadixArk/Qwen3.8-27B-NVFP4`（`models/catalog/qwen3.8-27b-nvfp4.toml`，`architecture = "qwen3_5"`），[arXiv:2612.35986](https://arxiv.org/abs/2612.35986) 正文沿用其 `qwen3_5` 架构家族名写作 `Qwen3.5-27B`。
 
 </details>
 
@@ -161,7 +162,7 @@ python3 -m eval.evolve rollback --url "$MODELOS_URL" --instance 7 --journal "$HO
 |---|---|---|---|
 | Qwen3-0.6B，Qwen3-8B | BF16 | `qwen3-0.6b.toml`，`qwen3-8b.toml` | 通过 HTTP/SSE 提供服务；数据见上面的亮点 |
 | Qwen3Guard-Gen 0.6B，8B | BF16 微调版 | `qwen3guard-gen-*.toml` | 与 Qwen3 模型同时提供服务（见上面的多模型结果） |
-| Qwen3.8-27B | NVFP4、MTP 草稿模型、混合 Gated DeltaNet | `qwen3.8-27b-nvfp4.toml` | 提供服务；数据见上面的亮点 |
+| Qwen3.8-27B（`qwen3_5` 家族；论文写作 `Qwen3.5-27B`） | NVFP4（`RadixArk/Qwen3.8-27B-NVFP4`）、MTP 草稿模型、混合 Gated DeltaNet | `qwen3.8-27b-nvfp4.toml` | 提供服务；数据见上面的亮点 |
 | Qwen3.8-Flash-Next | IQ3_S 混合专家模型，专家放在 RAM | `flash.toml` | 提供服务；组合执行路径仍在开发中 |
 | Qwen4-35B-A3B（不含 MTP） | IQ4_XS GGUF，分两个分片 | `flash.toml` 架构 | 用 `tools/qwen4_image.py` 组装（默认四个并发槽位，`--batch 4`）。已在一块 RTX 5090（32 GB）上实际验证，全部专家常驻 VRAM（64/64 个缓存块，剩余 VRAM 10.30 GiB）：能提供 OpenAI JSON 和 SSE 格式的 chat completions，并且与 Qwen3-0.6B 同时运行时通过 `tools/smoke_serve.py` 的全部 12 项检查。MTP 草稿模型不在 v1 的范围内 |
 
@@ -241,6 +242,7 @@ python3 tools/serve.py --image NEW_DIR/image.json --profile offload --port 8000 
 
 - **推理：** 上面列出的每个模型都能完整处理 HTTP/SSE 请求，可以单独运行，也可以在一块 GPU 上同时运行。
 - **训练：** 所需的对象已经就位：可训练的 adapter、它们的 Adam 动量和只在一个 Step 内存在的梯度，与推理服务共用 Step 和设备接口（[`os/engine/training.rs`](os/engine/training.rs)）；前向和反向的 Step 还在开发中。
+- **论文快照与 `main` 分支：** [arXiv:2612.35986](https://arxiv.org/abs/2612.35986) 评估的是 67,328 行 Rust / 4.27 MiB `.text` 的论文快照（验证截至 2026-12-19）。后续 `main` 分支新增了 `Qwen4-35B-A3B`（`tools/qwen4_image.py`）、OpenAI 兼容服务与 watchdog 工具，以及在线 RSI 控制面（`eval.evolve` 与整镜像替换；2026-12-24 持续 CI `results/bench/20261224T080011Z-118c08a24-modelos-g485.json` 中内核 `.text` 约为 4.57 MiB）。
 - **机器：** 上面的数据是把 ModelOS 作为 KVM 虚拟机的操作系统运行得到的，该虚拟机通过 VFIO 独占 RTX 5090；镜像里也带有在物理机上用的 UEFI 启动路径。
 - **运行时修改：** 磁盘、网络、Instance、调度器和内存参数的统一 API；Unit（包括用 `--plugin` 注册的应用）以及参数和策略的可撤销试验；以及通过同一个修改控制程序在运行中替换整个操作系统镜像，并能回滚到旧镜像。直通了 GPU 的虚拟机也允许替换镜像；如果在这种虚拟机里替换失败，机器会重启进入已安装的镜像，因为 QEMU 无法保存 GPU 的状态。镜像替换是在不带 GPU 的 KVM 虚拟机里测试的。
 - **在 Qwen3-8B 上与 llama.cpp 对比：** 16 个并发请求时吞吐量是 llama.cpp 的 1.19 倍（每秒 1,118 对 936 个 token）；单个请求时 llama.cpp 的速度是 ModelOS 的 1.13 倍（每秒 98.5 对 87.0 个 token），首 token 也更早出现。
@@ -256,6 +258,20 @@ python3 tools/serve.py --image NEW_DIR/image.json --profile offload --port 8000 
 - `docs/` 设计、工程、指南和报告；`results/` 测量结果
 
 建议先读 [design](docs/design.md)，再读 [engineering](docs/engineering.md)。欢迎通过 issue 和 pull request 参与贡献，见 [CONTRIBUTING](CONTRIBUTING.md)。
+
+## 引用
+
+如果在研究或工程工作中使用了 ModelOS，欢迎引用我们的[论文](https://arxiv.org/abs/2612.35986)：
+
+```bibtex
+@article{zheng2026modelos,
+  title={ModelOS: Elevating Large Models to First-Class OS Abstractions},
+  author={Zheng, Yusheng and Hu, Yanpeng and Yu, Tong and Chu, Kexin and Zhang, Wei and Quinn, Andi},
+  journal={arXiv preprint arXiv:2612.35986},
+  year={2026},
+  url={https://arxiv.org/abs/2612.35986}
+}
+```
 
 ## 许可证
 

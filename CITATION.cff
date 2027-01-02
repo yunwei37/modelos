@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use ModelOS in your research or work, please cite the paper below."
+title: "ModelOS: Elevating Large Models to First-Class OS Abstractions"
+type: software
+authors:
+  - family-names: Zheng
+    given-names: Yusheng
+  - family-names: Hu
+    given-names: Yanpeng
+  - family-names: Yu
+    given-names: Tong
+  - family-names: Chu
+    given-names: Kexin
+  - family-names: Zhang
+    given-names: Wei
+  - family-names: Quinn
+    given-names: Andi
+repository-code: "https://github.com/yunwei37/modelos"
+url: "https://arxiv.org/abs/2612.35986"
+license: MIT
+preferred-citation:
+  type: article
+  title: "ModelOS: Elevating Large Models to First-Class OS Abstractions"
+  authors:
+    - family-names: Zheng
+      given-names: Yusheng
+    - family-names: Hu
+      given-names: Yanpeng
+    - family-names: Yu
+      given-names: Tong
+    - family-names: Chu
+      given-names: Kexin
+    - family-names: Zhang
+      given-names: Wei
+    - family-names: Quinn
+      given-names: Andi
+  year: 2026
+  journal: "arXiv preprint arXiv:2612.35986"
+  url: "https://arxiv.org/abs/2612.35986"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.35986"
+      description: "The arXiv preprint of the ModelOS paper"

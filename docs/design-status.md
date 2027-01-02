@@ -1,3 +1,10 @@
+> **Historical point-in-time review (2026-11-29 / 2026-12-02):** This status
+> review is preserved verbatim as a historical engineering record (with an
+> inline 2026-12-24 runtime-extension note). For current `main` capabilities and
+> verified [arXiv:2612.35986](https://arxiv.org/abs/2612.35986) evaluation
+> results, see [`README.md`](../README.md), [`ARTIFACT.md`](../ARTIFACT.md), and
+> [`results/arxiv-2612.35986-summary.json`](../results/arxiv-2612.35986-summary.json).
+
 # Design status: implementation, evidence and remaining gaps
 
 Review date: 2026-11-29, after `542d8ac9b`; runtime evidence spans several
